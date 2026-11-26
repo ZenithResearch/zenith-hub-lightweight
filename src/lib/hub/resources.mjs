@@ -12,7 +12,7 @@ export function resourceStatus(item,now=Date.now()) {
   if(item.componentId==='matrix'){if(!o.reachable)return 'Connection saved · unavailable';if(o.permission==='authenticated'&&o.applicationReady===true)return 'Account authenticated';if(o.permission==='session-expired')return 'Session expired · sign in';return o.permission==='access_denied'?'Access denied':'API available · sign in required';}
   if(['credential-required','authentication_failed','access_denied'].includes(o.permission))return 'Credentials required';
   if(!o.reachable)return 'Connection saved · unavailable';
-  if(item.componentId==='hermes')return o.chatAvailable===true?'Ready':'Needs configuration';
+  if(item.componentId==='hermes')return o.chatAvailable===true?'Ready':item.configured===true?'Configured · chat unavailable':'Needs configuration';
   if(o.applicationReady===true)return 'Ready';
   return 'API reachable';
 }

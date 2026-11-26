@@ -800,3 +800,13 @@ export function HermesWelcomeProfiles({
     </>
   );
 }
+
+/** Saved model configuration is distinct from the current service connection. */
+export function HermesConfigurationSummary({provider,model,connection,disabled=false,onChange,onDone}:{provider?:string;model?:string;connection:string;disabled?:boolean;onChange?:()=>void;onDone:()=>void}) {
+  return <div className="zn-welcome__configuration-summary">
+    <p role="status">Hermes is configured. No additional setup is required.</p>
+    <dl>{provider&&<><dt>Provider</dt><dd>{provider}</dd></>}{model&&<><dt>Model</dt><dd>{model}</dd></>}<dt>Connection</dt><dd>{connection}</dd></dl>
+    {onChange&&<button type="button" disabled={disabled} onClick={onChange}>Change model connection</button>}
+    <button type="button" onClick={onDone}>Done</button>
+  </div>;
+}

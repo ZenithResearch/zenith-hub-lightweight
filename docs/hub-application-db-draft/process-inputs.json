@@ -26,8 +26,8 @@
     {
       "path": "profiles/source-provenance.json",
       "previousSha256": "518e319a9a0dc58767a7d845c43e32629f3afa9302afea6b1c9941a0f7f16ce8",
-      "sha256": "8193af47f45850a51325c7cb8a2afccb952f167a83c6b2f4e6cc637d605e4573",
-      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "sha256": "7c26c7491d16049b2d7cffaa1381def0284c9a650fed023e2f3c8d58de9cb8e6",
+      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "scripts/check-source.mjs",
         "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
@@ -37,7 +37,8 @@
         "tests/hub/dependencies.test.mjs",
         "docs/homepage-entry.md",
         "tests/application/inspection.test.mjs",
-        "tests/setup/sign-in-recovery.test.mjs"
+        "tests/setup/sign-in-recovery.test.mjs",
+        "tests/hub/main-view.test.mjs"
       ]
     },
     {
@@ -97,11 +98,13 @@
     {
       "path": "src/lib/hub/resources.mjs",
       "previousSha256": "94ca304a4ee1f1a0bbae0b3230503989b6915a9890a2e45b1d4d563aad56d2ac",
-      "sha256": "9a1931eabf8416903f0481aa4dc70772774329bf8699c6ae9c7b55294280c631",
-      "reason": "Show pending configuration and the available Runtime upgrade or rollback action.",
+      "sha256": "d7c38b894e4996dc51d492a3da1b03e9be7bf0a867a27f08c4d10b5c4778431c",
+      "reason": "Show pending configuration and the available Runtime upgrade or rollback action. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "tests/hub/main-view.test.mjs",
-        "tests/hub/runtime-upgrade.test.mjs"
+        "tests/hub/runtime-upgrade.test.mjs",
+        "docs/homepage-entry.md",
+        "tests/hub/dependencies.test.mjs"
       ]
     },
     {
@@ -122,14 +125,15 @@
     {
       "path": "src/components/hub/YourHubPage.tsx",
       "previousSha256": "93fe0208cd866f88839885f26c5b2ee6aef9263a691245eab0fcc275c24481f7",
-      "sha256": "dc867efa03a37950698d354e03a296134336ec630b0bf25605c6e2e54c359653",
-      "reason": "Expose process components, monitor history, Runtime changes and the local example from the Hub. Add read-only setup ordering and distinguish runtime readiness from package installation.",
+      "sha256": "b4c4ba700ff6d31dbf5b5cdbd9154585315e72e726b495ac13e54a99b162ddf0",
+      "reason": "Expose process components, monitor history, Runtime changes and the local example from the Hub. Add read-only setup ordering and distinguish runtime readiness from package installation. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "tests/hub/main-view.test.mjs",
         "tests/hub/monitoring.test.mjs",
         "tests/hub/runtime-upgrade.test.mjs",
         "scripts/smoke-process-example.mjs",
-        "tests/hub/dependencies.test.mjs"
+        "tests/hub/dependencies.test.mjs",
+        "docs/homepage-entry.md"
       ]
     },
     {
@@ -144,12 +148,14 @@
     {
       "path": "src/components/hub/HermesWelcomePage.tsx",
       "previousSha256": "31933d1e6c5541561f138c4d338eedeeed1af2d2ca0bf72d4ff1a4766c69229b",
-      "sha256": "2416dace559f623796d5062b88005746c86151cbccadd81bca4c3511a28f69a0",
-      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "sha256": "b0c44502a0048369a354ad0e41f27c5df836d599babb90ea2e5e7c6996ef88fa",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "docs/homepage-entry.md",
         "tests/application/inspection.test.mjs",
-        "tests/setup/sign-in-recovery.test.mjs"
+        "tests/setup/sign-in-recovery.test.mjs",
+        "tests/hub/dependencies.test.mjs",
+        "tests/hub/main-view.test.mjs"
       ]
     },
     {
@@ -177,12 +183,14 @@
     {
       "path": "src/vendor/zenith-ui/HubSetup/HermesWelcome.tsx",
       "previousSha256": "de138b9440d84fcfff75589f091cb1358a37b8c0242f28dc2621ba02b26ec3ca",
-      "sha256": "c0f47f140be25cd1ddc3139b4396fca057a0758316ff69a2e385a5633f59647f",
-      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "sha256": "1b920f5607128a80b39930ac4a6e98aa5e01129668d81eaab58458f4241239cd",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "docs/homepage-entry.md",
         "tests/application/inspection.test.mjs",
-        "tests/setup/sign-in-recovery.test.mjs"
+        "tests/setup/sign-in-recovery.test.mjs",
+        "tests/hub/dependencies.test.mjs",
+        "tests/hub/main-view.test.mjs"
       ]
     }
   ],

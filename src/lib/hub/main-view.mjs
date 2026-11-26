@@ -7,6 +7,10 @@ const userId=value=>typeof value==='string'&&/^@[^\s:]+:[^\s]+$/.test(value)&&va
 export function settingsHref(componentId,resourceKey){
  return resourceKey?'/settings?resource='+encodeURIComponent(resourceKey):'/settings?component='+encodeURIComponent(componentId);
 }
+/** Configuration stays under Settings and targets only a safe instance identifier. */
+export function hermesConfigurationHref(instanceId){
+ return '/settings/hermes'+(typeof instanceId==='string'&&/^[a-z][a-z0-9-]{0,47}$/.test(instanceId)?'?instance='+encodeURIComponent(instanceId):'');
+}
 function serviceHref(value){
  try{const u=new URL(value);return ((u.protocol==='http:'&&u.hostname==='127.0.0.1'&&!!u.port)||u.protocol==='https:')&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/'?u.origin:null;}catch{return null;}
 }

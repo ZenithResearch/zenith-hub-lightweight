@@ -4,12 +4,15 @@ function fresh(r,now){const age=now-Date.parse(r.observedAt);return !r.stale&&r.
 export function serviceReady(resources,id,now=Date.now()){
  return rows(resources).some(r=>r.componentId===id&&fresh(r,now)&&r.observation?.applicationReady===true);
 }
+// Hermes exposes chat capability rather than the work-service admission contract.
+function hermesRepliesReady(r,now){return fresh(r,now)&&r.configured!==false&&!(r.mode==='install'&&r.running===false)&&r.observation?.reachable===true&&r.observation?.chatAvailable===true;}
 export function dependencyGraph(catalog,resources,now=Date.now()){
  const nodes=rows(catalog).map(c=>{
   const found=rows(resources).filter(r=>r.componentId===c.id);
-  const ready=serviceReady(resources,c.id,now);
+  const ready=c.id==='hermes'?found.some(r=>hermesRepliesReady(r,now)):serviceReady(resources,c.id,now);
+  const saved=c.id==='hermes'&&found.some(r=>r.enabled!==false&&r.configured===true);
   return {id:c.id,componentId:c.id,label:c.label,foundation:['hermes','matrix'].includes(c.id),
-   status:ready?'Ready':found.length?found.some(r=>fresh(r,now))?'Needs configuration':'Needs a fresh check':'Not configured'};
+   status:ready?'Ready':saved?'Configured · check connection':found.length?found.some(r=>fresh(r,now))?'Needs configuration':'Needs a fresh check':'Not configured'};
  });
  const edges=[];
  for(const c of rows(catalog)){
@@ -21,8 +24,9 @@ export function dependencyGraph(catalog,resources,now=Date.now()){
   }
  }
  if(nodes.some(n=>n.id==='hermes')){
-  const configured=rows(resources).some(r=>r.componentId==='hermes'&&fresh(r,now)&&r.observation?.chatAvailable===true);
-  nodes.push({id:'hermes-model',componentId:'hermes',label:'Model provider',status:configured?'Inference verified':'Choose and verify a provider',foundation:false});
+  const receivers=rows(resources).filter(r=>r.componentId==='hermes');
+  const configured=receivers.some(r=>hermesRepliesReady(r,now)),saved=receivers.some(r=>r.enabled!==false&&r.configured===true);
+  nodes.push({id:'hermes-model',componentId:'hermes',label:'Model provider',status:configured?'Replies available':saved?'Configured · check connection':'Choose and verify a provider',foundation:false});
   edges.push({from:'hermes-model',to:'hermes',kind:'configuration',label:'Required for replies after installation',satisfied:configured});
  }
  if(nodes.some(n=>n.id==='matrix')){

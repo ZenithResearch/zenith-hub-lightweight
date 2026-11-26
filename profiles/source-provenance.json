@@ -567,7 +567,7 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "c1b274b03836510144f4ad6148c2554a8e82158f",
+    "commit": "8e7eda9097a20f2030bc71ec7662898b966f7716",
     "files": [
       {
         "path": "src/vendor/zenith-ui/HubSetup/provider-sign-in-state.ts",
@@ -587,7 +587,7 @@
       {
         "path": "src/vendor/zenith-ui/HubSetup/HermesWelcome.tsx",
         "upstream_path": "src/HubSetup/HermesWelcome.tsx",
-        "sha256": "c0f47f140be25cd1ddc3139b4396fca057a0758316ff69a2e385a5633f59647f"
+        "sha256": "1b920f5607128a80b39930ac4a6e98aa5e01129668d81eaab58458f4241239cd"
       },
       {
         "path": "src/vendor/zenith-ui/MatrixSetup/MatrixSetup.tsx",

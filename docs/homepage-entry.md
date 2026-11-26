@@ -72,3 +72,21 @@ Continue click in the development build. First installation registration had tak
 6,543 ms; first admission remains a durable operation, not just navigation. Full
 Work/Settings service reads continue asynchronously. No real provider sign-out or
 Matrix message was performed to exercise the fixtures.
+
+## Hermes configuration in Settings
+
+Settings' Hermes controls open `/settings/hermes?instance=<existing-id>` rather
+than returning to `/`. The shared configuration screen shows the saved provider
+and model, says when no additional setup is required, and reports connection
+health separately. Change model connection edits a draft; Keep current
+configuration returns to the summary without applying it. A completed reviewed
+configuration remains on this Settings screen. Done returns to the Settings
+gallery. The welcome page retains its initial installation/configuration flow.
+
+Hermes' native capabilities probe advertises chat without the work-service
+`applicationReady` admission flag. The dependency summary uses fresh reachable
+chat capability for Hermes and keeps Runtime execution admission checks strict.
+A configured Hermes whose connection is unavailable or stale is described as
+configured and needing a connection check, rather than requiring setup again.
+No stored objects, profiles, credentials or connections are rewritten for these
+presentation and navigation changes.

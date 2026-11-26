@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectMainHub,settingsIntent} from '../../src/lib/hub/main-view.mjs';
+import {projectMainHub,settingsIntent,hermesConfigurationHref} from '../../src/lib/hub/main-view.mjs';
 import {resourceStatus} from '../../src/lib/hub/resources.mjs';
 const now=Date.parse('2026-11-24T20:00:00Z'),at=new Date(now).toISOString();
 function fixture(){
@@ -110,4 +110,16 @@ test('verified reused software is discoverable in Work without pretending Frank 
  }
  const failed=projectMainHub({hub,processExample:{...processExample,installationError:'changed'},includeConversations:false});
  assert.ok(failed.work.every(r=>r.status!=='Installed · reused'));
+});
+
+test('Hermes configuration has its own Settings destination and never targets the welcome page',()=>{
+ assert.equal(hermesConfigurationHref('hermes-local'),'/settings/hermes?instance=hermes-local');
+ assert.equal(hermesConfigurationHref(),'/settings/hermes');
+ for(const invalid of ['../outside','https://elsewhere','a?token=secret',''])assert.equal(hermesConfigurationHref(invalid),'/settings/hermes');
+});
+test('configured Hermes reports connection trouble separately from missing configuration',()=>{
+ const r={componentId:'hermes',mode:'install',installed:true,configured:true,running:true,observation:{observedAt:at,reachable:true,chatAvailable:false}};
+ assert.equal(resourceStatus(r,now),'Configured · chat unavailable');
+ assert.equal(resourceStatus({...r,configured:false},now),'Needs configuration');
+ assert.equal(resourceStatus({...r,observation:{...r.observation,chatAvailable:true}},now),'Ready');
 });

@@ -2,8 +2,10 @@
 import {regenerateProviderSignIn} from "@/lib/setup/sign-in-recovery.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {ResourceCanvas,ResourceFlow} from "@/vendor/zenith-ui/YourHub/YourHub";
 import { HermesSetupLanding } from "@/vendor/zenith-ui/HubSetup/HubSetup";
 import {
+  HermesConfigurationSummary,
   HermesWelcomeFrame,
   HermesWelcomeReview,
   HermesWelcomeProgress,
@@ -24,16 +26,16 @@ import {
   modelChoiceKey,
 } from "@/lib/setup/model-choice.mjs";
 
-export function HermesWelcomePage() {
+export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{configurationOnly?:boolean;initialInstanceId?:string}={}) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<any>(null),
     [error, setError] = useState(""),
     [connectionError, setConnectionError] = useState(""),
     [busy, setBusy] = useState(false);
-  const [targetId, setTargetId] = useState<string>(),
+  const [targetId, setTargetId] = useState<string|undefined>(initialInstanceId),
     [plan, setPlan] = useState<any>(null),
     [editing, setEditing] = useState(false),
-    [expanded, setExpanded] = useState(false);
+    [expanded, setExpanded] = useState(configurationOnly);
   const [instanceName, setInstanceName] = useState("hermes-local"),
     [port, setPort] = useState<number>();
   const [installationId, setInstallationId] = useState("");
@@ -50,7 +52,7 @@ export function HermesWelcomePage() {
   const mounted = useRef(false),
     latest = useRef<any>(null),
     currentRead = useRef<AbortController | null>(null),
-    expandedRef = useRef(false),
+    expandedRef = useRef(configurationOnly),
     applied = useRef<{ id: string; action: string } | null>(null);
   const draft = useRef(value),
     loaded = useRef(""),
@@ -359,6 +361,13 @@ export function HermesWelcomePage() {
     setPlan(null);
     if (reviewPlan)
       void action("cancel", { planId: reviewPlan.id }).catch(() => {});
+    if(configurationOnly)router.push("/settings");
+  }
+  function keepCurrentConfiguration() {
+    if(!configurationOnly){closeExpanded();return;}
+    const saved={...instance.config};draft.current=saved;setValue(saved);
+    setMode(saved.providerId==="llamacpp"?"local":saved.providerId==="custom"||!saved.providerId?"server":"provider");
+    setError("");setEditing(false);
   }
   function openExpanded(configure = false) {
     expandedRef.current = true;
@@ -377,11 +386,11 @@ export function HermesWelcomePage() {
     if (pending.action === "create-guide-profile") {
       if (expandedRef.current) setEditing(true);
     } else {
-      expandedRef.current = false;
-      setExpanded(false);
+      expandedRef.current = configurationOnly;
+      setExpanded(configurationOnly);
       setEditing(false);
     }
-  }, [snapshot, plan]);
+  }, [snapshot, plan, configurationOnly]);
   const phase = plan
     ? "review"
     : editing &&
@@ -405,10 +414,10 @@ export function HermesWelcomePage() {
       ? "Installing Hermes"
       : "Setting up Hermes",
     reconcile: "Check retained progress",
-    model: "How should Hermes answer?",
+    model: instance?.backendConfigured ? "Model connection" : "How should Hermes answer?",
     start: "Start your Hermes",
     connecting: "Check the Hermes connection",
-    ready: instance?.welcomeEnteredAt
+    ready: configurationOnly ? "Hermes" : instance?.welcomeEnteredAt
       ? "Welcome to your Hub"
       : "Hermes is ready",
   };
@@ -422,11 +431,11 @@ export function HermesWelcomePage() {
     return value;
   }
   useEffect(()=>{
-    if(!landing.installed)return;
+    if(configurationOnly||!landing.installed)return;
     router.prefetch("/hub");void prepareEntry();
     // Inspection prepares a short-lived entry handle; it does not enter, start or configure anything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[landing.installed,instance?.instanceId,router]);
+  },[configurationOnly,landing.installed,instance?.instanceId,router]);
   const content = (
     <HermesWelcomeFrame
       embedded
@@ -435,7 +444,7 @@ export function HermesWelcomePage() {
         phase === "install"
           ? "Hermes helps you set up and use your Hub. First, install it on this Mac."
           : phase === "model"
-            ? "Hermes needs a model to answer you. Choose a connection to get started."
+            ? instance?.backendConfigured ? "Your model connection is saved. Review changes only when you want to update it." : "Hermes needs a model to answer you. Choose a connection to get started."
             : undefined
       }
       error={
@@ -634,6 +643,14 @@ export function HermesWelcomePage() {
           }
         />
       )}
+      {configurationOnly && phase === "ready" && <HermesConfigurationSummary
+        provider={options?.providers.find(p=>p.id===instance.config?.providerId)?.name||instance.config?.providerId}
+        model={instance.config?.modelName}
+        connection={stale?"Needs a fresh connection check":instance.running===false&&instance.mode!=="connect"?"Stopped":instance.observation?.reachable&&instance.observation?.chatAvailable?"Connected":"Needs a fresh connection check"}
+        disabled={disabled}
+        onChange={instance.mode!=="connect"?()=>setEditing(true):undefined}
+        onDone={closeExpanded}
+      />}
       {phase === "model" && (
         <>
           <HermesWelcomeModel
@@ -714,7 +731,7 @@ export function HermesWelcomePage() {
             onReview={() => void review("setup-hermes")}
           />
           {editing && (
-            <button type="button" disabled={disabled} onClick={closeExpanded}>
+            <button type="button" disabled={disabled} onClick={keepCurrentConfiguration}>
               Keep current configuration
             </button>
           )}
@@ -769,6 +786,9 @@ export function HermesWelcomePage() {
         )}
     </HermesWelcomeFrame>
   );
+  if(configurationOnly)return <ResourceCanvas paused><main id="hub-main"><ResourceFlow title={titles[phase]||"Hermes"} eyebrow="SETTINGS & CONFIGURATION" onClose={closeExpanded}>
+    {initialInstanceId&&snapshot&&!instance?<p role="alert">That Hermes installation is not available. Return to Settings and select an existing installation.</p>:content}
+  </ResourceFlow></main></ResourceCanvas>;
   return (
     <HermesSetupLanding
       state={connectionError ? "unavailable" : landing.state}

@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- Keep Hermes configuration under Settings, show its saved model and return cancelled edits to the configuration summary — Settings links and completed setup must not send users back through the welcome screen.
+- Report Hermes readiness from its fresh chat capability and distinguish saved configuration from connection trouble — the work-service admission flag incorrectly marked a working Hermes as needing configuration.
+
+
+### Fixed
+
 - Bind Continue to the inspected Hermes copy rather than unrelated Matrix setup revisions, prepare inspection while the homepage is visible and show immediate entry progress — background checks could reject the click or make it appear unresponsive.
 - Keep repeat entry read-only for unchanged, already admitted installations while checking current file fingerprints, exact object versions and proof expiry — reopening the Hub should not republish installation records or wait for unrelated service probes.
 - Refresh only explicitly rejected stale Matrix CSRF tokens and default supported logins to password — restarting the Hub should not invalidate an untouched form or cause ambiguous login attempts to be replayed.
