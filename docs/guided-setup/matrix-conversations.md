@@ -194,3 +194,24 @@ verified-device flow. Creating a new empty backup would not recover old keys.
 These checks used the existing account and room. Existing sessions, service
 processes, connection bindings and data were retained. No runtime code change was
 needed for the successful send and refresh test.
+
+## Clearing irrelevant unavailable history
+
+The warning offers **Clear unavailable history** when the current encrypted
+conversation works. This dismisses only the unavailable event IDs currently in
+view, scoped to the endpoint/account/device/room in the existing per-tab UI cache.
+No event is redacted and no keys or server history are removed. Refreshes retain
+the choice. A newly unavailable message still appears; an old dismissed event
+becomes visible if its keys later arrive and it can be decrypted. Current crypto,
+authentication and delivery errors remain visible and cannot be dismissed through
+this action.
+
+Matrix supports room-key sharing among verified devices in either direction.
+The Hub needs an explicit verified-device/history-recovery flow, and compatible
+crypto bindings, before offering that control. Each device retains its own
+identity. This presentation cleanup does not prevent later recovery or sharing.
+
+Live cleanup qualification: the three unavailable entries were dismissed in the
+existing Hub tab. The three readable messages remained, and both a conversation
+refresh and a complete page reload retained the cleaned view. No Matrix redaction,
+message deletion or key-store operation was used.

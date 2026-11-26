@@ -1,12 +1,16 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {MatrixChatRoom,MatrixConversationModel} from "@/vendor/zenith-ui/MatrixChat/MatrixChat";
-import {conversationSnapshot,conversationError,type ConversationPayload} from "@/lib/hub/conversation-view.mjs";
+import {conversationSnapshot,conversationError,visibleConversationMessages,type ConversationPayload} from "@/lib/hub/conversation-view.mjs";
+import {matrixChatStorage,readMatrixChatCache,writeMatrixChatCache} from "@/lib/hub/matrix-chat-cache.mjs";
 type Target={key:string;accountKey:string;instanceId:string;userId:string;deviceId:string;room:MatrixChatRoom};
 type Attempt={target:Target;binding:string;message:string;transactionId:string};
 type SendState={state:"idle"|"sending"|"uncertain";error:string};
 export function useMatrixConversation({open,csrf,target,draftKey}:{open:boolean;csrf:string;target:Target|null;draftKey?:string}){
  const [entry,setEntry]=useState<{key:string;value:ConversationPayload}|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState<{key:string;code:string}|null>(null),[drafts,setDrafts]=useState<Record<string,string>>({}),[sends,setSends]=useState<Record<string,SendState>>({}),[clock,setClock]=useState(Date.now);
+ const [hiddenHistory,setHiddenHistory]=useState<Record<string,string[]>>({});
+ const hiddenRef=useRef(hiddenHistory);hiddenRef.current=hiddenHistory;
+ useEffect(()=>{setHiddenHistory(readMatrixChatCache(matrixChatStorage())?.hiddenHistory||{});},[]);
  const targetRef=useRef(target);targetRef.current=target;
  const entryRef=useRef(entry);entryRef.current=entry;
  const draftsRef=useRef(drafts);draftsRef.current=drafts;
@@ -49,8 +53,10 @@ export function useMatrixConversation({open,csrf,target,draftKey}:{open:boolean;
  };
  const retry=()=>{const selected=targetRef.current,attempt=selected&&attempts.current.get(selected.key);if(attempt)void deliver(attempt);};
  const payload=entry?.key===key?entry.value:null,currentError=error?.key===key?error.code:'',sendState=sends[key]||{state:'idle',error:''};
+ const visibleMessages=visibleConversationMessages(payload?.messages||[],hiddenHistory[key]||[]),unavailableHistoryCount=visibleMessages.filter(m=>m.kind==='encrypted').length;
+ const clearUnavailableHistory=()=>{if(!key||!payload||!payload.canSend||payload.cryptoError||currentError)return;const next={...hiddenRef.current,[key]:[...new Set([...(hiddenRef.current[key]||[]),...payload.messages.filter(m=>m.kind==='encrypted').map(m=>m.id)])].slice(-100)};hiddenRef.current=next;setHiddenHistory(next);writeMatrixChatCache(matrixChatStorage(),{hiddenHistory:next});};
  const fresh=payload&&clock-Date.parse(payload.observedAt)<=30000;
- const notice=payload?.cryptoError?conversationError(payload.cryptoError):currentError?conversationError(currentError):payload?.messages.some(m=>m.kind==='encrypted')?'Some older messages are waiting for this device’s encryption keys.':payload&&!payload.canSend?'This room is currently read-only.':'';
- const model:MatrixConversationModel|undefined=target?{accountKey:target.accountKey,room:target.room,state:loading&&!payload?'loading':payload&&!currentError?'ready':'unavailable',messages:payload?.messages||[],canSend:!!fresh&&payload?.canSend===true&&!currentError,notice,error:sendState.error,sendState:sendState.state}:undefined;
- return {model,draft:drafts[key]||'',setDraftFor:(targetKey:string,text:string)=>{if(draftsRef.current[targetKey])return false;setDrafts(d=>({...d,[targetKey]:text.slice(0,4000)}));return true;},setDraft:(text:string)=>{if(key)setDrafts(d=>({...d,[key]:text.slice(0,4000)}));},send,retry,refresh:()=>void read()};
+ const notice=payload?.cryptoError?conversationError(payload.cryptoError):currentError?conversationError(currentError):unavailableHistoryCount?'Some messages are unavailable on this device.':payload&&!payload.canSend?'This room is currently read-only.':'';
+ const model:MatrixConversationModel|undefined=target?{accountKey:target.accountKey,room:target.room,state:loading&&!payload?'loading':payload&&!currentError?'ready':'unavailable',messages:visibleMessages,unavailableHistoryCount,canSend:!!fresh&&payload?.canSend===true&&!currentError,notice,error:sendState.error,sendState:sendState.state}:undefined;
+ return {model,clearUnavailableHistory,draft:drafts[key]||'',setDraftFor:(targetKey:string,text:string)=>{if(draftsRef.current[targetKey])return false;setDrafts(d=>({...d,[targetKey]:text.slice(0,4000)}));return true;},setDraft:(text:string)=>{if(key)setDrafts(d=>({...d,[key]:text.slice(0,4000)}));},send,retry,refresh:()=>void read()};
 }

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Let users clear exact unavailable historical entries from the Matrix view and retain the choice per account/device/room — old history should not look like a current encryption failure, while new failures and future key recovery stay visible.
+
+
 ### Added
 
 - Record the authorized encrypted message-bar send, refresh persistence and historical-key investigation — successful new-device messaging must be distinguished from missing old keys and an unqualified legacy-store reader.

@@ -26,3 +26,10 @@ test('a selected recipient enables its composer without replacing the directory 
  const html=render({loading:false,error:'',accounts:[account]},{recipientId:room.id,onRecipientChange:()=>{},draft:'Fixture draft',onSendMessage:()=>{},conversation:{accountKey:'one',room,state:'ready',messages:[],canSend:true,notice:'',error:'',sendState:'idle'}});
  assert.match(html,/>Matrix<\/h2>/);assert.match(html,/>Rooms<\/h3>/);assert.match(html,/aria-label="Message room"/);assert.match(html,/value="!one:x" selected/);assert.doesNotMatch(html,/Back to rooms|role="log"/);assert.doesNotMatch(html,/disabled="">Send/);
 });
+
+test('unavailable history can be cleared when messaging works, while a current crypto failure remains visible',()=>{
+ const model={loading:false,error:'',accounts:[account]},selection={accountKey:'one',spaceId:null,roomId:room.id},conversation={accountKey:'one',room,state:'ready',messages:[{id:'$old',sender:'@alice:x',mine:true,at:1,body:'Unavailable fixture history',kind:'encrypted'}],unavailableHistoryCount:1,canSend:true,notice:'Some messages are unavailable on this device.',error:'',sendState:'idle'};
+ const before=render(model,{selection,conversation,onClearUnavailableHistory:()=>{}});assert.match(before,/Clear unavailable history/);
+ const after=render(model,{selection,conversation:{...conversation,messages:[],unavailableHistoryCount:0,notice:''},onClearUnavailableHistory:()=>{}});assert.doesNotMatch(after,/Unavailable fixture history|Clear unavailable history|messages are unavailable/);
+ const failed=render(model,{selection,conversation:{...conversation,canSend:false,notice:'Current crypto store is unavailable.'},onClearUnavailableHistory:()=>{}});assert.match(failed,/Current crypto store is unavailable/);assert.doesNotMatch(failed,/Clear unavailable history/);
+});

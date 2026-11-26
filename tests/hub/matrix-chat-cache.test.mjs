@@ -42,3 +42,11 @@ test('the message recipient persists independently of the visible room selection
  const selection={accountKey,spaceId:null,roomId:null},recipient={accountKey,spaceId:null,roomId:'!one:example.org'};
  writeMatrixChatCache(store,{model,pinned:true,selection,recipient},now);const restored=readMatrixChatCache(store,now+1);assert.deepEqual(restored.selection,selection);assert.deepEqual(restored.recipient,recipient);
 });
+
+test('unavailable-history preferences survive cache updates and remain bound to exact room/device keys',()=>{
+ const store=storage(),model=projectMatrixChat({snapshot:fixture(),now}),key=model.accounts[0].key+'/!one:example.org';
+ writeMatrixChatCache(store,{model,hiddenHistory:{[key]:['$old','$old',null,{secret:'must-not-cache'}]}},now);
+ writeMatrixChatCache(store,{pinned:true,model},now+1);const hidden=readMatrixChatCache(store,now+2).hiddenHistory;
+ assert.deepEqual(hidden[key],['$old']);assert.equal(hidden[key+'/another-room'],undefined);assert.doesNotMatch(store.getItem(matrixChatCacheKey),/must-not-cache/);
+ const other=structuredClone(fixture().instances[0]);other.account.deviceId='NEW';assert.equal(hidden[matrixChatAccountKey(other)+'/!one:example.org'],undefined);
+});
