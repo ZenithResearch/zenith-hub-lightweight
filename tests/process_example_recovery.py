@@ -68,6 +68,8 @@ def test_offline(scratch, source):
     shutil.copytree(source,local)
     root = scratch/"offline workspace"
     os.environ["ZENITH_PROCESS_BUNDLE"] = str(local)
+    previous_roots=os.environ.get("ZENITH_PROCESS_EXISTING_ROOTS")
+    os.environ["ZENITH_PROCESS_EXISTING_ROOTS"]="[]"
     plan = manage.manage(root,"review")
     assert plan["offline"]
     wheel = next((local/"wheels").glob("frank_executor-*.whl"))
@@ -82,6 +84,8 @@ def test_offline(scratch, source):
     manage.manage(root,"apply",plan["id"])
     assert manage.manage(root,"apply",plan["id"])["installed"]
     del os.environ["ZENITH_PROCESS_BUNDLE"]
+    if previous_roots is None:os.environ.pop("ZENITH_PROCESS_EXISTING_ROOTS",None)
+    else:os.environ["ZENITH_PROCESS_EXISTING_ROOTS"]=previous_roots
     print("PASS: named corrupt offline wheel, repaired bundle and idempotent apply")
 
 

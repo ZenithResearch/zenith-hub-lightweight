@@ -25,11 +25,14 @@
     {
       "path": "profiles/source-provenance.json",
       "previousSha256": "518e319a9a0dc58767a7d845c43e32629f3afa9302afea6b1c9941a0f7f16ce8",
-      "sha256": "a4e51fa52dd49f57baa8a02590c745264ab3ee6d90216bf3a519ba697990de17",
-      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files.",
+      "sha256": "d09c16321fd6abd4c8aecab3aca9ec012399cb1123829a98eb7c702d77909d6b",
+      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts.",
       "evidence": [
         "scripts/check-source.mjs",
-        "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx"
+        "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
+        "tests/process_example_reuse.py",
+        "tests/process_example_closure.py",
+        "docs/reuse-existing-process.md"
       ]
     },
     {
@@ -96,11 +99,15 @@
     {
       "path": "src/lib/hub/controller.mjs",
       "previousSha256": "e7cb817ea72504fb03b136b5fee9a16e6e526b2ce1eed092f248a94d406e1cd9",
-      "sha256": "9aecdb006e2001463eeb2c6c3aeac562da57abd68a47a08e7e20e8a0f19ed14e",
-      "reason": "Route the reviewed Runtime lifecycle and local process example actions through the Hub.",
+      "sha256": "9de3d5dc9202423cf7cf0c9a75defe42f09d39ba5345dd7d611f613fefd5a95a",
+      "reason": "Route the reviewed Runtime lifecycle and local process example actions through the Hub. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts.",
       "evidence": [
         "tests/hub/runtime-upgrade.test.mjs",
-        "scripts/smoke-process-example.mjs"
+        "scripts/smoke-process-example.mjs",
+        "tests/process_example_reuse.py",
+        "tests/process_example_closure.py",
+        "docs/reuse-existing-process.md",
+        "tests/hub/process-reuse.test.mjs"
       ]
     },
     {

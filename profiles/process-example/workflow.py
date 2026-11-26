@@ -56,7 +56,7 @@ def service(module, root, args):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    argv = [sys.executable, "-I", str(HERE / "service.py"), module, "--database", str(root / (module + ".sqlite")),
+    argv = [sys.executable, "-I", "-B", *(["-X", "pycache_prefix="+sys.pycache_prefix] if sys.pycache_prefix else []), str(HERE / "service.py"), module, "--database", str(root / (module + ".sqlite")),
             "--port", str(port), "--environment", "development", "--local-dev-untrusted", *args]
     with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as proc:
         last_check = "waiting for the listener"
@@ -108,7 +108,7 @@ def publish(client):
 
 
 def worker(root, origin, *args):
-    result = subprocess.run([sys.executable, "-I", str(HERE / "worker.py"), str(root), origin, *args],
+    result = subprocess.run([sys.executable, "-I", "-B", *(["-X", "pycache_prefix="+sys.pycache_prefix] if sys.pycache_prefix else []), str(HERE / "worker.py"), str(root), origin, *args],
                             capture_output=True, text=True, timeout=35)
     if result.returncode:
         diagnostic = result.stderr.strip().splitlines()
@@ -226,7 +226,7 @@ def verify(client, port, root, action, *, historical=False):
     return {"output": output["outputs"], "receiptId": receipt["receipt_id"], "attemptId": ids["attempt_id"],
             "actorId": ACTOR, "effectId": matches[0]["effect_id"], "outputDigest": digest,
             "handoffId": execution["handoff"]["event_id"], "caseState": summary["canonical_service"]["state"],
-            "projection": summary["projection"]["freshness"], "pin": PIN}
+            "caseVersion":summary["canonical_service"]["version"], "projection": summary["projection"]["freshness"], "pin": PIN}
 
 
 def main(root, mode, action_id=None):
@@ -252,6 +252,45 @@ def main(root, mode, action_id=None):
                 save(file, action)
             if mode == "verify":
                 return verify(client, port, root, action, historical=True)
+            if mode in {"review-close", "close"}:
+                if not action.get("result"):
+                    raise RuntimeError("Verify a completed request before closing its Case")
+                observed = verify(client, port, root, action)
+                if any(observed.get(k) != v for k,v in action["result"].items() if k not in {"projection", "caseState", "caseVersion"}):
+                    raise RuntimeError("Receipt differs from the retained request result")
+                if action.get("closure"):
+                    if observed["caseState"] != "closed":
+                        raise RuntimeError("Retained closure differs from Service Management")
+                    return action["closure"]
+                if mode == "review-close":
+                    if observed["caseState"] != "planned":
+                        raise RuntimeError("Case is not awaiting closure")
+                    action["closeReview"] = {"receiptId":observed["receiptId"], "outputDigest":observed["outputDigest"],
+                        "caseVersion":observed["caseVersion"], "expires":time.time()+300,
+                        "resolution":"Reviewed the committed uppercase output and Runtime receipt in the Hub."}
+                    record("Case closure awaiting review")
+                    return action["closeReview"]
+                review = action.get("closeReview", {})
+                pending = action["intents"].get("case.close")
+                if not pending:
+                    if (review.get("expires",0) < time.time() or observed["caseState"] != "planned" or
+                        any(review.get(k) != observed[k] for k in ("receiptId", "outputDigest", "caseVersion"))):
+                        raise RuntimeError("Case closure review expired or evidence changed; review again")
+                    body = {"schema":"service.command.v1", **service_body(action,"case.close",{"resolution":review["resolution"]}),
+                            "expected_version":review["caseVersion"]}
+                    pending = {"subject":"local-dev-untrusted", "body":json.dumps(body,sort_keys=True,separators=(",",":"))}
+                    action["intents"]["case.close"] = pending
+                    record("Closing reviewed Case")
+                # Exact retained command is replayed after a lost response; Service owns idempotency.
+                ack = http(port,"/v1/commands",pending["body"])
+                closed = verify(client,port,root,action)
+                if closed["caseState"] != "closed":
+                    raise RuntimeError("Service has not confirmed Case closure")
+                action["acks"]["case.close"] = ack
+                action["closure"] = {"caseState":"closed", "caseVersion":closed["caseVersion"],
+                                     "receiptId":closed["receiptId"], "resolution":review["resolution"]}
+                record("Case closed")
+                return action["closure"]
             try:
                 action.pop("error", None)
                 if query(client, "version.get", process_version=PIN["process_version"])["pin"] != PIN:

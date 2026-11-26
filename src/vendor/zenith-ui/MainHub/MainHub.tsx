@@ -7,7 +7,7 @@ export type HubConversation={key:string;roomId:string;name:string;topic:string;e
 export type HubConversationConnection={key:string;label:string;userId:string|null;state:"verified"|"partial"|"stale"|"sign-in-required"|"disabled"|"unavailable";message:string;settingsHref:string;rooms:HubConversation[];roomsComplete:boolean;invitations:number|null};
 export type HubWorkSource={key:string;name:string;description:string;status:string;message:string;settingsHref:string;openHref:string|null};
 export type MainHubModel={loading:boolean;warnings:string[];conversations:HubConversationConnection[];work:HubWorkSource[]};
-export function MainHub({model,busy=false,selectedConversationKey,onSelectConversation,onNavigate,onRefresh,showConversations=true}:{model:MainHubModel;showConversations?:boolean;busy?:boolean;selectedConversationKey?:string|null;onSelectConversation:(key:string)=>void;onNavigate?:HubNavigate;onRefresh:()=>void}){
+export function MainHub({model,busy=false,selectedConversationKey,onSelectConversation,onNavigate,onRefresh,showConversations=true,requestsHref}:{requestsHref?:string;model:MainHubModel;showConversations?:boolean;busy?:boolean;selectedConversationKey?:string|null;onSelectConversation:(key:string)=>void;onNavigate?:HubNavigate;onRefresh:()=>void}){
  const conversationsId=useId(),workId=useId();
  const selected=showConversations&&model.conversations.flatMap(c=>c.rooms.map(room=>({connection:c,room}))).find(v=>v.room.key===selectedConversationKey);
  const knownAccounts=(showConversations?model.conversations:[]).filter(c=>c.state==="verified"||c.state==="partial");
@@ -40,7 +40,7 @@ export function MainHub({model,busy=false,selectedConversationKey,onSelectConver
     </section>}
    </section>}
    <section className="zn-main-hub__panel" aria-labelledby={workId}>
-    <h2 id={workId}>Work</h2><p className="zn-main-hub__intro">Requests, cases and linked work from your work apps.</p>
+    <h2 id={workId}>Work</h2>{requestsHref&&<HubNavigationLink className="zn-main-hub__action" href={requestsHref} onNavigate={onNavigate}>Local requests <span aria-hidden="true">→</span></HubNavigationLink>}<p className="zn-main-hub__intro">Requests, cases and linked work from your work apps.</p>
     {model.loading?<p role="status">Checking your work connections…</p>:model.work.map(source=><article className="zn-main-hub__work-source" key={source.key}>
      <h3>{source.name}</h3><p>{source.description}</p><span className="zn-main-hub__status">{source.status}</span><p className="zn-main-hub__message">{source.message}</p>
      <div className="zn-main-hub__source-actions">{source.openHref&&<HubNavigationLink className="zn-main-hub__action" href={source.openHref} target="_blank" rel="noreferrer">Open service <span aria-hidden="true">↗</span></HubNavigationLink>}<HubNavigationLink href={source.settingsHref} onNavigate={onNavigate}>{source.openHref?"Connection settings":"Configure "+source.name} <span aria-hidden="true">→</span></HubNavigationLink></div>

@@ -424,11 +424,6 @@
     "commit": "58128017ed176020ecb38e27ecd43e01c7a89c8d",
     "files": [
       {
-        "path": "src/vendor/zenith-ui/MainHub/MainHub.tsx",
-        "upstream_path": "src/MainHub/MainHub.tsx",
-        "sha256": "b522fc98797ab8c93d71f85e56d92bb2400bb40c3dded0c77255d48fd4fd852c"
-      },
-      {
         "path": "src/vendor/zenith-ui/MainHub/MainHub.css",
         "upstream_path": "src/MainHub/MainHub.css",
         "sha256": "fd337c3ee0ac853a5be138c99e07ab29e0c18c9165035a8a1774eba78f37260f"
@@ -528,6 +523,39 @@
         "path": "src/vendor/zenith-ui/YourHub/YourHub.css",
         "upstream_path": "src/YourHub/YourHub.css",
         "sha256": "a8635c1dd0d8926e5d9c02bc8fabd2003cbfc3b4199d91a5ddeb9d8c59567a0b"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "28ad539c2a9c37c48ebd529fd8cd822721837bf8",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/MainHub/MainHub.tsx",
+        "upstream_path": "src/MainHub/MainHub.tsx",
+        "sha256": "c867c409c0b634cc3788114f4b777b35d1b12792b3acce88ce52b14d963629ca"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "ef13b8f64959079d8596071e62687698781d6230",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/ProcessExample/ProcessExample.css",
+        "upstream_path": "src/ProcessExample/ProcessExample.css",
+        "sha256": "4d1923c2431a7edb89668c06b6f8d06e827c4bb650ac107c75ea58cc1bde91a7"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "f666fd5b3e45bf7c5f3975487358027be471d3af",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/ProcessExample/ProcessExample.tsx",
+        "upstream_path": "src/ProcessExample/ProcessExample.tsx",
+        "sha256": "73d6936517e914d66f5f41d905120dc0b78f471e882b385d99ab50adf89814ba"
       }
     ]
   }

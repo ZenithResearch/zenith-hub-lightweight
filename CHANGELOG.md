@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- Reuse a verified existing Process software environment for local requests, with exact installed-file checks before execution and no duplicate pip or virtual-environment installation — Service Management and Frank already on the machine can complete the workflow without replacing running services.
+- Added explicit receipt-bound Case closure review and idempotent recovery — execution success alone must not close a Case without acceptance of the result.
+
+
 ### Fixed
 - Discover existing Service Management, Runtime and Devgraph endpoints and verify process-service identity — users should connect to their installed services instead of creating duplicate software or accepting a different API as Runtime.
 - Extend the database design review’s checksum history through the monitoring, Runtime upgrade and clean-clone changes — the deployer was comparing shipped files against the earlier workspace review.

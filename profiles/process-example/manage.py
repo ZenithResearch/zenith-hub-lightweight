@@ -15,6 +15,8 @@ HERE = Path(__file__).resolve().parent
 MAC = HERE.parent / "process-macos"
 sys.path.insert(0, str(MAC))
 import installer_bundle as installer
+sys.path.insert(0, str(HERE))
+import existing
 
 RECIPE = json.loads((HERE / "recipe.json").read_text())
 DESCRIPTOR = MAC / "installer.v1.json"
@@ -46,14 +48,29 @@ def new_action(root, key):
 
 def status(root):
     state = read(root/"workspace.json") if (root/"workspace.json").exists() else {}
+    installation_error = None
+    if state.get("software"):
+        try:
+            if existing.inspect(state["software"]["root"]) != state["software"]:
+                installation_error = "Selected software changed; review its installation again"
+        except (ValueError, OSError, KeyError) as error:
+            installation_error = str(error)
     actions = []
     for key in reversed(state.get("actions", [])):
         action = read(action_file(root, key))
-        actions.append({k: action[k] for k in ("id", "caseId", "stage", "runId", "result", "error", "timeline") if k in action})
-    return {"installed": bool(state), "actions": actions, "readiness": state.get("readiness")}
+        actions.append({k: action[k] for k in ("id", "caseId", "stage", "runId", "result", "error", "timeline", "closure", "closeReview") if k in action})
+    return {"installed": bool(state), "actions": actions, "readiness": state.get("readiness"), "software": state.get("software"), "installationError":installation_error}
 
 
 def review(root):
+    discovery = existing.discover()
+    if discovery["errors"]:
+        raise ValueError("Existing installation could not be verified; no duplicate will be installed: " + discovery["errors"][0]["error"])
+    if len(discovery["candidates"]) > 1:
+        raise ValueError("Multiple verified installations found; select an operator-owned root before continuing")
+    if discovery["candidates"]:
+        return {"reuse": True, "software": discovery["candidates"][0], "destination":str(root), "bytes":0,
+                "recipeSha256":installer.digest(HERE/"recipe.json")}
     desc = installer.descriptor(DESCRIPTOR)
     if desc["bundleSha256"] != RECIPE["bundleSha256"]:
         raise ValueError("Bundle differs from the example recipe")
@@ -65,7 +82,7 @@ def review(root):
 
 
 def workflow(python, root, lock, mode, *args):
-    child = subprocess.run([str(python), "-I", str(HERE/"workflow.py"), str(root), mode, *args], cwd=root,
+    child = subprocess.run([str(python), "-I", "-B", "-X", "pycache_prefix="+str(root/("unused-bytecode-"+uuid.uuid4().hex)), str(HERE/"workflow.py"), str(root), mode, *args], cwd=root,
                            capture_output=True, text=True, pass_fds=(lock.fileno(),), timeout=150)
     if child.returncode:
         lines = child.stderr.strip().splitlines()
@@ -110,6 +127,8 @@ def install(root, plan, lock):
 
 
 def manage(root, operation, key=None):
+    if operation == "discover":
+        return existing.discover()
     if operation == "status":
         return status(root)
     installer.private_directory(root)
@@ -129,8 +148,17 @@ def manage(root, operation, key=None):
             plan = read(root/"review.json")
             if state or plan["id"] != key or plan["expires"] < time.time() or any(plan[k] != v for k,v in review(root).items()):
                 raise ValueError("Review the current example installation before applying")
-            install(root, plan, lock)
-        elif operation in {"new", "run", "verify"}:
+            if plan.get("reuse"):
+                software = existing.inspect(plan["software"]["root"])
+                if software != plan["software"]:
+                    raise ValueError("Installed software changed after review")
+                ready = workflow(software["python"], root, lock, "prepare")
+                first = str(uuid.uuid4())
+                new_action(root, first)
+                save(root/"workspace.json", {"software":software, "actions":[first], "reviewId":plan["id"], "readiness":ready})
+            else:
+                install(root, plan, lock)
+        elif operation in {"new", "run", "verify", "review-close", "close"}:
             if not state or key not in state["actions"]:
                 raise ValueError("Unknown example action")
             action = read(action_file(root, key))
@@ -144,12 +172,21 @@ def manage(root, operation, key=None):
                     save(root/"workspace.json", state)
                 key = state["actions"][state["actions"].index(key) + 1]
                 action = read(action_file(root, key))
-            python = root / state["generation"] / "bin/python"
+            if state.get("software"):
+                software = existing.inspect(state["software"]["root"])
+                if software != state["software"]:
+                    raise ValueError("Selected software changed; review its installation again")
+                python = software["python"]
+            else:
+                python = root / state["generation"] / "bin/python"
+            if operation in {"review-close", "close"}:
+                workflow(python, root, lock, operation, key)
+                return status(root)
             if operation == "verify":
                 if not action.get("result"):
                     raise ValueError("This example has no committed output to verify")
                 observed = workflow(python, root, lock, "verify", key)
-                if any(observed[k] != value for k,value in action["result"].items() if k != "projection"):
+                if any(observed[k] != value for k,value in action["result"].items() if k not in {"projection", "caseState", "caseVersion"}):
                     raise ValueError("Owner evidence differs from the retained action receipt")
                 return observed
             if not action.get("result"):

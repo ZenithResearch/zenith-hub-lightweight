@@ -99,3 +99,15 @@ test('Frank installation never implies worker readiness or a service link',()=>{
 test('installed components awaiting configuration are not presented as merely stopped',()=>{
  for(const componentId of ['process-runtime','service-management','frank'])assert.equal(resourceStatus({componentId,mode:'install',installed:true,configured:false,running:false}),'Needs configuration');
 });
+
+test('verified reused software is discoverable in Work without pretending Frank is a daemon',()=>{
+ const hub={schema:'zenith.hub-overview.v1',resources:[]};
+ const processExample={software:{components:{'service-management':{version:'0.1.0'},frank:{version:'0.1.0'}}}};
+ const result=projectMainHub({hub,processExample,includeConversations:false});
+ for(const name of ['Service Management','Frank']){
+  const item=result.work.find(r=>r.name===name);
+  assert.equal(item.status,'Installed · reused');assert.equal(item.settingsHref,'/settings/process-example');assert.equal(item.openHref,null);
+ }
+ const failed=projectMainHub({hub,processExample:{...processExample,installationError:'changed'},includeConversations:false});
+ assert.ok(failed.work.every(r=>r.status!=='Installed · reused'));
+});

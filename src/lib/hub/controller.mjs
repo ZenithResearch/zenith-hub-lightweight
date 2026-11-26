@@ -79,8 +79,8 @@ export function createHubController({env=process.env,setup,connections=resourceC
       admit(request,true);check(body,body?.schema==='zenith.hub-action.v1','invalid_hub_action',400);
       if (typeof body.operation==='string' && body.operation.startsWith('example-')) {
         const operation=body.operation.slice(8);
-        check(body,['status','review','apply','run','new','verify'].includes(operation),'invalid_hub_action',400);
-        const keyed=['apply','run','new','verify'].includes(operation);
+        check(body,['status','review','apply','run','new','verify','discover','review-close','close'].includes(operation),'invalid_hub_action',400);
+        const keyed=['apply','run','new','verify','review-close','close'].includes(operation);
         fields(body,keyed?['schema','operation','key']:['schema','operation']);
         if(keyed)check(body,typeof body.key==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(body.key),'invalid_hub_action',400);
         const {localProcessExample}=await import('./process-example.mjs');
@@ -95,6 +95,8 @@ export function createHubController({env=process.env,setup,connections=resourceC
         fields(body,['schema','operation','componentId','instanceId','mode','config','expectedRevision'],['prepareArtifacts','recipeId']);
         check(body,body.prepareArtifacts===undefined||body.prepareArtifacts===true&&body.componentId==='matrix'&&body.mode==='install','invalid_preparation_action',400);
         check(body,['install','connect'].includes(body.mode),'unsupported_component_mode',400);
+        const {guardProcessInstall}=await import('./process-example.mjs');
+        await guardProcessInstall(env,body.componentId,body.mode);
         const current=await setup.get(request);check(current,current.revision===body.expectedRevision,'setup_revision_changed');
         const overview=await snapshot(request,true);
         check(body,!overview.resources.some(r=>r.instanceId===body.instanceId&&r.source==='setup'),'resource_already_registered');
@@ -102,7 +104,7 @@ export function createHubController({env=process.env,setup,connections=resourceC
         check(body,!candidate||!overview.resources.some(r=>r.componentId===body.componentId&&r.endpoint===candidate),'connection_already_registered');
         const out=await setupPost(request,{operation:'plan',action:body.prepareArtifacts?'prepare-artifacts':body.mode==='connect'?'connect':'install',expectedRevision:current.revision,
           selection:[{instanceId:body.instanceId,componentId:body.componentId,mode:body.mode,config:body.config,...(body.recipeId?{recipeId:body.recipeId}:{})}]},current);
-        await savePlan(out.plan.id,{kind:'setup',expiresAt:out.plan.expiresAt});return {schema:'zenith.hub-plan.v1',plan:publicPlan(out.plan)};
+        await savePlan(out.plan.id,{kind:'setup',expiresAt:out.plan.expiresAt,installComponents:out.plan.items.filter(i=>i.mode==='install').map(i=>i.componentId)});return {schema:'zenith.hub-plan.v1',plan:publicPlan(out.plan)};
       }
       if(body.operation==='plan-control') {
         fields(body,['schema','operation','resourceKey','action']);
@@ -121,6 +123,9 @@ export function createHubController({env=process.env,setup,connections=resourceC
         fields(body,['schema','operation','planId']);const plan=await getPlan(body.planId);
         check(plan,plan&&clock()<plan.expiresAt,'hub_plan_expired');
         if(plan.kind==='setup') {
+          // A copy may have appeared while the user was reading the review.
+          const {guardProcessInstall}=await import('./process-example.mjs');
+          for(const componentId of plan.installComponents||[])await guardProcessInstall(env,componentId,'install');
           const out=await setupPost(request,{operation:'apply',planId:body.planId,background:true});
           await retirePlan(body.planId);const overview=await snapshot(request,true);return {...overview,accepted:out.accepted===true,operationId:out.operationId};
         }
