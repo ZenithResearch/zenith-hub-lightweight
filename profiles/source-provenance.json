@@ -454,29 +454,8 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "cf58d50adbe8111242f917b632a83c28a1dc5db7",
-    "files": [
-      {
-        "path": "src/vendor/zenith-ui/MatrixChat/MatrixConversation.tsx",
-        "sha256": "8faf5ecb72d70a68bd31f10f47489c1c1deadb266b62842fe6aec51cbf8a17c0",
-        "upstream_path": "src/MatrixChat/MatrixConversation.tsx"
-      }
-    ]
-  },
-  {
-    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "5d92264c6e7bc5847c99f2a77bfd48e36095b02a",
     "files": [
-      {
-        "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.tsx",
-        "sha256": "cb28552d2d31b6fded586eef641d7bd2870f71064e040092f656e2de589a880a",
-        "upstream_path": "src/MatrixChat/MatrixChat.tsx"
-      },
-      {
-        "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.css",
-        "sha256": "e937494bf3a872f00c22cb306404f9d9fc920bb982820c31308d81c141991a3f",
-        "upstream_path": "src/MatrixChat/MatrixChat.css"
-      },
       {
         "path": "src/vendor/zenith-ui/MatrixChat/MatrixStart.tsx",
         "sha256": "7b2f4d38019478b1c89496582d1f58e5c9eee657a62395d200e622686f88200a",
@@ -605,6 +584,27 @@
         "path": "src/vendor/zenith-ui/MatrixSetup/MatrixSetup.tsx",
         "upstream_path": "src/MatrixSetup/MatrixSetup.tsx",
         "sha256": "f4582bb0267dc168bdf5f4a81e1370bedeb7b8e8944b3e1887ed6df5b0b35c72"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "0471700fb629f36258b69a454c184b8564dfeaf7",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.tsx",
+        "upstream_path": "src/MatrixChat/MatrixChat.tsx",
+        "sha256": "28dfa30a0d2781bf1203529df97cad1720969294cd6d535a5fb168e7251db02b"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.css",
+        "upstream_path": "src/MatrixChat/MatrixChat.css",
+        "sha256": "db0456af93c315cfa9f50c3394eb8236d2f4e1f267586bd5f62c9e6c2af64ec2"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MatrixChat/MatrixConversation.tsx",
+        "upstream_path": "src/MatrixChat/MatrixConversation.tsx",
+        "sha256": "5a46759bf4c8a2090207898dec81784c3f04960244d7493702502c6c2b383db7"
       }
     ]
   }

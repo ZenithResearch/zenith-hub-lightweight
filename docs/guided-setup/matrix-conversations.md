@@ -137,3 +137,27 @@ last-write-wins protocol; the immediate fresh merge cannot provide a server-side
 compare-and-swap guarantee against another client writing at the same instant.
 
 Independent discovery/account-data reads run concurrently. Slow refreshes recheck the account before publication, retain original per-room timestamps, and omit expired room, DM-map or invitation evidence. The UI permits a bounded longer refresh instead of reporting a premature timeout; stale evidence does not authorize new chat actions.
+
+## Stable directory and message bar
+
+The floating messenger always keeps one message bar visible. When no chat is open, a compact room dropdown beside **Send** selects the
+message recipient without changing the displayed directory. Clicking a directory
+room remains the explicit way to open its chat. Send remains
+disabled until the selected conversation passes the existing fresh account,
+room-membership, permission and encryption checks. Text typed before choosing a
+room moves into that room's draft; existing room drafts are kept during refreshes.
+
+Background refreshes retain the last directory and open conversation. A stale
+list is labelled as saved while revalidation runs; it is not proof of current
+membership or permission. Failed transport reads retain the UI, while an explicit
+sign-out, disabled connection, changed endpoint/account/device or mismatched
+verification removes the corresponding cached directory. New room creation and
+invitation actions still require live verified discovery.
+
+A bounded, versioned `sessionStorage` presentation cache restores the pinned
+window, room/space selection, separate message recipient and directory on a browser reload in the same tab.
+It expires directory data after 24 hours, tolerates blocked browser storage and
+never stores credentials, CSRF tokens, messages, encryption keys, send attempts or
+permission bindings. Draft text stays in component memory, not browser storage.
+The cache is a convenience view, not part of the application database's authority;
+no stored connection, ontology or database-schema migration is introduced.

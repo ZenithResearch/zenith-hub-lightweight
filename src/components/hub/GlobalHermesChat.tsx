@@ -10,6 +10,7 @@ import {
   type HermesChatSnapshot,
 } from "@/lib/setup/hermes-chat-state.mjs";
 import { GlobalMatrixChat } from "./GlobalMatrixChat";
+import {matrixChatStorage,readMatrixChatCache,writeMatrixChatCache} from "@/lib/hub/matrix-chat-cache.mjs";
 const snapshotEvent = "zenith:hub-setup-snapshot";
 const refreshEvent = "zenith:hub-setup-refresh";
 export function GlobalHermesChat() {
@@ -23,8 +24,9 @@ export function GlobalHermesChat() {
     if(matrixLeaveTimer.current!==null){clearTimeout(matrixLeaveTimer.current);matrixLeaveTimer.current=null;}
   }
   function changeMatrixMode(mode:"closed"|"preview"|"pinned"){
-    matrixModeRef.current=mode;setMatrixMode(mode);
+    matrixModeRef.current=mode;setMatrixMode(mode);if(mode!=="preview")writeMatrixChatCache(matrixChatStorage(),{pinned:mode==="pinned"});
   }
+  useEffect(()=>{if(readMatrixChatCache(matrixChatStorage())?.pinned)changeMatrixMode("pinned");},[]);
   function previewMatrix(){
     cancelMatrixLeave();
     if(matrixModeRef.current==="closed")changeMatrixMode("preview");

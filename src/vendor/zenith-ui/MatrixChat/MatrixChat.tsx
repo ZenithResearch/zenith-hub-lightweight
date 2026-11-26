@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useRef,useState} from "react";
 import "./MatrixChat.css";
-import {MatrixConversation,type MatrixConversationModel} from "./MatrixConversation.tsx";
+import {MatrixConversation,MatrixMessageBar,type MatrixConversationModel} from "./MatrixConversation.tsx";
 export type {MatrixConversationModel,MatrixConversationMessage} from "./MatrixConversation.tsx";
 import {MatrixStart,type MatrixStartModel,type MatrixStartKind,type MatrixStartDraft} from "./MatrixStart.tsx";
 export type {MatrixStartModel,MatrixStartKind,MatrixStartDraft} from "./MatrixStart.tsx";
@@ -11,7 +11,7 @@ export type MatrixChatAccount={instanceId?:string;key:string;label:string;userId
 export type MatrixChatModel={loading:boolean;error:string;accounts:MatrixChatAccount[]};
 import {roomsInSpace} from "./matrix-spaces.ts";
 export {roomsInSpace} from "./matrix-spaces.ts";
-export function MatrixChat({model,busy,selection,onSelect,onClose,onRefresh,onNavigate,autoFocus=true,onHoverEnter,onHoverLeave,onInteract,conversation,draft="",onDraftChange,onSendMessage,onRetryMessage,onRefreshConversation,start,onStart,onStartKind,onStartDraft,onStartReview,onStartApply,onStartCancel,onStartCheck,onJoinInvitation}:{start?:MatrixStartModel;onStart?:()=>void;onStartKind?:(kind:MatrixStartKind)=>void;onStartDraft?:(field:keyof MatrixStartDraft,value:string)=>void;onStartReview?:(action:string,args:Record<string,unknown>)=>void;onStartApply?:()=>void;onStartCancel?:()=>void;onStartCheck?:()=>void;onJoinInvitation?:(roomId:string)=>void;conversation?:MatrixConversationModel;draft?:string;onDraftChange?:(text:string)=>void;onSendMessage?:()=>void;onRetryMessage?:()=>void;onRefreshConversation?:()=>void;autoFocus?:boolean;onHoverEnter?:()=>void;onHoverLeave?:()=>void;onInteract?:()=>void;model:MatrixChatModel;busy:boolean;selection:{accountKey:string;spaceId:string|null;roomId:string|null}|null;onSelect:(value:{accountKey:string;spaceId:string|null;roomId:string|null})=>void;onClose:()=>void;onRefresh:()=>void;onNavigate:(href:string)=>void}){
+export function MatrixChat({model,busy,selection,onSelect,onClose,onRefresh,onNavigate,autoFocus=true,onHoverEnter,onHoverLeave,onInteract,conversation,recipientId,onRecipientChange,draft="",onDraftChange,onSendMessage,onRetryMessage,onRefreshConversation,start,onStart,onStartKind,onStartDraft,onStartReview,onStartApply,onStartCancel,onStartCheck,onJoinInvitation}:{start?:MatrixStartModel;onStart?:()=>void;onStartKind?:(kind:MatrixStartKind)=>void;onStartDraft?:(field:keyof MatrixStartDraft,value:string)=>void;onStartReview?:(action:string,args:Record<string,unknown>)=>void;onStartApply?:()=>void;onStartCancel?:()=>void;onStartCheck?:()=>void;onJoinInvitation?:(roomId:string)=>void;recipientId?:string|null;onRecipientChange?:(id:string|null)=>void;conversation?:MatrixConversationModel;draft?:string;onDraftChange?:(text:string)=>void;onSendMessage?:()=>void;onRetryMessage?:()=>void;onRefreshConversation?:()=>void;autoFocus?:boolean;onHoverEnter?:()=>void;onHoverLeave?:()=>void;onInteract?:()=>void;model:MatrixChatModel;busy:boolean;selection:{accountKey:string;spaceId:string|null;roomId:string|null}|null;onSelect:(value:{accountKey:string;spaceId:string|null;roomId:string|null})=>void;onClose:()=>void;onRefresh:()=>void;onNavigate:(href:string)=>void}){
  const dialog=useRef<HTMLElement>(null);
  // Hover previews must not take focus from another input.
  useEffect(()=>{if(autoFocus)dialog.current?.focus();},[]);
@@ -19,12 +19,13 @@ export function MatrixChat({model,busy,selection,onSelect,onClose,onRefresh,onNa
  const spaceId=selection&&account?.key===selection.accountKey?selection.spaceId:null;
  const activeConversation=conversation&&conversation.accountKey===account?.key&&conversation.room.id===selection?.roomId?conversation:undefined;
  const room=selection&&account?.key===selection.accountKey?account.rooms.find(r=>r.id===selection.roomId)||activeConversation?.room:undefined;
- const valid=account&&["verified","partial"].includes(account.state);
+ const composerConversation=conversation&&conversation.accountKey===account?.key&&conversation.room.id===(room?.id||recipientId)?conversation:undefined;
+ const valid=account&&["verified","partial"].includes(account.state),browsable=valid||account?.state==="cached";
  const selectedSpace=account?.spaces.find(s=>s.id===spaceId);
  const rooms=account?roomsInSpace(account,selectedSpace?.id||null):[];
  const direct=account?.rooms.filter(r=>r.directWith?.length)||[],groupRooms=rooms.filter(r=>!r.directWith?.length);
  const handle=account?.userId?.split(":")[0].slice(1)||account?.label||"Matrix";
- const connectionStatus=valid||activeConversation?.state==="ready"?"Connected":busy?"Checking connection…":"Needs attention";
+ const connectionStatus=valid||activeConversation?.state==="ready"?"Connected":account?.state==="cached"?(busy?"Refreshing…":"Saved rooms · reconnecting"):busy?"Checking connection…":"Needs attention";
  function settings(event:React.MouseEvent<HTMLAnchorElement>,href:string){if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(href);}}
  return <section ref={dialog} tabIndex={-1} id="zenith-matrix-chat" className="zn-matrix-chat" onPointerEnter={onHoverEnter} onPointerLeave={onHoverLeave}
    onPointerDown={()=>onInteract?.()} onClickCapture={()=>onInteract?.()} onFocusCapture={()=>onHoverEnter?.()}
@@ -47,7 +48,7 @@ export function MatrixChat({model,busy,selection,onSelect,onClose,onRefresh,onNa
     <a className="zn-matrix-chat__settings" href={account.settingsHref} aria-label="Matrix settings" title="Settings" onClick={event=>settings(event,account.settingsHref)}><ChatGlyph kind="settings"/></a>
    </div>}
    {account.message&&!room&&<p className="zn-matrix-chat__notice" role="status">{busy&&account.state==="stale"?"Refreshing your rooms…":account.message}</p>}
-   {start?<MatrixStart model={start} onKind={onStartKind} onDraft={onStartDraft} onReview={onStartReview} onApply={onStartApply} onCancel={onStartCancel} onCheck={onStartCheck} onConfigure={()=>onNavigate(account.settingsHref)}/>:room?<MatrixConversation model={activeConversation||{accountKey:account.key,room,state:"unavailable",messages:[],canSend:false,notice:"Chat client setup is required for this account.",error:"",sendState:"idle"}} draft={draft} onDraftChange={onDraftChange} onSend={onSendMessage} onRetry={onRetryMessage} onRefresh={onRefreshConversation} onBack={()=>onSelect({accountKey:account.key,spaceId:selectedSpace?.id||null,roomId:null})}/>:valid?<div className="zn-matrix-chat__body">
+   {start?<MatrixStart model={start} onKind={onStartKind} onDraft={onStartDraft} onReview={onStartReview} onApply={onStartApply} onCancel={onStartCancel} onCheck={onStartCheck} onConfigure={()=>onNavigate(account.settingsHref)}/>:room?<MatrixConversation showComposer={false} model={activeConversation||{accountKey:account.key,room,state:busy||model.loading||account.state==="cached"?"loading":"unavailable",messages:[],canSend:false,notice:busy||model.loading||account.state==="cached"?"Checking this conversation…":"This conversation could not be checked. Refresh to try again.",error:"",sendState:"idle"}} draft={draft} onDraftChange={onDraftChange} onSend={onSendMessage} onRetry={onRetryMessage} onRefresh={onRefreshConversation} onBack={()=>onSelect({accountKey:account.key,spaceId:selectedSpace?.id||null,roomId:null})}/>:browsable?<div className="zn-matrix-chat__body">
     <MatrixSpacesCarousel spaces={account.spaces} selectedId={selectedSpace?.id||null} complete={account.complete} onSelect={id=>onSelect({accountKey:account.key,spaceId:id,roomId:null})}/>
     <div className="zn-matrix-chat__rooms">
      <h3>Direct messages</h3>{direct.length?<ul>{direct.map(item=><li key={item.id}><button type="button" onClick={()=>onSelect({accountKey:account.key,spaceId:null,roomId:item.id})}><span className="zn-matrix-chat__room-avatar is-direct" aria-hidden="true">{Array.from(item.name.trim())[0]?.toUpperCase()||"@"}</span><span className="zn-matrix-chat__room-summary"><span>{item.name}</span><small>{item.directWith?.join(", ")}</small></span>{item.encrypted&&<span className="zn-matrix-chat__lock" aria-label="Encrypted"><ChatGlyph kind="lock"/></span>}</button></li>)}</ul>:<p className="zn-matrix-chat__empty">{account.directState==="unverified"?"Direct messages could not be checked.":"No direct messages yet."}</p>}
@@ -58,6 +59,8 @@ export function MatrixChat({model,busy,selection,onSelect,onClose,onRefresh,onNa
     </div>
    </div>:<div className="zn-matrix-chat__notice"><a href={account.settingsHref} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();onNavigate(account.settingsHref);}}}>Open Matrix settings →</a></div>}
   </>}
+  {!room&&composerConversation&&(composerConversation.error||!composerConversation.canSend&&composerConversation.notice)&&<div className="zn-matrix-conversation__error" role="status"><span>{composerConversation.error||composerConversation.notice}</span>{composerConversation.sendState==="uncertain"&&<button type="button" onClick={onRetryMessage}>Retry same message</button>}</div>}
+  <MatrixMessageBar draft={draft} onDraftChange={onDraftChange} onSend={onSendMessage} canSend={!start&&composerConversation?.canSend===true} sendState={composerConversation?.sendState||"idle"} encrypted={composerConversation?.room.encrypted} rooms={account?.rooms||[]} showRoomPicker={!room} roomId={room?.id||recipientId} onRoomChange={start?undefined:onRecipientChange}/>
   <footer className="zn-matrix-chat__footer"><span>{room?handle:"Matrix"}</span><span>{room?(room.encrypted?"Encrypted":"Conversation"):busy?"Refreshing…":valid?(account.complete?account.directState==="verified"?`${direct.length} direct · ${groupRooms.length} ${groupRooms.length===1?"room":"rooms"}`:`${rooms.length} rooms · direct list unverified`:`${rooms.length} rooms shown`):"Rooms & spaces"}</span></footer>
  </section>;
 }

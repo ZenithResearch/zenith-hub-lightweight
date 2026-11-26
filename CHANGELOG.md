@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the floating Matrix message bar visible with a compact recipient-only dropdown beside Send, and retain its last directory, selected chat and pinned window in a credential-free per-tab cache — background checks and browser reloads should not erase the messenger UI. Cached lists never grant send permission; current account, room and encryption checks remain authoritative.
+
+
 ### Added
 
 - Add separate Matrix administration sign-in, account overview and reviewed session-preserving password recovery in Hub Settings — an owner who forgot a Matrix password should not have to switch to Hypha or expose Synapse service credentials.

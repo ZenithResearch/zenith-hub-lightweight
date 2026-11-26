@@ -26,8 +26,8 @@
     {
       "path": "profiles/source-provenance.json",
       "previousSha256": "518e319a9a0dc58767a7d845c43e32629f3afa9302afea6b1c9941a0f7f16ce8",
-      "sha256": "cc668505210350e64648d13654b8a4b7f556c5953a4bb92dc34ed9e2df368b91",
-      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration. Normalize new Matrix login review identities and surface rejected or uncertain action results as focused errors without rewriting stored reviews or replaying credentials.",
+      "sha256": "2eae9da8e75e4a76f220c271c48759b88d32d3a01c0c6fe263f5151d7a7a9582",
+      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration. Normalize new Matrix login review identities and surface rejected or uncertain action results as focused errors without rewriting stored reviews or replaying credentials. Keep a presentation-only Matrix directory cache and a persistent recipient/message bar without changing stored connections or server-side send authority.",
       "evidence": [
         "scripts/check-source.mjs",
         "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
@@ -44,7 +44,10 @@
         "tests/application/admin-store.test.mjs",
         "tests/matrix/page-context.test.mjs",
         "tests/setup/matrix.test.mjs",
-        "profiles/source-provenance.json"
+        "profiles/source-provenance.json",
+        "tests/hub/matrix-chat-cache.test.mjs",
+        "tests/hub/matrix-composer.test.mjs",
+        "docs/guided-setup/matrix-conversations.md"
       ]
     },
     {
@@ -201,6 +204,17 @@
         "tests/setup/sign-in-recovery.test.mjs",
         "tests/hub/dependencies.test.mjs",
         "tests/hub/main-view.test.mjs"
+      ]
+    },
+    {
+      "path": "src/components/hub/GlobalHermesChat.tsx",
+      "previousSha256": "cfa8453f41430359481f3407aad84d258b465efbf9ac78b1f68159958b3ded05",
+      "sha256": "b2af09ad688751bff211e3e5ac116f6a56f0680539c7d7f75bc0ed584eaf39df",
+      "reason": "Keep a presentation-only Matrix directory cache and a persistent recipient/message bar without changing stored connections or server-side send authority.",
+      "evidence": [
+        "tests/hub/matrix-chat-cache.test.mjs",
+        "tests/hub/matrix-composer.test.mjs",
+        "docs/guided-setup/matrix-conversations.md"
       ]
     }
   ],

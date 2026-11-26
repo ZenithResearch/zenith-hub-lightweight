@@ -5,13 +5,13 @@ import {conversationSnapshot,conversationError,type ConversationPayload} from "@
 type Target={key:string;accountKey:string;instanceId:string;userId:string;deviceId:string;room:MatrixChatRoom};
 type Attempt={target:Target;binding:string;message:string;transactionId:string};
 type SendState={state:"idle"|"sending"|"uncertain";error:string};
-export function useMatrixConversation({open,csrf,target}:{open:boolean;csrf:string;target:Target|null}){
+export function useMatrixConversation({open,csrf,target,draftKey}:{open:boolean;csrf:string;target:Target|null;draftKey?:string}){
  const [entry,setEntry]=useState<{key:string;value:ConversationPayload}|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState<{key:string;code:string}|null>(null),[drafts,setDrafts]=useState<Record<string,string>>({}),[sends,setSends]=useState<Record<string,SendState>>({}),[clock,setClock]=useState(Date.now);
  const targetRef=useRef(target);targetRef.current=target;
  const entryRef=useRef(entry);entryRef.current=entry;
  const draftsRef=useRef(drafts);draftsRef.current=drafts;
  const readRequest=useRef<AbortController|null>(null),attempts=useRef(new Map<string,Attempt>()),sending=useRef(new Set<string>());
- const key=target?.key||"";
+ const key=target?.key||draftKey||"";
  const read=useCallback(async()=>{
   const selected=targetRef.current;if(!selected||!csrf||readRequest.current)return;
   const abort=new AbortController();readRequest.current=abort;setLoading(true);
@@ -52,5 +52,5 @@ export function useMatrixConversation({open,csrf,target}:{open:boolean;csrf:stri
  const fresh=payload&&clock-Date.parse(payload.observedAt)<=30000;
  const notice=payload?.cryptoError?conversationError(payload.cryptoError):currentError?conversationError(currentError):payload?.messages.some(m=>m.kind==='encrypted')?'Some older messages are waiting for this device’s encryption keys.':payload&&!payload.canSend?'This room is currently read-only.':'';
  const model:MatrixConversationModel|undefined=target?{accountKey:target.accountKey,room:target.room,state:loading&&!payload?'loading':payload&&!currentError?'ready':'unavailable',messages:payload?.messages||[],canSend:!!fresh&&payload?.canSend===true&&!currentError,notice,error:sendState.error,sendState:sendState.state}:undefined;
- return {model,draft:drafts[key]||'',setDraft:(text:string)=>{if(key)setDrafts(d=>({...d,[key]:text.slice(0,4000)}));},send,retry,refresh:()=>void read()};
+ return {model,draft:drafts[key]||'',setDraftFor:(targetKey:string,text:string)=>{if(draftsRef.current[targetKey])return false;setDrafts(d=>({...d,[targetKey]:text.slice(0,4000)}));return true;},setDraft:(text:string)=>{if(key)setDrafts(d=>({...d,[key]:text.slice(0,4000)}));},send,retry,refresh:()=>void read()};
 }

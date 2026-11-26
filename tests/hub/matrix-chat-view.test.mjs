@@ -13,8 +13,8 @@ test('projects actual joined rooms, spaces and child references without credenti
  assert.equal(a.rooms[0].encrypted,true);assert.equal(a.rooms[0].name,'Team room');
  assert.doesNotMatch(JSON.stringify(result),/private-csrf/);assert.deepEqual(snapshot,before);
 });
-test('stale, disabled, failed and wrong-account evidence cannot reveal active rooms/spaces',()=>{
- for(const change of ['stale','disabled','account','error']){
+test('disabled and wrong-account evidence cannot reveal rooms/spaces',()=>{
+ for(const change of ['disabled','account']){
   const snapshot=fixture(),i=snapshot.instances[0];
   if(change==='stale')i.evidence='stale';
   if(change==='disabled')i.enabled=false;
@@ -40,4 +40,11 @@ test('direct messages and invitations are account-native and remain scoped to ve
  const a=projectMatrixChat({snapshot,now}).accounts[0];assert.deepEqual(a.rooms[0].directWith,['@bob:example.org']);assert.equal(a.invitationRooms[0].id,'!invite:example.org');
  v.directState='unverified';assert.deepEqual(projectMatrixChat({snapshot,now}).accounts[0].rooms[0].directWith,[]);
  snapshot.instances[0].enabled=false;const disabled=projectMatrixChat({snapshot,now}).accounts[0];assert.deepEqual(disabled.rooms,[]);assert.deepEqual(disabled.invitationRooms,[]);
+});
+
+test('stale and temporarily unavailable room directories remain explicitly cached, never verified',()=>{
+ for(const error of [false,true]){const snapshot=fixture();snapshot.instances[0].evidence='stale';const a=projectMatrixChat({snapshot,now,error}).accounts[0];assert.equal(a.state,'cached');assert.equal(a.complete,false);assert.equal(a.rooms[0].name,'Team room');assert.equal(a.spaces[0].name,'Studio');assert.deepEqual(a.invitationRooms,[]);}
+});
+test('same user and device on another endpoint cannot reuse a UI cache identity',()=>{
+ const snapshot=fixture(),before=projectMatrixChat({snapshot,now}).accounts[0].key;snapshot.instances[0].endpoint='https://another.example.org';assert.notEqual(projectMatrixChat({snapshot,now}).accounts[0].key,before);
 });
