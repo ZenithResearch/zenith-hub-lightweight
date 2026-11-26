@@ -545,3 +545,12 @@ test("retained Matrix configuration reconciles to retryable only after its write
  const current=await store.read(),review=await f.post({operation:"plan",action:"configure",instanceId:"matrix-recovery",expectedRevision:current.revision});await f.post({operation:"apply",planId:review.plan.id});
  const after=await store.read();assert.equal(after.operations[review.plan.id].state,"complete");assert.equal(after.operations.old.state,"complete");assert.equal(after.operations.old.completedByOperation,review.plan.id);assert.equal(after.instances[0].configured,true);
 });
+
+test('lightweight welcome reads coalesce and do not wait for unrelated service health',async t=>{
+ const f=await fixture(t);await seedManagedHermes(f);
+ let observed=0;const registry=await loadCatalog();
+ const controller=createSetupController({env:{ZENITH_LOCAL_OPERATOR:"1",ZENITH_GUIDED_SETUP:"1",ZENITH_OPERATOR_ORIGIN:origin,ZENITH_HUB_SETUP_DIR:f.root},registry,adapterFactory:()=>({observe:async()=>{observed++;throw Error('unrelated health unavailable');},status:async()=>false,installations:async()=>{throw Error('must not scan when an owned copy is already known');}}),projector:async()=>{}});
+ const req=new Request(f.req().url+'?view=welcome',{headers:f.req().headers});
+ const values=await Promise.all([controller.get(req),controller.get(req)]);
+ assert.equal(observed,0);assert.equal(values[0].instances[0].installed,true);assert.notEqual(values[0],values[1]);
+});

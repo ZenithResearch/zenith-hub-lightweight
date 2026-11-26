@@ -6,7 +6,9 @@ export type MatrixReview={id:string;action:string;args:Record<string,unknown>;en
 export type MatrixInstance={instanceId:string;label:string;endpoint:string;mode:string;enabled:boolean;installed:boolean|null;configured:boolean|null;running:boolean|null;management:string;serverName:string|null;account:{userId:string;deviceId:string|null;externalSession:boolean;endpoint:string}|null;selected:{roomId?:string;spaceId?:string}|null;evidence:string;reviewId:string|null;view:{apiAvailable:boolean;authentication:string;observedAt:string;error?:string;loginFlows:{type:string}[];rooms?:MatrixRoom[];invitations?:{roomId:string;name:string}[];invitationState?:string;roomsComplete?:boolean;failures?:{roomId:string;error:string}[]}|null;operations:{id:string;action:string;state:string;error?:string;completed:string[];result:Record<string,unknown>}[]};
 export type MatrixSetupProps={instance:MatrixInstance;review:MatrixReview|null;busy:boolean;error?:string;notice?:string;onRefresh:()=>void;onReview:(action:string,args:Record<string,unknown>)=>void;onApply:(secret?:string)=>void;onCancel:()=>void;onResume:(id:string)=>void;onControl:(action:string)=>void};
 export function MatrixSetup({instance:i,review,busy,error,notice,onRefresh,onReview,onApply,onCancel,onResume,onControl}:MatrixSetupProps){
- const [method,setMethod]=useState("access-token"),[username,setUsername]=useState(""),[privilege,setPrivilege]=useState(""),[secret,setSecret]=useState(""),[revoke,setRevoke]=useState(false),[encryptionAck,setEncryptionAck]=useState(false),[testAck,setTestAck]=useState(false);
+ const [method,setMethod]=useState(i.view?.loginFlows?.some(f=>f.type==="m.login.password")?"m.login.password":"access-token"),[username,setUsername]=useState(""),[privilege,setPrivilege]=useState(""),[secret,setSecret]=useState(""),[revoke,setRevoke]=useState(false),[encryptionAck,setEncryptionAck]=useState(false),[testAck,setTestAck]=useState(false);
+ const methodTouched=useRef(false),methodInstance=useRef(i.instanceId);
+ useEffect(()=>{if(methodInstance.current!==i.instanceId){methodInstance.current=i.instanceId;methodTouched.current=false;}if(!methodTouched.current&&i.view?.loginFlows)setMethod(i.view.loginFlows.some(f=>f.type==="m.login.password")?"m.login.password":"access-token");},[i.instanceId,i.view?.loginFlows]);
  const reviewElement=useRef<HTMLElement>(null);
  useEffect(()=>{setSecret("");if(review)reviewElement.current?.focus();},[review?.id,i.instanceId]);
  const v=i.view,authenticated=v?.authentication==="authenticated",rooms=v?.rooms||[],space=rooms.find(r=>r.roomId===i.selected?.spaceId),room=rooms.find(r=>r.roomId===i.selected?.roomId),flows=v?.loginFlows||[];
@@ -42,7 +44,8 @@ export function MatrixSetup({instance:i,review,busy,error,notice,onRefresh,onRev
    <section><h4>Account</h4>{i.account&&<p>{i.account.userId} · device {i.account.deviceId||"not reported"}</p>}
     <details open={!authenticated}><summary>{authenticated?"Sign in with another account":"Sign in"}</summary>
      <form onSubmit={submit(()=>reviewAction("login",{method,...(method==="m.login.password"?{username}:{})}))}>
-      <label>Authentication method<select value={method} disabled={busy} onChange={e=>setMethod(e.target.value)}>
+      <p>Password creates a session for this Hub. Access token imports a session you already have. The Hub retains the session token, not your password.</p>
+      <label>Authentication method<select value={method} disabled={busy} onChange={e=>{methodTouched.current=true;setMethod(e.target.value);}}>
        <option value="access-token">Use an existing access token</option>
        {flows.some(f=>f.type==="m.login.password")&&<option value="m.login.password">Password</option>}
        {flows.some(f=>f.type==="m.login.token")&&<option value="m.login.token">One-use login token</option>}

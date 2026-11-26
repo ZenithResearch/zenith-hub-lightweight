@@ -55,6 +55,7 @@ export function createSetupController({
     csrf = randomBytes(24).toString("hex"),
     plans = new Map();
   let busy = false;
+  const snapshotReads=new Map();
   const currentRegistry = async () => {if(registry)return registry;const app=await state.database();if(app?.catalogService){const active=await app.catalogService.committed();if(active)return app.catalogService.registry();if(!app.legacyCatalogLaunch)check(null,false,'catalog_unavailable',503);}return loadCatalog();};
   const adapter = adapterFactory({ root, env });
   const admit = (r, mutation = false) => {
@@ -132,10 +133,11 @@ export function createSetupController({
         ),
       ),
     );
-  async function snapshot({ health = true } = {}) {
+  async function snapshot({ health = true, welcome = false } = {}) {
     const r = await currentRegistry(),
       s = await state.read();
-    if (health) await observe(s);
+    if(welcome){for(const i of s.instances.filter(i=>i.componentId==="hermes"&&i.mode==="install"))await readInstallation(i);}
+    else if (health) await observe(s);
     const operations = await Promise.all(
       Object.values(s.operations)
         .slice(-10)
@@ -182,7 +184,7 @@ export function createSetupController({
       step: s.step,
       welcomeTargetId: s.welcomeTargetId,
       welcomeEnteredAt: s.welcomeEnteredAt,
-      hermesInstallations: adapter.installations
+      hermesInstallations: welcome&&s.instances.some(i=>i.componentId==="hermes"&&i.installed===true&&!i.partial) ? [] : adapter.installations
         ? await adapter.installations()
         : [],
       selection: s.selection,
@@ -205,6 +207,32 @@ export function createSetupController({
       })),
       operations,
     };
+  }
+  async function readInstallation(i){
+          try {
+            const rec = JSON.parse(
+              await readPrivate(
+                path.join(root, "instances", i.instanceId, "receipt.json"),
+              ),
+            );
+            if (i.componentId === "process-runtime") i.runtimeReleaseCommit = rec.runtimeRelease?.commit || null;
+            i.installed = rec.installed === true;
+            i.profile = rec.profile || null;
+            if (rec.configurationHome) i.configurationHome = rec.configurationHome;
+            // Keep an inspection-bound managed copy attached when its receipt
+            // uses the source installer's relative layout rather than guide-era bindings.
+            const software = rec.componentId === "hermes" && rec.installed && (rec.software || i.software?.source)
+              ? await softwareFromHermesReceipt(path.join(root, "instances", i.instanceId), rec)
+              : rec.componentId === "matrix" && rec.installed ? await softwareFromSynapseReceipt(path.join(root,"instances",i.instanceId),rec) : rec.software;
+            i.software = software ? (i.componentId==="matrix" ? software : {source:software.source}) : null;
+            i.configured = rec.configured === true;
+            i.backendConfigured =
+              rec.backendConfigured === true && i.backendNeedsApply !== true;
+            if (rec.installed === true) i.partial = false;
+          } catch {
+            i.installed = null;
+            i.configured = null;
+          }
   }
   async function observe(s) {
     await Promise.all(
@@ -234,30 +262,7 @@ export function createSetupController({
           };
         }
         if (i.mode !== "connect" && i.mode !== "vps") {
-          try {
-            const rec = JSON.parse(
-              await readPrivate(
-                path.join(root, "instances", i.instanceId, "receipt.json"),
-              ),
-            );
-            if (i.componentId === "process-runtime") i.runtimeReleaseCommit = rec.runtimeRelease?.commit || null;
-            i.installed = rec.installed === true;
-            i.profile = rec.profile || null;
-            if (rec.configurationHome) i.configurationHome = rec.configurationHome;
-            // Keep an inspection-bound managed copy attached when its receipt
-            // uses the source installer's relative layout rather than guide-era bindings.
-            const software = rec.componentId === "hermes" && rec.installed && (rec.software || i.software?.source)
-              ? await softwareFromHermesReceipt(path.join(root, "instances", i.instanceId), rec)
-              : rec.componentId === "matrix" && rec.installed ? await softwareFromSynapseReceipt(path.join(root,"instances",i.instanceId),rec) : rec.software;
-            i.software = software ? (i.componentId==="matrix" ? software : {source:software.source}) : null;
-            i.configured = rec.configured === true;
-            i.backendConfigured =
-              rec.backendConfigured === true && i.backendNeedsApply !== true;
-            if (rec.installed === true) i.partial = false;
-          } catch {
-            i.installed = null;
-            i.configured = null;
-          }
+          await readInstallation(i);
           i.running = await adapter
             .status({ ...i, root: path.join(root, "instances", i.instanceId) })
             .catch(() => null);
@@ -483,10 +488,14 @@ export function createSetupController({
     async get(r) {
       if (!enabled) return { schema: "zenith.hub-setup.v1", mode: "disabled" };
       admit(r);
-      return snapshot({ health: true });
+      const welcome=new URL(r.url).searchParams.get("view")==="welcome",key=welcome?"welcome":"full";
+      if(!snapshotReads.has(key))snapshotReads.set(key,snapshot({health:!welcome,welcome}));
+      const pending=snapshotReads.get(key);
+      try{return structuredClone(await pending);}finally{if(snapshotReads.get(key)===pending)snapshotReads.delete(key);}
     },
     async post(request, body) {
       admit(request, true);
+      snapshotReads.clear();
       closed(
         body,
         ["schema", "operation"],
@@ -507,6 +516,8 @@ export function createSetupController({
           "templateId",
           "defaultConfiguration",
           "enabled",
+          "entryOnly",
+          "inspectionHandle",
         ],
       );
       check(
@@ -526,13 +537,13 @@ export function createSetupController({
       if (
         !modelRead &&
         !modelControl &&
-        !["refresh", "cancel"].includes(body.operation)
+        !["refresh", "cancel", "finish-welcome", "prepare-entry"].includes(body.operation)
       )
         check(body, !busy, "setup_busy");
       if (
         !modelRead &&
         !modelControl &&
-        !["refresh", "cancel", "reconcile"].includes(body.operation)
+        !["refresh", "cancel", "reconcile", "finish-welcome", "prepare-entry"].includes(body.operation)
       ) {
         const pending = await state.read();
         check(
@@ -608,6 +619,7 @@ export function createSetupController({
               target.providerSignIn = {
                 ...data,
                 providerId: body.modelRequest.providerId,
+                ...(Number.isFinite(data.expires_in)&&data.expires_in>0?{expires_at:clock()/1000+data.expires_in}:{}),
                 status: "pending",
               };
             if (body.modelRequest.action === "oauth-cancel")
@@ -685,13 +697,19 @@ export function createSetupController({
         });
         return snapshot();
       }
+      if(body.operation==="prepare-entry"){
+        closed(body,["schema","operation"],["instanceId"]);
+        const app=await state.database();check(app,!!app,"entry_preparation_unavailable",409);
+        return app.inventory.prepareEntry({instanceId:body.instanceId});
+      }
       if (body.operation === "finish-welcome") {
         closed(
           body,
           ["schema", "operation", "expectedRevision"],
-          ["instanceId"],
+          ["instanceId","entryOnly","inspectionHandle"],
         );
-        const app=await state.database();if(app){await app.inventory.enter({expectedRevision:body.expectedRevision,instanceId:body.instanceId});return snapshot();}
+        check(body,body.entryOnly===undefined||body.entryOnly===true,"invalid_setup_request",400);
+        const app=await state.database();if(app){await app.inventory.enter({expectedRevision:body.expectedRevision,instanceId:body.instanceId,inspectionHandle:body.inspectionHandle});return body.entryOnly?{schema:"zenith.hub-entry.v1",entered:true}:snapshot();}
         const current = await state.read();
         check(
           current,
@@ -751,7 +769,7 @@ export function createSetupController({
             ).welcomeEnteredAt = enteredAt;
           s.step = "welcome";
         });
-        return snapshot();
+        return body.entryOnly?{schema:"zenith.hub-entry.v1",entered:true}:snapshot();
       }
       if (body.operation === "save") {
         check(

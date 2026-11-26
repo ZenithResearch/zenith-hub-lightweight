@@ -1,4 +1,5 @@
 "use client";
+import {regenerateProviderSignIn} from "@/lib/setup/sign-in-recovery.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HermesSetupLanding } from "@/vendor/zenith-ui/HubSetup/HubSetup";
@@ -41,6 +42,9 @@ export function HermesWelcomePage() {
   const [options, setOptions] = useState<HermesModelOptions>(),
     [modelLoading, setModelLoading] = useState(false),
     [catalogs, setCatalogs] = useState<Record<string, any>>({});
+  const [entering,setEntering]=useState(false);
+  const entryPending=useRef(false);
+  const entryPreparation=useRef<{key:string;until:number;value:Promise<any>}|null>(null);
   const [freshAt, setFreshAt] = useState(0),
     [now, setNow] = useState(Date.now());
   const mounted = useRef(false),
@@ -82,7 +86,7 @@ export function HermesWelcomePage() {
     currentRead.current = abort;
     const timer = setTimeout(() => abort.abort(), 15000);
     try {
-      const response = await fetch("/api/setup", {
+      const response = await fetch(expandedRef.current?"/api/setup":"/api/setup?view=welcome", {
         cache: "no-store",
         signal: abort.signal,
       });
@@ -409,6 +413,20 @@ export function HermesWelcomePage() {
       : "Hermes is ready",
   };
   const landing = welcomeLandingState(snapshot, state);
+  function prepareEntry(){
+    const selected=instance?.instanceId||"any",current=entryPreparation.current;
+    if(current&&current.key===selected&&current.until>Date.now())return current.value;
+    const value=action("prepare-entry",instance?{instanceId:instance.instanceId}:{}).catch(()=>null);
+    const next={key:selected,until:Date.now()+20000,value};entryPreparation.current=next;
+    void value.then(result=>{if(entryPreparation.current===next)next.until=result?.validUntil?Date.parse(result.validUntil)-2000:0;});
+    return value;
+  }
+  useEffect(()=>{
+    if(!landing.installed)return;
+    router.prefetch("/hub");void prepareEntry();
+    // Inspection prepares a short-lived entry handle; it does not enter, start or configure anything.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[landing.installed,instance?.instanceId,router]);
   const content = (
     <HermesWelcomeFrame
       embedded
@@ -684,6 +702,7 @@ export function HermesWelcomePage() {
                 }
               })
             }
+            onRegenerateSignIn={()=>void run(()=>regenerateProviderSignIn(modelRequest,value.providerId,instance?.providerSignIn))}
             onCancelSignIn={() =>
               void run(() =>
                 modelRequest({
@@ -753,12 +772,8 @@ export function HermesWelcomePage() {
   return (
     <HermesSetupLanding
       state={connectionError ? "unavailable" : landing.state}
-      primaryLabel={landing.label}
-      continueDisabled={
-        busy ||
-        stale ||
-        (snapshot?.busy === true && landing.state !== "recover")
-      }
+      primaryLabel={entering?"Opening Hub…":landing.label}
+      continueDisabled={entering || (landing.state!=="configure" && (busy || stale || snapshot?.busy===true))}
       onContinue={() => {
         if (
           landing.state !== "configure" ||
@@ -767,13 +782,15 @@ export function HermesWelcomePage() {
           openExpanded(state.phase === "choose-instance");
           return;
         }
-        void run(async () => {
-          await action("finish-welcome", {
-            expectedRevision: latest.current.revision,
-            ...(instance ? { instanceId: instance.instanceId } : {}),
-          });
-          router.push("/hub");
-        });
+        if(entryPending.current)return;
+        entryPending.current=true;setEntering(true);setError("");
+        void (async()=>{
+          try {
+            const prepared=await prepareEntry();
+            await action("finish-welcome", {expectedRevision:latest.current.revision,entryOnly:true,...(prepared?.ready?{inspectionHandle:prepared.inspectionHandle}:{}),...(instance?{instanceId:instance.instanceId}:{})});
+            router.push("/hub");
+          } catch(e) {entryPreparation.current=null;setError((e as Error).message);entryPending.current=false;setEntering(false);}
+        })();
       }}
       onConfigure={
         landing.installed && instance?.mode !== "connect"

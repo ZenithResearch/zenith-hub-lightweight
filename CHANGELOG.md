@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Bind Continue to the inspected Hermes copy rather than unrelated Matrix setup revisions, prepare inspection while the homepage is visible and show immediate entry progress — background checks could reject the click or make it appear unresponsive.
+- Keep repeat entry read-only for unchanged, already admitted installations while checking current file fingerprints, exact object versions and proof expiry — reopening the Hub should not republish installation records or wait for unrelated service probes.
+- Refresh only explicitly rejected stale Matrix CSRF tokens and default supported logins to password — restarting the Hub should not invalidate an untouched form or cause ambiguous login attempts to be replayed.
+- Isolate legacy object-controller test roots from the local application's activation marker — fixtures must not resolve the operator's live storage configuration.
+
+### Added
+
+- Add Regenerate sign-in and Clear sign-in for unfinished provider authorization, with native expiry metadata — users can obtain another code without manually cancelling and restarting or altering their configured backend.
+
 ### Added
 
 - Show Hermes and Matrix as independent foundation steps and expose live dependency edges — users can distinguish installation checks, bundled client libraries and service readiness before configuring work apps.

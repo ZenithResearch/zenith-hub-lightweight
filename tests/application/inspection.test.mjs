@@ -46,3 +46,71 @@ test('a running backend and installed flag cannot qualify a tampered fresh copy 
  await fs.writeFile(path.join(f.instanceRoot,'receipt.json'),JSON.stringify({...f.receipt,environment:'../../outside'}),{mode:0o600});
  const candidates=await f.app.inventory.candidatesFor(await f.app.readSetup());assert.equal(candidates.length,0);
 });
+
+test('entry ignores unrelated setup revisions but still publishes verified installation evidence',async t=>{
+ const f=await managedFixture(t,false),old=await f.app.readSetup();
+ await f.app.writeSetup(s=>{s.step='matrix-observation';});
+ const result=await f.controller.post(f.request((await f.controller.get(f.request())).csrf),{schema:'zenith.hub-setup-action.v1',operation:'finish-welcome',instanceId:f.instanceId,expectedRevision:old.revision,entryOnly:true});
+ assert.deepEqual(result,{schema:'zenith.hub-entry.v1',entered:true});
+ assert.equal((await f.app.inventory.read()).installations.length,1);
+ assert.ok((await f.app.readSetup()).welcomeEnteredAt);
+});
+test('a selected installation replaced during entry cannot inherit an earlier proof',async t=>{
+ const f=await managedFixture(t,false),verify=f.app.inventory.verifier;
+ let calls=0;
+ f.app.inventory.verifier=async(...args)=>{const evidence=await verify(...args);if(++calls===3)await fs.writeFile(path.join(f.instanceRoot,'receipt.json'),JSON.stringify({...f.receipt,environment:'environment-feedbead'}),{mode:0o600});return evidence;};
+ await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,expectedRevision:(await f.app.readSetup()).revision}),{code:'inspection_subject_changed'});
+ assert.equal((await f.app.readSetup()).welcomeEnteredAt,undefined);
+ assert.equal((await f.app.inventory.read()).installations.length,0);
+});
+test('simultaneous Continue actions share one inspection and installation registration',async t=>{
+ const f=await managedFixture(t,false),input={instanceId:f.instanceId,expectedRevision:(await f.app.readSetup()).revision};
+ const result=await Promise.all([f.app.inventory.enter(input),f.app.inventory.enter(input)]);
+ assert.equal(result[0].installationRef,result[1].installationRef);
+ assert.equal((await f.app.inventory.read()).installations.length,1);
+ assert.equal((await f.app.repository.readSnapshot()).snapshot.inspectionRecords.length,1);
+});
+
+
+test('prepared entry reuses an unchanged admitted installation without republishing objects or proof',async t=>{
+ const f=await managedFixture(t,true);
+ await f.app.inventory.enter({instanceId:f.instanceId});
+ const before=await f.app.repository.applicationState(),stored=await f.app.readSetup();
+ const prepared=await f.app.inventory.prepareEntry({instanceId:f.instanceId});
+ assert.equal(prepared.ready,true);
+ assert.equal((await f.app.repository.applicationState()).state.generation,before.state.generation);
+ await f.app.writeSetup(s=>{s.step='unrelated-matrix-observation';});
+ const observed=await f.app.repository.applicationState();
+ await f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:prepared.inspectionHandle,expectedRevision:stored.revision});
+ const after=await f.app.repository.applicationState();
+ assert.equal(after.state.generation,observed.state.generation);
+ assert.deepEqual(after.snapshot.installations,observed.snapshot.installations);
+ assert.deepEqual(after.snapshot.inspectionRecords,observed.snapshot.inspectionRecords);
+ assert.equal((await f.app.readSetup()).welcomeEnteredAt,stored.welcomeEnteredAt);
+ assert.equal((await f.app.inventory.read()).entry.allowed,true);
+ assert.equal(await fs.readFile(path.join(f.instanceRoot,'data/config.yaml'),'utf8'),f.settings);
+});
+test('preparation cannot enter with a fabricated handle, another target, or modified files',async t=>{
+ const f=await managedFixture(t,false);
+ const prepared=await f.app.inventory.prepareEntry({instanceId:f.instanceId});
+ assert.equal((await f.app.readSetup()).welcomeEnteredAt,undefined);
+ assert.equal((await f.app.inventory.read()).installations.length,0);
+ await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:'x'.repeat(43)}),{code:'inspection_handle_unknown'});
+ await assert.rejects(f.app.inventory.enter({instanceId:'other',inspectionHandle:prepared.inspectionHandle}),{code:'inspection_handle_unknown'});
+ await assert.rejects(f.app.inventory.prepareEntry({instanceId:'../outside'}),{code:'invalid_instance_id'});
+ await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:{}}),{code:'invalid_inspection_handle'});
+ await fs.appendFile(path.join(f.source,'hermes_cli/main.py'),'changed after preparation');
+ await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:prepared.inspectionHandle}),{code:'inspection_files_changed'});
+ assert.equal((await f.app.readSetup()).welcomeEnteredAt,undefined);
+ assert.equal((await f.app.inventory.read()).installations.length,0);
+});
+test('prepared evidence cannot admit a changed installation object version',async t=>{
+ const f=await managedFixture(t,true);
+ await f.app.inventory.enter({instanceId:f.instanceId});
+ const prepared=await f.app.inventory.prepareEntry({instanceId:f.instanceId});
+ const {ApplicationCompiler}=await import('../../src/lib/application/compiler.mjs');
+ const read=await f.app.repository.applicationState(),compiler=new ApplicationCompiler(f.app.repository,read);
+ await compiler.typed('Host',{...read.snapshot.hosts[0],label:'Corrected host label'});
+ await f.app.repository.commitBatch(await compiler.finish());
+ await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:prepared.inspectionHandle}),{code:'inspection_subject_changed'});
+});

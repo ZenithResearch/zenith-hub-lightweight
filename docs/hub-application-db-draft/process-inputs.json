@@ -26,15 +26,18 @@
     {
       "path": "profiles/source-provenance.json",
       "previousSha256": "518e319a9a0dc58767a7d845c43e32629f3afa9302afea6b1c9941a0f7f16ce8",
-      "sha256": "53a5c99efad4ec89acd5ccecbd091c294b92b6668a2441a9953601fdb1305b19",
-      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation.",
+      "sha256": "8193af47f45850a51325c7cb8a2afccb952f167a83c6b2f4e6cc637d605e4573",
+      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
       "evidence": [
         "scripts/check-source.mjs",
         "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
         "tests/process_example_reuse.py",
         "tests/process_example_closure.py",
         "docs/reuse-existing-process.md",
-        "tests/hub/dependencies.test.mjs"
+        "tests/hub/dependencies.test.mjs",
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
       ]
     },
     {
@@ -61,12 +64,15 @@
     {
       "path": "src/lib/setup/controller.mjs",
       "previousSha256": "203c0115507ac778ebb6a02ee79a2f4b0d3ecc36c5a1c80a61dd9c5526f1c2c7",
-      "sha256": "bdf9a0d86b3cca7c75cf732ea4cdcbf290ef10b71adc6a5a1571bc176ed557e8",
-      "reason": "Bind reviewed Runtime upgrades and rollbacks to the selected instance and reconcile interrupted changes. Include existing process and Devgraph endpoints in read-only discovery with service identity checks.",
+      "sha256": "7688e3f26d42285466af977099524227d5a862086b2e2a9749d4ebc7c2b935ce",
+      "reason": "Bind reviewed Runtime upgrades and rollbacks to the selected instance and reconcile interrupted changes. Include existing process and Devgraph endpoints in read-only discovery with service identity checks. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
       "evidence": [
         "tests/hub/runtime-upgrade.test.mjs",
         "tests/setup/setup.test.mjs",
-        "tests/setup/discovery-probe.test.mjs"
+        "tests/setup/discovery-probe.test.mjs",
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
       ]
     },
     {
@@ -134,6 +140,50 @@
       "evidence": [
         "scripts/smoke-clean-clone.mjs"
       ]
+    },
+    {
+      "path": "src/components/hub/HermesWelcomePage.tsx",
+      "previousSha256": "31933d1e6c5541561f138c4d338eedeeed1af2d2ca0bf72d4ff1a4766c69229b",
+      "sha256": "2416dace559f623796d5062b88005746c86151cbccadd81bca4c3511a28f69a0",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
+      ]
+    },
+    {
+      "path": "src/lib/objects/inspections.mjs",
+      "previousSha256": "c05d7716f462a0483d72d1bf0e1cde8645e3b828de9c78e0d8126579520a9b3c",
+      "sha256": "7a77bee54997b69336e6cb8428afed43cd44b8d06f58ea7f2a56d026f5d7e760",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HermesModelPicker.tsx",
+      "previousSha256": "c8ef88329b77d47de81de08aeccd3939fff42a714d931b8cc5121295aff18112",
+      "sha256": "0e746ab41d8d4c431a9960828ebeb8850750b137ad8bd3da4563cdf71b4e6cc3",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HermesWelcome.tsx",
+      "previousSha256": "de138b9440d84fcfff75589f091cb1358a37b8c0242f28dc2621ba02b26ec3ca",
+      "sha256": "c0f47f140be25cd1ddc3139b4396fca057a0758316ff69a2e385a5633f59647f",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
+      ]
     }
   ],
   "baselines": {
@@ -160,11 +210,14 @@
       {
         "path": "tests/setup/setup.test.mjs",
         "previousSha256": "e57bd8e32584084159f5877daf6393c1065bdf7a2ee0f874ce96e737bdbb3d3f",
-        "sha256": "059e6a851a8da396f68baa5c7f059bd6b6cbf747dd1e23460e656d69561e04da",
-        "reason": "Prove read-only discovery covers existing process and Devgraph endpoints, custom ports and duplicate suppression without probing Frank as a daemon.",
+        "sha256": "063af25b7c60b77e8da293fcdf125f3f498c2fc14265dd374ae4fc672c6f5778",
+        "reason": "Prove read-only discovery covers existing process and Devgraph endpoints, custom ports and duplicate suppression without probing Frank as a daemon. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
         "evidence": [
           "tests/setup/setup.test.mjs",
-          "tests/setup/discovery-probe.test.mjs"
+          "tests/setup/discovery-probe.test.mjs",
+          "docs/homepage-entry.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/sign-in-recovery.test.mjs"
         ]
       },
       {
@@ -175,6 +228,17 @@
         "evidence": [
           "tests/hub/dependencies.test.mjs",
           "docs/setup-dependencies.md"
+        ]
+      },
+      {
+        "path": "tests/objects/foundation.test.mjs",
+        "previousSha256": "f85791cf8717e0bd3d8d2acace3f63f4136196f9a3d19e0be85f6a0be7108830",
+        "sha256": "7159352f702eb3a689427c741cf4c71bed43d57e609119ec24801a55012475ec",
+        "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+        "evidence": [
+          "docs/homepage-entry.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/sign-in-recovery.test.mjs"
         ]
       }
     ],
@@ -205,6 +269,17 @@
         "reason": "Expose the Hub setup script as npm run setup for fresh clones.",
         "evidence": [
           "scripts/smoke-clean-clone.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/inventory.mjs",
+        "previousSha256": "54fbfadd1145859f367376013e2ee115f20971a03b649c73d3b406d8f61cc7e0",
+        "sha256": "17e0bbcf292788559297b05c747c722e315c48f9f806f8851ccfb20917139c9d",
+        "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+        "evidence": [
+          "docs/homepage-entry.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/sign-in-recovery.test.mjs"
         ]
       }
     ]

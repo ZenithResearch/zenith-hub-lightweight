@@ -35,13 +35,18 @@ export function inspectionAuthority({lookup,inspectSoftware,validateProof,adapte
     const value={proof:structuredClone(source.proof),...(association?{association:structuredClone(association)}:{})};
     permits.set(value,{handle,digest:sha256(stableJSON(value))});return value;
   }
+  function current(handle){
+    const source=issued.get(handle);if(!source)fail('inspection_handle_unknown');
+    const age=monotonic()-source.at,now=clock(),start=Date.parse(source.proof.observedAt),until=Date.parse(source.proof.validUntil);
+    if(age<0||age>=30000||now<start-5000||now>=until)fail('inspection_expired');
+    return structuredClone(source.proof);
+  }
   function authorize(value) {
     const permit=permits.get(value),source=permit&&issued.get(permit.handle);
     if(!source||permit.digest!==sha256(stableJSON(value)))fail('inspection_authority_required');
-    const age=monotonic()-source.at,now=clock(),start=Date.parse(source.proof.observedAt),until=Date.parse(source.proof.validUntil);
-    if(age<0||age>=30000||now<start-5000||now>=until)fail('inspection_expired');
+    current(permit.handle);
   }
-  return {facade:{inspect,write},authorize};
+  return {facade:{inspect,write,current},authorize};
 }
 export function validateInspectionRecords(records,entries,fail=code=>reject(code,422),referenceBindings=[]) {
   const byVersion=new Map(entries.map(e=>[JSON.stringify([e.id,e.objectRevision]),e]));
