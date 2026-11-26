@@ -382,11 +382,6 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "05a1a1aced007066cb06738bed5b861ecf1b2433",
-    "files": []
-  },
-  {
-    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "57b302248b777b9c9b4f726ca226a685bf0052e6",
     "scope": "Generic reviewed Matrix setup presentation",
     "files": [
@@ -588,11 +583,28 @@
         "path": "src/vendor/zenith-ui/HubSetup/HermesWelcome.tsx",
         "upstream_path": "src/HubSetup/HermesWelcome.tsx",
         "sha256": "1b920f5607128a80b39930ac4a6e98aa5e01129668d81eaab58458f4241239cd"
-      },
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "e9a749c5505516aebf7063a5bad9e3f4471f0fb6",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/MatrixAdmin/MatrixAdministration.tsx",
+        "upstream_path": "src/MatrixAdmin/MatrixAdministration.tsx",
+        "sha256": "f6c8e5966ba3de51df605828a10b988d2ec7045ca528355f86743a0719eaddde"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "7db74bf3f7bf32fbda30794438dc8794eaa6dd42",
+    "files": [
       {
         "path": "src/vendor/zenith-ui/MatrixSetup/MatrixSetup.tsx",
         "upstream_path": "src/MatrixSetup/MatrixSetup.tsx",
-        "sha256": "c6b7c9cda8f14759f3bdbbc509eafda5428906e22979aa0ad247987f6413db8c"
+        "sha256": "f4582bb0267dc168bdf5f4a81e1370bedeb7b8e8944b3e1887ed6df5b0b35c72"
       }
     ]
   }

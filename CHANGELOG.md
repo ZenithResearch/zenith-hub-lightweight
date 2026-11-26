@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add separate Matrix administration sign-in, account overview and reviewed session-preserving password recovery in Hub Settings — an owner who forgot a Matrix password should not have to switch to Hypha or expose Synapse service credentials.
+- Reuse the narrowly scoped local Keychain entry only after verifying the pinned broker process, and retain secret-free recovery IDs in the application repository — recovery must preserve sessions and reconcile lost replies without duplicate resets or saved passwords.
+
+### Fixed
+
+- Canonicalize full Matrix IDs before sign-in review and focus rejected login feedback — a missing leading @ could reject valid credentials while an offscreen status made the failure appear silent.
+
+- Exclude the complete administration surface from Hermes page context and keep its bounded broker token server-side — administrator authority and private recovery details must stay separate from chat and ordinary Matrix sessions.
+
+
 ### Fixed
 
 - Keep Hermes configuration under Settings, show its saved model and return cancelled edits to the configuration summary — Settings links and completed setup must not send users back through the welcome screen.

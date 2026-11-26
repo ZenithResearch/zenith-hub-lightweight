@@ -1,5 +1,5 @@
 "use client";
-import {postMatrixAction} from "@/lib/setup/matrix-post.mjs";
+import {postMatrixAction,matrixActionFeedback} from "@/lib/setup/matrix-post.mjs";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {MatrixSetup,type MatrixInstance,type MatrixReview} from "@/vendor/zenith-ui/MatrixSetup/MatrixSetup";
 type Snapshot={schema:string;csrf:string;busy:boolean;instances:MatrixInstance[];result?:{state:string;error?:string}};
@@ -13,12 +13,12 @@ export function MatrixSetupPanel({instanceId,onControl}:{instanceId:string;onCon
  async function perform(fn:()=>Promise<void>){if(working)return;setWorking(true);setError("");setNotice("");try{await fn();}catch(e){setError((e instanceof Error?e.message:String(e)).replaceAll("_"," "));}finally{setWorking(false);}}
  const instance=snapshot?.instances.find(i=>i.instanceId===instanceId);
  if(!snapshot||!instance)return <p role="status">{error||"Reading saved Matrix setup…"}</p>;
- return <><div className="zn-your-hub__actions">{instance.mode==="install"&&instance.running&&<button disabled={working} onClick={()=>onControl("stop")}>Review stop</button>}{instance.mode==="connect"&&<button disabled={working} onClick={()=>onControl(instance.enabled?"disconnect":"reconnect")}>{instance.enabled?"Disable Hub connection":"Reconnect Hub connection"}</button>}</div>
+ return <><div className="zn-your-hub__actions"><a href={"/settings/matrix/"+encodeURIComponent(instanceId)+"/administration"}>Homeserver administration</a>{instance.mode==="install"&&instance.running&&<button disabled={working} onClick={()=>onControl("stop")}>Review stop</button>}{instance.mode==="connect"&&<button disabled={working} onClick={()=>onControl(instance.enabled?"disconnect":"reconnect")}>{instance.enabled?"Disable Hub connection":"Reconnect Hub connection"}</button>}</div>
  <MatrixSetup instance={instance} review={review} busy={working} error={error} notice={notice}
  onRefresh={()=>void perform(async()=>{setSnapshot(await send({operation:"refresh",instanceId}));})}
  onReview={(action,args)=>void perform(async()=>{setReview((await send({operation:"review",instanceId,action,args})).plan);})}
  onResume={planId=>void perform(async()=>setReview((await send({operation:"read-review",planId})).plan))}
- onApply={secret=>void perform(async()=>{const value=await send({operation:"apply",planId:review!.id,...(secret?{secret}:{})});setReview(null);setSnapshot(value);setNotice(value.result?.error?value.result.error.replaceAll("_"," "):value.result?.state==="complete"?"Reviewed action completed.":"Check the retained action result.");await load();})}
+ onApply={secret=>void perform(async()=>{const value=await send({operation:"apply",planId:review!.id,...(secret?{secret}:{})});setReview(null);setSnapshot(value);const feedback=matrixActionFeedback(review!.action,value.result);setError(feedback.error||"");setNotice(feedback.notice||"");await load();})}
  onCancel={()=>void perform(async()=>{await send({operation:"cancel",planId:review!.id});setReview(null);await load();})}
  onControl={onControl}/></>;
 }

@@ -48,6 +48,16 @@ export function validateMatrixAction(action,args){
  if(action==='acknowledge-outcome')check(args,text(args.operationId)&&args.acknowledge===true,'matrix_reconciliation_acknowledgement_required',400);
  return args;
 }
+/** Canonicalize only new reviews; an already reviewed identity is never reinterpreted at Apply. */
+export function matrixReviewArgs(action,args){
+ validateMatrixAction(action,args);
+ if(action!=='login'||args.method!=='m.login.password')return {...args};
+ let username=args.username.trim();
+ if(username.includes(':')&&!username.startsWith('@'))username='@'+username;
+ check(args,username.startsWith('@')?matrixUser(username):text(username,255)&&!/[\s@:]/.test(username),'matrix_invalid_login_username',400);
+ check(args,username.length<=255,'matrix_invalid_login_username',400);
+ return {...args,username};
+}
 export const matrixActionEffects={
  login:'Authenticate the account with this server and retain its session in the private credential store. No account is created.',
  bootstrap:'Create the selected account on this Hub-managed local Synapse server. Administrative privileges are exactly those selected. Public registration stays disabled.',

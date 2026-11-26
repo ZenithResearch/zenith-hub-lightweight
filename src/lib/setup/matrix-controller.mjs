@@ -10,7 +10,7 @@ import {endpoint} from './network.mjs';
 import {serviceEndpoint} from './connections.mjs';
 import {matrixClient} from './matrix-client.mjs';
 import {saveMatrixSession,readMatrixSession} from './matrix-session.mjs';
-import {validateMatrixAction,matrixActionEffects} from './matrix-contract.mjs';
+import {validateMatrixAction,matrixReviewArgs,matrixActionEffects} from './matrix-contract.mjs';
 import {runOwned} from './adapters.mjs';
 import {verifyMatrixListener} from './matrix-management.mjs';
 const closed=(v,required,optional=[])=>check(v,v&&typeof v==='object'&&!Array.isArray(v)&&required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>[...required,...optional].includes(k)),'matrix_invalid_action',400);
@@ -131,10 +131,10 @@ export function createMatrixController({env=process.env,root=env.ZENITH_HUB_SETU
    try{
     if(body.operation==='refresh'){closed(body,['schema','operation','instanceId']);await refresh(body.instanceId);return snapshot();}
     if(body.operation==='review'){
-     closed(body,['schema','operation','instanceId','action','args']);validateMatrixAction(body.action,body.args);
+     closed(body,['schema','operation','instanceId','action','args']);const args=matrixReviewArgs(body.action,body.args);
      const i=instance(await store.read(),body.instanceId);check(i,i.enabled!==false,'matrix_connection_disabled');
      if(body.action==='bootstrap')check(i,i.mode==='install'&&i.configured===true,'matrix_local_management_required',403);
-     const plan={id:'matrix-'+randomBytes(18).toString('hex'),action:body.action,args:body.args,instanceId:i.instanceId,binding:bound(i),endpoint:serviceEndpoint(i),account:i.matrix?.account?.userId||null,driverDigest:await driverDigest(),expiresAt:clock()+120000,effects:[matrixActionEffects[body.action]]};
+     const plan={id:'matrix-'+randomBytes(18).toString('hex'),action:body.action,args,instanceId:i.instanceId,binding:bound(i),endpoint:serviceEndpoint(i),account:i.matrix?.account?.userId||null,driverDigest:await driverDigest(),expiresAt:clock()+120000,effects:[matrixActionEffects[body.action]]};
      if(body.action==='start-dm'){
       const prior=i.matrix?.operations?.find(o=>o.action==='start-dm'&&o.args.userId===body.args.userId&&o.binding===bound(i)&&['partial','acknowledged'].includes(o.state)&&typeof o.result?.roomId==='string');
       if(prior){plan.dmRecoveryRoomId=prior.result.roomId;plan.effects=['Finish the direct-message mapping for retained room '+prior.result.roomId+'. No new room or invitation will be created.'];}

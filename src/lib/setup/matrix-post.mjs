@@ -9,3 +9,11 @@ export async function postMatrixAction(fetcher,body,{csrf,onSession}){
  if(!response.ok)throw Error(value.error||'matrix_setup_unavailable');
  return value;
 }
+
+/** HTTP success may contain a rejected/uncertain action; keep that outcome visible. */
+export function matrixActionFeedback(action,result){
+ if(result?.state==='complete')return {notice:action==='login'?'Signed in. Account and room checks are shown below.':'Reviewed action completed.'};
+ if(action==='login'&&result?.state==='failed'&&result.error==='matrix_permission_denied')return {error:'Sign-in was rejected by the homeserver. Check your Matrix username and password, then review another attempt.'};
+ if(action==='login'&&result?.state==='failed')return {error:'Sign-in failed: '+(result.error||'matrix_sign_in_failed').replaceAll('_',' ')+'.'};
+ return {error:'The '+(action||'reviewed action').replaceAll('-',' ')+' outcome is '+(result?.state||'unknown')+'. Check the current account and retained action result before trying again.'};
+}

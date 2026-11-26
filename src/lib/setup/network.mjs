@@ -62,9 +62,14 @@ export async function requestJSON(
     timeout = 5000,
     allowPrivateHosts = [],
     resolve = lookup,
+    operationId,
+    emptyStatuses = [],
+    deadline,
   } = {},
 ) {
   const u = endpoint(base);
+  if(operationId!==undefined)check(operationId,typeof operationId==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(operationId),'invalid_operation_id');
+  if(deadline!==undefined)check(deadline,Number.isSafeInteger(deadline)&&deadline>0&&deadline<=30000,'invalid_deadline');
   check(route, /^\/[A-Za-z0-9_./?=&%-]*$/.test(route), "invalid_probe_path");
   const local = u.hostname === "127.0.0.1" && u.protocol === "http:";
   const addresses = local
@@ -83,6 +88,7 @@ export async function requestJSON(
   const address = addresses[0],
     bytes = body === undefined ? null : Buffer.from(JSON.stringify(body));
   return new Promise((resolve, reject) => {
+    let absoluteTimer;
     const req = (u.protocol === "http:" ? http : https).request(
       u.origin + route,
       {
@@ -96,6 +102,7 @@ export async function requestJSON(
                 "Content-Length": bytes.length,
               }
             : {}),
+          ...(operationId ? {"Idempotency-Key":operationId} : {}),
           ...(token ? { Authorization: "Bearer " + token } : {}),
         },
       },
@@ -109,8 +116,8 @@ export async function requestJSON(
         });
         res.on("end", () => {
           try {
-            const value = JSON.parse(Buffer.concat(chunks));
-            resolve({ status: res.statusCode, value });
+            const raw=Buffer.concat(chunks),value=emptyStatuses.includes(res.statusCode)&&raw.length===0?null:JSON.parse(raw);
+            resolve({status:res.statusCode,value,...(res.headers['hypha-operation-id']?{operationId:res.headers['hypha-operation-id']}:{})});
           } catch {
             reject(Error("incompatible_contract"));
           }
@@ -119,6 +126,8 @@ export async function requestJSON(
     );
     req.setTimeout(timeout, () => req.destroy(Error("probe_timeout")));
     req.on("error", reject);
+    req.on("close",()=>clearTimeout(absoluteTimer));
+    if(deadline!==undefined)absoluteTimer=setTimeout(()=>req.destroy(Error('probe_timeout')),deadline);
     if (bytes) req.write(bytes);
     req.end();
   });

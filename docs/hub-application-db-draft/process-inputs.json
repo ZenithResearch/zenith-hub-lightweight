@@ -26,8 +26,8 @@
     {
       "path": "profiles/source-provenance.json",
       "previousSha256": "518e319a9a0dc58767a7d845c43e32629f3afa9302afea6b1c9941a0f7f16ce8",
-      "sha256": "7c26c7491d16049b2d7cffaa1381def0284c9a650fed023e2f3c8d58de9cb8e6",
-      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
+      "sha256": "cc668505210350e64648d13654b8a4b7f556c5953a4bb92dc34ed9e2df368b91",
+      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration. Normalize new Matrix login review identities and surface rejected or uncertain action results as focused errors without rewriting stored reviews or replaying credentials.",
       "evidence": [
         "scripts/check-source.mjs",
         "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
@@ -38,7 +38,13 @@
         "docs/homepage-entry.md",
         "tests/application/inspection.test.mjs",
         "tests/setup/sign-in-recovery.test.mjs",
-        "tests/hub/main-view.test.mjs"
+        "tests/hub/main-view.test.mjs",
+        "docs/matrix-administration.md",
+        "tests/matrix/admin.test.mjs",
+        "tests/application/admin-store.test.mjs",
+        "tests/matrix/page-context.test.mjs",
+        "tests/setup/matrix.test.mjs",
+        "profiles/source-provenance.json"
       ]
     },
     {
@@ -53,13 +59,17 @@
     {
       "path": "src/lib/setup/network.mjs",
       "previousSha256": "30e312df82db26cad909740d9f9da4d76b20f65c54b8400c4eba52db99545e46",
-      "sha256": "ad6cdef5e8a7d0e3894c66306d8945e5c633fe65df4a8d526cfd715696ad35c3",
-      "reason": "Capture per-step readiness failures and verify Matrix identity independently of login discovery. Include existing process and Devgraph endpoints in read-only discovery with service identity checks.",
+      "sha256": "e0e240200091b2d5cb11437ca1bd3429a89dfe5c0b81822e161b743c92be0b78",
+      "reason": "Capture per-step readiness failures and verify Matrix identity independently of login discovery. Include existing process and Devgraph endpoints in read-only discovery with service identity checks. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration.",
       "evidence": [
         "tests/hub/monitoring.test.mjs",
         "tests/matrix/direct.test.mjs",
         "tests/setup/setup.test.mjs",
-        "tests/setup/discovery-probe.test.mjs"
+        "tests/setup/discovery-probe.test.mjs",
+        "docs/matrix-administration.md",
+        "tests/matrix/admin.test.mjs",
+        "tests/application/admin-store.test.mjs",
+        "tests/matrix/page-context.test.mjs"
       ]
     },
     {
@@ -263,11 +273,15 @@
       {
         "path": "next.config.ts",
         "previousSha256": "18dd07711f706556b2823d78285a08631f0059542091c82a161ad1c5d3d11a8b",
-        "sha256": "ae82303d45f1e826194c8c585f89f3240b2b2cdbeb8494348d923c6af3e92fed",
-        "reason": "Include the local process recipe and macOS installer files in the Hub route's standalone build.",
+        "sha256": "05bb6f123c83cfaccc9e388bc871956f4dadf3c904514fccb05032ae99b31f2b",
+        "reason": "Include the local process recipe and macOS installer files in the Hub route's standalone build. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration.",
         "evidence": [
           "scripts/smoke-clean-clone.mjs",
-          "scripts/smoke-process-example.mjs"
+          "scripts/smoke-process-example.mjs",
+          "docs/matrix-administration.md",
+          "tests/matrix/admin.test.mjs",
+          "tests/application/admin-store.test.mjs",
+          "tests/matrix/page-context.test.mjs"
         ]
       },
       {
