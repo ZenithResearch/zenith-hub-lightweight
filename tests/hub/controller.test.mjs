@@ -54,3 +54,23 @@ test('an unavailable owner marks only previously loaded rows unverified without 
  const restarted=createHubController({env:f.env,setup:f.setup,connections:f.connections});
  assert.equal((await restarted.get(f.request())).resources.length,0);
 });
+
+test('dependency views and reviews use current service readiness, independently of package selection',async t=>{
+ const f=await fixture(t),original=f.setup.get;
+ let ready=false;
+ f.setup.get=async request=>{
+  const value=await original(request);
+  return {...value,instances:[...value.instances,{instanceId:'runtime-owner',componentId:'process-runtime',mode:'connect',enabled:true,config:{endpoint:'http://127.0.0.1:18092'},observation:{observedAt:new Date().toISOString(),reachable:true,applicationReady:ready}}]};
+ };
+ for(const expected of [false,true]){
+  ready=expected;
+  const snapshot=await f.post({operation:'refresh'});
+  const dependency=snapshot.dependencies.edges.find(e=>e.from==='process-runtime'&&e.to==='service-management');
+  assert.equal(dependency.satisfied,expected);
+  const out=await f.post({operation:'plan-add',componentId:'service-management',instanceId:'service-'+String(expected),mode:'connect',config:{endpoint:'http://127.0.0.1:18091'},expectedRevision:snapshot.setupRevision});
+  assert.equal(out.plan.items[0].serviceRequirements[0].satisfied,expected);
+  assert.equal(out.plan.items[0].serviceRequirements[0].selected,false);
+  await f.post({operation:'cancel',planId:out.plan.id});
+ }
+ assert.deepEqual(f.calls,[]);
+});

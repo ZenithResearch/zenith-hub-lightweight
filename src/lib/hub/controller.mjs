@@ -1,3 +1,4 @@
+import {dependencyGraph,serviceReady} from './dependencies.mjs';
 import {endpoint} from '../setup/network.mjs';
 import {operatorCsrf} from '../operator-session.mjs';
 import {randomBytes} from 'node:crypto';
@@ -59,7 +60,8 @@ export function createHubController({env=process.env,setup,connections=resourceC
       revision:digest([setupSnapshot?.revision??null,connectionSnapshot?.revision??null]),setupRevision:setupSnapshot?.revision??null,
       observedAt:new Date(clock()).toISOString(),resources,warnings,busy:setupSnapshot?.busy===true,
       operations:(display?.operations||[]).map(o=>({id:o.id,action:o.action,state:o.state,phase:o.phase,outcomeUnknown:o.outcomeUnknown,instanceIds:o.instanceIds,error:o.error,progress:o.progress})),
-      catalog:(display?.catalog?.components||[]).map(c=>({id:c.id,label:c.label,description:c.description,modes:c.modes.filter(m=>m!=='vps'),defaultPort:c.defaultPort,serviceRequirements:c.serviceRequirements,source:c.source}))};
+      catalog:(display?.catalog?.components||[]).map(c=>({id:c.id,label:c.label,description:c.description,modes:c.modes.filter(m=>m!=='vps'),defaultPort:c.defaultPort,packageDependencies:c.packageDependencies||[],serviceRequirements:c.serviceRequirements,prerequisites:c.prerequisites||[],source:c.source}))};
+    value.dependencies=dependencyGraph(value.catalog,resources,clock());
     cached=value;cachedAt=clock();return value;
   }
   async function snapshot(request,force=false) {
@@ -71,7 +73,7 @@ export function createHubController({env=process.env,setup,connections=resourceC
     return {id:plan.id,action:plan.action,expiresAt:plan.expiresAt,...(plan.catalogPackage?{catalogPackage:plan.catalogPackage}:{}),items:plan.items.map(i=>({instanceId:i.instanceId,componentId:i.componentId,label:instanceLabel(i,i.descriptor),
       mode:i.mode,...(i.recipeRef?{recipeRef:i.recipeRef}:{}),source:i.runtimeChange?{...i.descriptor.source,commit:i.runtimeChange.target}:i.descriptor?.source,endpoint:i.config?.endpoint||null,destination:i.mode==='connect'?null:i.destination,dataPath:i.dataPath,
       prerequisites:i.prerequisites||[],effects:i.effects||[],downloadBytes:(i.artifacts||[]).reduce((sum,a)=>sum+(a.bytes||0),0),
-      serviceRequirements:i.serviceRequirements||[],startBehavior:i.startBehavior,preparationRequired:i.preparation?.ready===false,requiredMiB:i.preparation?.requiredMiB||null}))};
+      serviceRequirements:(i.serviceRequirements||[]).map(r=>({...r,selected:r.satisfied,satisfied:serviceReady(known.setup,r.componentId,clock())})),startBehavior:i.startBehavior,preparationRequired:i.preparation?.ready===false,requiredMiB:i.preparation?.requiredMiB||null}))};
   }
   return {
     async get(request){admit(request);return snapshot(request);},

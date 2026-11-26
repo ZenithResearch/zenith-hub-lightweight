@@ -4,6 +4,15 @@
 
 ### Added
 
+- Show Hermes and Matrix as independent foundation steps and expose live dependency edges — users can distinguish installation checks, bundled client libraries and service readiness before configuring work apps.
+
+### Fixed
+
+- Report execution dependencies from fresh owner readiness rather than selected apps — selecting a Runtime in a setup form must not imply it is installed or accepting work.
+
+
+### Added
+
 - Reuse a verified existing Process software environment for local requests, with exact installed-file checks before execution and no duplicate pip or virtual-environment installation — Service Management and Frank already on the machine can complete the workflow without replacing running services.
 - Added explicit receipt-bound Case closure review and idempotent recovery — execution success alone must not close a Case without acceptance of the result.
 
