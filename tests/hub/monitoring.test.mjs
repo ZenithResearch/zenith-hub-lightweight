@@ -15,7 +15,7 @@ test('real readiness failures persist with host samples and are independent of s
   let ready=false;
   const server=createServer((req,res)=>{
     res.writeHead(req.url==='/ready'&&!ready?503:200,{'Content-Type':'application/json'});
-    res.end(JSON.stringify({ready,service:'process-runtime',checks:{storage:'available',authority:'default_deny',admission:{new_runs:'closed'},verification:'body-must-stay-private'},detail:'body-must-stay-private'}));
+    res.end(JSON.stringify(req.url==='/live'?{live:true,component:'process-runtime',contract:'runtime.v1'}:{ready,service:'process-runtime',checks:{storage:'available',authority:'default_deny',admission:{new_runs:'closed'},verification:'body-must-stay-private'},detail:'body-must-stay-private'}));
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>new Promise(resolve=>server.close(resolve)));

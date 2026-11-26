@@ -786,7 +786,7 @@ export function createSetupController({
         const saved = await state.read();
         const known = [
           ...saved.instances
-            .filter((i) => ["matrix", "hermes"].includes(i.componentId))
+            .filter((i) => ["matrix", "hermes", "service-management", "process-runtime", "devgraph"].includes(i.componentId))
             .map((i) => ({
               componentId: i.componentId,
               endpoint: serviceEndpoint(i),
@@ -794,7 +794,9 @@ export function createSetupController({
             .filter((i) => i.endpoint),
           { componentId: "matrix", endpoint: "http://127.0.0.1:8008" },
           { componentId: "matrix", endpoint: "http://127.0.0.1:18008" },
-          ...((await currentRegistry()).catalog.components.filter(c=>["matrix","hermes"].includes(c.id)&&c.defaultPort).map(c=>({componentId:c.id,endpoint:"http://127.0.0.1:"+c.defaultPort}))),
+          // The installed Devgraph CLI owns this loopback API; discovery never controls its lifecycle.
+          { componentId: "devgraph", endpoint: "http://127.0.0.1:8080" },
+          ...((await currentRegistry()).catalog.components.filter(c=>c.modes.includes("connect")&&c.defaultPort).map(c=>({componentId:c.id,endpoint:"http://127.0.0.1:"+c.defaultPort}))),
         ].filter(
           (item, index, all) =>
             all.findIndex(

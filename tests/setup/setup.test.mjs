@@ -508,12 +508,21 @@ test("discovery includes saved custom ports, deduplicates endpoints and remains 
   await stateStore(f.root).write((s) => { s.instances.push(
     { instanceId: "hermes-custom", componentId: "hermes", mode: "install", config: { port: 19442 } },
     { instanceId: "matrix-standard", componentId: "matrix", mode: "connect", config: { endpoint: "http://127.0.0.1:8008" } },
+    { instanceId: "runtime-custom", componentId: "process-runtime", mode: "connect", config: { endpoint: "http://127.0.0.1:19992" } },
+    { instanceId: "service-custom", componentId: "service-management", mode: "connect", config: { endpoint: "http://127.0.0.1:19991" } },
+    { instanceId: "devgraph-local", componentId: "devgraph", mode: "connect", config: { endpoint: "http://127.0.0.1:8080" } },
   ); });
   const before = await stateStore(f.root).read();
   const response = await f.post({ operation: "discover" });
   assert.equal(response.candidates.find((c) => c.endpoint.endsWith(":19442")).ownership, "hub-managed");
   assert.equal(response.candidates.find((c) => c.endpoint.endsWith(":8008")).ownership, "external-registered");
   assert.equal(probes.filter(([, endpoint]) => endpoint.endsWith(":8008")).length, 1);
+  for(const [kind,port] of [["process-runtime",18092],["service-management",18091],["devgraph",8080]]){
+    assert.equal(probes.filter(([id,address])=>id===kind&&address===`http://127.0.0.1:${port}`).length,1);
+  }
+  assert.equal(response.candidates.find(c=>c.endpoint.endsWith(":19992")).ownership,"external-registered");
+  assert.equal(response.candidates.find(c=>c.endpoint.endsWith(":19991")).ownership,"external-registered");
+  assert.equal(probes.some(([id])=>id==="frank"),false);
   assert.deepEqual(await stateStore(f.root).read(), before);
   assert.deepEqual(f.calls, []);
 });

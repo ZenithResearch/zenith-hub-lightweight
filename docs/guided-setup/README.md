@@ -97,3 +97,9 @@ Place the reviewed wheels together in `<setup-root>/cache/runtime-upgrades/<full
 Preview while running, then stop the Runtime and review again to apply. Hub stages the new environment separately, checks its dependencies and CLI, backs up the stopped instance, and switches the installer receipt. Start the instance from Settings and inspect its monitoring history. To revert, stop it, review and apply **Review Runtime rollback**, then start it. Rollback reselects the previous software against the same database. The tar backup and its receipt are available under `backups/<instance-id>/` for a separately reviewed data restore. After an interrupted switch, use Hub reconciliation to read the durable receipt before retrying.
 
 Transfer approval is a separate operation. The available connector supports read-only calls to its qualified provider. This software upgrade issues no Runtime command credential.
+
+## Reuse an existing local service
+
+Choose **Connect existing → Find local services** before installing another copy. Discovery checks saved custom addresses and the known Matrix, Hermes, Service Management, Process Runtime and Devgraph ports, including the installed Devgraph API on 8080. It does not install, start, stop, adopt or delete software. Runtime and Service identity must match their published liveness contracts; a reachable API does not establish execution readiness. Frank has no HTTP daemon and is not discovered by port probing. Stopped copies outside this Hub root are not automatically inventoried or adopted.
+
+For a protected external service, the operator may map an opaque connection credential reference to its existing private file in `ZENITH_SETUP_SECRETS_FILE`. Enter only that reference in the connection details. For Devgraph, preserve its existing read-only credential and external lifecycle; connecting the Hub never grants process control or graph mutation authority.

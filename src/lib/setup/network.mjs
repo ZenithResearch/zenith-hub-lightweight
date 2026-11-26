@@ -158,8 +158,11 @@ export async function probe(componentId, base, options = {}) {
     });
   }
   const liveReady = async () => {
-    const live = await read('Liveness', '/live', options);
-    check(live, live.status === 200, 'service_unreachable');
+    const identity = value => componentId === 'process-runtime'
+      ? value?.live === true && value.component === 'process-runtime' && value.contract === 'runtime.v1'
+      : value?.live === true && value.service === 'service-management' && value.command_schema === 'service.command.v1';
+    const live = await read('Liveness', '/live', options, identity);
+    check(live, live.status === 200 && identity(live.value), 'incompatible_service_identity');
     const ready = await monitor('Readiness', () => requestJSON(base, '/ready', options), reply =>
       readinessFailure(componentId, reply));
     return {applicationReady:ready.status === 200 && ready.value.ready === true, contract:'liveness-only'};

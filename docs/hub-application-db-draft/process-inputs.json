@@ -44,20 +44,24 @@
     {
       "path": "src/lib/setup/network.mjs",
       "previousSha256": "30e312df82db26cad909740d9f9da4d76b20f65c54b8400c4eba52db99545e46",
-      "sha256": "23596a249922093e97a894a2702f3e43247d50b8dac7d45e2073031f7f040287",
-      "reason": "Capture per-step readiness failures and verify Matrix identity independently of login discovery.",
+      "sha256": "ad6cdef5e8a7d0e3894c66306d8945e5c633fe65df4a8d526cfd715696ad35c3",
+      "reason": "Capture per-step readiness failures and verify Matrix identity independently of login discovery. Include existing process and Devgraph endpoints in read-only discovery with service identity checks.",
       "evidence": [
         "tests/hub/monitoring.test.mjs",
-        "tests/matrix/direct.test.mjs"
+        "tests/matrix/direct.test.mjs",
+        "tests/setup/setup.test.mjs",
+        "tests/setup/discovery-probe.test.mjs"
       ]
     },
     {
       "path": "src/lib/setup/controller.mjs",
       "previousSha256": "203c0115507ac778ebb6a02ee79a2f4b0d3ecc36c5a1c80a61dd9c5526f1c2c7",
-      "sha256": "5070ddb4e2fb8ffc9ef0b4b578d363bcc4a87d551d7f4e0b94d6f984bfd32e7b",
-      "reason": "Bind reviewed Runtime upgrades and rollbacks to the selected instance and reconcile interrupted changes.",
+      "sha256": "bdf9a0d86b3cca7c75cf732ea4cdcbf290ef10b71adc6a5a1571bc176ed557e8",
+      "reason": "Bind reviewed Runtime upgrades and rollbacks to the selected instance and reconcile interrupted changes. Include existing process and Devgraph endpoints in read-only discovery with service identity checks.",
       "evidence": [
-        "tests/hub/runtime-upgrade.test.mjs"
+        "tests/hub/runtime-upgrade.test.mjs",
+        "tests/setup/setup.test.mjs",
+        "tests/setup/discovery-probe.test.mjs"
       ]
     },
     {
@@ -140,6 +144,16 @@
         "reason": "Stage, verify, activate and roll back pinned Runtime generations with instance ownership checks.",
         "evidence": [
           "tests/hub/runtime-upgrade.test.mjs"
+        ]
+      },
+      {
+        "path": "tests/setup/setup.test.mjs",
+        "previousSha256": "e57bd8e32584084159f5877daf6393c1065bdf7a2ee0f874ce96e737bdbb3d3f",
+        "sha256": "059e6a851a8da396f68baa5c7f059bd6b6cbf747dd1e23460e656d69561e04da",
+        "reason": "Prove read-only discovery covers existing process and Devgraph endpoints, custom ports and duplicate suppression without probing Frank as a daemon.",
+        "evidence": [
+          "tests/setup/setup.test.mjs",
+          "tests/setup/discovery-probe.test.mjs"
         ]
       }
     ],

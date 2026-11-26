@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Discover existing Service Management, Runtime and Devgraph endpoints and verify process-service identity — users should connect to their installed services instead of creating duplicate software or accepting a different API as Runtime.
 - Extend the database design review’s checksum history through the monitoring, Runtime upgrade and clean-clone changes — the deployer was comparing shipped files against the earlier workspace review.
 - Allow the clean-clone checks to wait for the full owner operation and retain browser evidence before crash testing — hosted receipt verification could outlast the monitoring assertion.
 - Retry a timed-out local service readiness read within the startup deadline and identify its owner on failure — one slow first probe could abort the reviewed example installation.
