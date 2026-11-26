@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Record the authorized encrypted message-bar send, refresh persistence and historical-key investigation — successful new-device messaging must be distinguished from missing old keys and an unqualified legacy-store reader.
+
+
 ### Fixed
 
 - Keep the floating Matrix message bar visible with a compact recipient-only dropdown beside Send, and retain its last directory, selected chat and pinned window in a credential-free per-tab cache — background checks and browser reloads should not erase the messenger UI. Cached lists never grant send permission; current account, room and encryption checks remain authoritative.
