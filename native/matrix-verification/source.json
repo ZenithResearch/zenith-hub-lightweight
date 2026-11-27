@@ -1,0 +1,14 @@
+{
+  "schema": "zenith.matrix-verification-source.v1",
+  "binding": {
+    "repository": "https://github.com/matrix-org/matrix-rust-sdk-crypto-nodejs.git",
+    "commit": "06dc09269e67ac3c059fb233f5d533b2c510f991",
+    "version": "0.7.0"
+  },
+  "crypto": {
+    "version": "0.19.1",
+    "sha256": "6851a6f102574c52430bd3617f86fb0def62f912fd2aed5356dcb8ff06a9fbc3"
+  },
+  "policy": "no-secret-gossip-no-automatic-forwarding",
+  "qualified": false
+}

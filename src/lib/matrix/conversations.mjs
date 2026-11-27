@@ -35,7 +35,7 @@ export function createConversationController({env=process.env,root=env.ZENITH_HU
   const s=await store.read(),i=s.instances.find(i=>i.componentId==='matrix'&&i.instanceId===id);check(i,!!i&&i.enabled!==false,'matrix_chat_connection_unavailable');
   const session=await readMatrixSession(root,i);check(session,session&&typeof session.deviceId==='string'&&!!session.deviceId&&session.userId===i.matrix?.account?.userId&&session.deviceId===i.matrix?.account?.deviceId,'matrix_chat_session_unavailable');
   const base=serviceEndpoint(i),client=matrixClient(base,{token:session.token,request,allowPrivateHosts}),who=await client.whoami();check(who,who.userId===session.userId&&who.deviceId===session.deviceId,'matrix_chat_account_changed');
-  const room=await client.room(roomId,session.userId);check(room,room.membership==='join'&&room.kind==='room','matrix_chat_not_joined');
+  const room=roomId?await client.room(roomId,session.userId):null;if(roomId)check(room,room.membership==='join'&&room.kind==='room','matrix_chat_not_joined');
   const binding=digest({endpoint:base,userId:session.userId,deviceId:session.deviceId,credentialDigest:i.matrix.account.credentialDigest,enabled:i.enabled!==false}),identity=digest({endpoint:base,userId:session.userId,deviceId:session.deviceId});
   return {i,session,room,base,binding,identity};
  }
@@ -44,7 +44,8 @@ export function createConversationController({env=process.env,root=env.ZENITH_HU
   const key=root+'/'+c.identity,existing=engines.get(key);
   if(existing){const old=await existing.promise.catch(()=>null);if(old&&!old.closed&&existing.binding===c.binding)return old;await old?.close();engines.delete(key);}
   const directory=path.join(root,'credentials','matrix-clients',c.identity);await privateDirectory(directory);
-  const promise=engineFactory({directory,endpoint:c.base,session:c.session,request,allowPrivateHosts});engines.set(key,{binding:c.binding,promise});try{return await promise;}catch(e){engines.delete(key);throw e;}
+  const authorize=async()=>{const latest=(await store.read()).instances.find(i=>i.instanceId===c.i.instanceId);check(latest,latest&&latest.enabled!==false&&digest({endpoint:serviceEndpoint(latest),userId:latest.matrix?.account?.userId,deviceId:latest.matrix?.account?.deviceId,credentialDigest:latest.matrix?.account?.credentialDigest,enabled:latest.enabled!==false})===c.binding,'matrix_chat_account_changed');};
+  const promise=engineFactory({directory,endpoint:c.base,session:c.session,request,allowPrivateHosts,authorize});engines.set(key,{binding:c.binding,promise});try{return await promise;}catch(e){engines.delete(key);throw e;}
  }
  async function call(c,route,method='GET',body){
   const response=await request(c.base,route,{method,body,token:c.session.token,timeout:8000,allowPrivateHosts});check(response,response.status>=200&&response.status<300,response.status===401?'matrix_chat_session_expired':response.status===403?'matrix_chat_permission_denied':response.status===429?'matrix_chat_rate_limited':'matrix_chat_unavailable');return response.value;
@@ -58,7 +59,33 @@ export function createConversationController({env=process.env,root=env.ZENITH_HU
   check(latest,latest&&latest.enabled!==false&&digest({endpoint:serviceEndpoint(latest),userId:latest.matrix?.account?.userId,deviceId:latest.matrix?.account?.deviceId,credentialDigest:latest.matrix?.account?.credentialDigest,enabled:latest.enabled!==false})===c.binding,'matrix_chat_account_changed');
   return {schema:'zenith.hub-matrix-conversation.v1',instanceId:c.i.instanceId,roomId,binding:c.binding,userId:c.session.userId,deviceId:c.session.deviceId,encrypted:c.room.encrypted,canSend:c.room.permissions.canSend&&(!c.room.encrypted||!!crypto)&&!cryptoError,cryptoError,messages:projectMessages(events,c.session.userId),observedAt:new Date().toISOString()};
  }
- return {admit,async post(r,body){
+ const timers=globalThis[Symbol.for('zenith.hub.matrix.sync-loops.v1')] ||= new Map();
+ const loopStates=globalThis[Symbol.for('zenith.hub.matrix.sync-health.v1')] ||= new Map();
+ function background(c,crypto){
+  const key=root+'/'+c.identity;if(timers.has(key))return;
+  let working=false;const timer=setInterval(async()=>{
+   if(working)return;working=true;
+   try{const s=await store.read(),i=s.instances.find(i=>i.instanceId===c.i.instanceId);
+    const same=i&&i.enabled!==false&&digest({endpoint:serviceEndpoint(i),userId:i.matrix?.account?.userId,deviceId:i.matrix?.account?.deviceId,credentialDigest:i.matrix?.account?.credentialDigest,enabled:i.enabled!==false})===c.binding;
+    if(!same||crypto.closed){clearInterval(timer);timers.delete(key);await crypto.close();return;}
+    await crypto.sync();await crypto.devices();loopStates.set(key,{state:'ready',observedAt:new Date().toISOString()});
+   }catch(e){loopStates.set(key,{state:'unavailable',error:publicError(e).code,observedAt:new Date().toISOString()});}finally{working=false;}
+  },3000);timer.unref();timers.set(key,timer);
+ }
+ return {admit,async devicePost(r,body){
+  admit(r);const reading=body?.operation==='state',base=['schema','operation','instanceId'],fields=reading?base:[...base,'binding','actionId','device','flowId','requestId'];
+  check(body,body?.schema==='zenith.hub-matrix-device-action.v1'&&closed(body,fields)&&typeof body.instanceId==='string'&&body.instanceId.length<=128&&['state','request','accept','match','mismatch','cancel','start','share','deny','retry'].includes(body.operation),'matrix_chat_invalid_device_action',400);
+  if(!reading)check(body,typeof body.binding==='string'&&/^[a-z]+_[a-f0-9-]{36}$/.test(body.actionId||'')&&closed(body.device,['deviceId','ed25519','curve25519'])&&Object.values(body.device).every(v=>typeof v==='string'&&v.length>0&&v.length<=128)&&typeof body.flowId==='string'&&body.flowId.length<=512&&typeof body.requestId==='string'&&body.requestId.length<=128,'matrix_chat_invalid_device_action',400);
+  try{return await lock(root+'/'+body.instanceId,async()=>{
+   const c=await context(body.instanceId),crypto=await engine(c);await crypto.sync();
+   if(!reading)check(c,c.binding===body.binding,'matrix_chat_account_changed');
+   const value=reading?await crypto.devices():await crypto.deviceAction({operation:body.operation,actionId:body.actionId,device:body.device,flowId:body.flowId,requestId:body.requestId});
+   const latest=(await store.read()).instances.find(i=>i.instanceId===body.instanceId);
+   check(latest,latest&&latest.enabled!==false&&latest.matrix?.account?.credentialDigest===c.i.matrix.account.credentialDigest&&latest.matrix?.account?.deviceId===c.session.deviceId&&serviceEndpoint(latest)===c.base,'matrix_chat_account_changed');
+   if(value.supported)background(c,crypto);
+   return {schema:'zenith.hub-matrix-devices.v1',instanceId:body.instanceId,binding:c.binding,userId:c.session.userId,deviceId:c.session.deviceId,...value,sync:loopStates.get(root+'/'+c.identity)||{state:'ready'},observedAt:new Date().toISOString()};
+  });}catch(e){throw publicError(e);}
+ },async post(r,body){
   admit(r);check(body,body?.schema==='zenith.hub-matrix-conversation-action.v1'&&['timeline','send'].includes(body.operation),'matrix_chat_invalid_action',400);
   const keys=body.operation==='send'?['schema','operation','instanceId','roomId','binding','message','transactionId']:['schema','operation','instanceId','roomId'];check(body,closed(body,keys)&&typeof body.instanceId==='string'&&roomValid(body.roomId),'matrix_chat_invalid_action',400);
   if(body.operation==='send')check(body,typeof body.binding==='string'&&typeof body.message==='string'&&body.message.trim().length>0&&body.message.length<=4000&&!body.message.includes('\0')&&/^hub_[a-f0-9-]{36}$/.test(body.transactionId),'matrix_chat_invalid_message',400);

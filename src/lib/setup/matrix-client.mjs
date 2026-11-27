@@ -1,6 +1,7 @@
 /** Matrix Client-Server adapter over the existing DNS-pinned, redirect-free transport.
  * Device keys and encrypted messages belong to the separate conversation client.
  */
+import {matrixSyncView} from '../matrix/sync-owner.mjs';
 import {unchecked} from '../hub/monitoring.mjs';
 import {createHmac} from 'node:crypto';
 import {requestJSON,endpoint} from './network.mjs';
@@ -90,7 +91,8 @@ export function matrixClient(base,{token,request=requestJSON,allowPrivateHosts=[
  }
  async function invitationsFor(userId){
   const filter=enc(JSON.stringify({presence:{types:[]},account_data:{types:[]},room:{timeline:{limit:0},state:{types:['m.room.name','m.room.create','m.room.member']},ephemeral:{types:[]},account_data:{types:[]}}}));
-  return invitationRows(await call('/_matrix/client/v3/sync?timeout=0&filter='+filter),userId);
+  const delivery=await matrixSyncView(base,token,()=>call('/_matrix/client/v3/sync?timeout=0&filter='+filter));
+  return invitationRows(delivery,userId);
  }
  async function rooms(userId){
   // Establish membership before an initial /sync competes for the homeserver.

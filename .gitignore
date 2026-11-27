@@ -22,3 +22,5 @@ profiles/devgraph-docker/context/
 .native-npm-cache/
 
 .next-preview/
+
+.next-messaging-check/

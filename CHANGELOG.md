@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add a responder-first Matrix verification and per-session key-sharing implementation with a separately prepared native candidate — other own clients can request trust and room keys without resetting the Hub device or copying Hypha's consent and secret-sharing errors.
+
+### Fixed
+
+- Journal the SDK's exact to-device transaction and reuse the crypto sync owner for room discovery — lost replies must not create another delivery, and discovery must not consume verification/key events independently.
+
+### Added
+
+- Plan same-account Matrix device verification and two-way room-key sharing with a native compatibility gate, one sync owner and an Astra review of Hypha failure patterns — add device trust without replacing existing sessions or key stores, or reopening old-message recovery.
+
 ### Changed
 
 - Let users clear exact unavailable historical entries from the Matrix view and retain the choice per account/device/room — old history should not look like a current encryption failure, while new failures and future key recovery stay visible.

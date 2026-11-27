@@ -22,7 +22,9 @@
     "test:application": "node --test tests/application/*.test.mjs",
     "catalog:check": "node scripts/catalog-content.mjs",
     "catalog:generate": "node scripts/catalog-content.mjs --write",
-    "test:catalog": "node --test tests/catalog/*.test.mjs"
+    "test:catalog": "node --test tests/catalog/*.test.mjs",
+    "matrix:build-verification": "python3 scripts/build-matrix-verification.py",
+    "test:matrix-verification": "node scripts/test-matrix-verification.mjs"
   },
   "dependencies": {
     "@vector-im/matrix-bot-sdk": "0.11.0-element.0",

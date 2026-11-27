@@ -60,6 +60,7 @@ export function GlobalHermesChat() {
     document.addEventListener("keydown",escape);
     return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);cancelMatrixLeave();};
   },[]);
+  useEffect(()=>{const attention=()=>pinMatrix(false);window.addEventListener("zenith:matrix-device-attention",attention);return()=>window.removeEventListener("zenith:matrix-device-attention",attention);},[]);
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null);
   const [receivedAt, setReceivedAt] = useState(0);
   const [now, setNow] = useState(Date.now());

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  distDir: process.env.ZENITH_PREVIEW_BUILD === "1" ? ".next-preview" : ".next",
+  distDir: process.env.ZENITH_MESSAGING_BUILD_CHECK === "1" ? ".next-messaging-check" : process.env.ZENITH_PREVIEW_BUILD === "1" ? ".next-preview" : ".next",
   allowedDevOrigins: ["127.0.0.1"],
   reactStrictMode: true,
   output: "standalone",
@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     "/api/objects": ["./profiles/application-db/**/*", "./profiles/object-store/**/*", "./src/lib/objects/codec-worker.mjs"],
     "/api/hub": ["./profiles/process-example/**/*","./profiles/process-macos/{installer.v1.json,release.v1.json,installer_bundle.py,process_mac.py}","./profiles/application-db/**/*","./profiles/setup/**/*", "./scripts/setup/**/*", "./src/lib/setup/*.mjs", "./profiles/object-store/**/*", "./src/lib/objects/codec-worker.mjs"],
     "/api/matrix/conversation": ["./profiles/matrix-chat/**/*", "./node_modules/@vector-im/matrix-bot-sdk/**/*", "./profiles/application-db/**/*", "./profiles/setup/**/*", "./profiles/object-store/**/*", "./src/lib/application/*.mjs", "./src/lib/setup/*.mjs", "./src/lib/matrix/*.mjs", "./src/lib/objects/codec-worker.mjs", "./node_modules/@matrix-org/matrix-sdk-crypto-nodejs/**/*"],
+    "/api/matrix/devices": ["./profiles/matrix-chat/**/*", "./node_modules/@vector-im/matrix-bot-sdk/**/*", "./profiles/application-db/**/*", "./profiles/setup/**/*", "./profiles/object-store/**/*", "./src/lib/application/*.mjs", "./src/lib/setup/*.mjs", "./src/lib/matrix/*.mjs", "./src/lib/objects/codec-worker.mjs", "./node_modules/@matrix-org/matrix-sdk-crypto-nodejs/**/*"],
     "/api/matrix/admin": ["./profiles/application-db/**/*", "./profiles/object-store/**/*", "./src/lib/matrix/*.mjs", "./src/lib/setup/*.mjs", "./src/lib/application/*.mjs", "./src/lib/objects/codec-worker.mjs"],
     "/api/matrix": ["./profiles/application-db/**/*", "./profiles/setup/**/*", "./profiles/object-store/**/*", "./src/lib/application/*.mjs", "./src/lib/setup/*.mjs", "./scripts/setup/**/*", "./src/lib/objects/codec-worker.mjs"],
     "/api/setup": [
@@ -30,6 +31,7 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "/*": [
       "./.next-preview/**",
+      "./.next-messaging-check/**",
       "./docs/guided-setup/evidence/**",
       "./.native-sources/**",
       "./.native-npm-cache/**",
