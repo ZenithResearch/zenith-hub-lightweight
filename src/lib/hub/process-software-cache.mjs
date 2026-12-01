@@ -17,7 +17,7 @@ async function witnesses(roots){
   await walk(path.join(root,'venv/lib'));
   const python=path.join(root,'venv/bin/python'),real=await fs.realpath(python);await add(path.join(root,'venv/bin'));await add(python);await add(real);links.push({path:python,real});
  }
- const unique=new Map(files.map(f=>[f.path,f]));for(const file of [...unique.values()])for(let dir=path.dirname(file.path);;dir=path.dirname(dir)){if(!unique.has(dir))unique.set(dir,await metadataWitness(dir,{directory:true}));if(path.dirname(dir)===dir)break;}
+ const unique=new Map(files.map(f=>[f.path,f]));for(const file of [...unique.values()])for(let dir=path.dirname(file.path);;dir=path.dirname(dir)){if(!unique.has(dir))unique.set(dir,await metadataWitness(dir,{directory:true,optional:file.identity===null}));if(path.dirname(dir)===dir)break;}
  return {files:[...unique.values()],links};
 }
 export function createProcessSoftwareReader(env,{discover=()=>localProcessExample(env,'discover'),clock=Date.now}={}){

@@ -8,7 +8,7 @@ The application inventory owns an eight-entry process-memory cache with a 4 MiB 
 
 A deep recheck becomes eligible after 15 minutes and runs as bounded background work on a subsequent read. It does not gate unchanged navigation. Explicit Retry/Recheck requests can force content verification. Restart/owner disposal drops the cache and requires a new cold check. A changed copy, release, verifier or target binding cannot inherit an earlier navigation ticket.
 
-Configuration's Process discovery has its own bounded instance of the same cache. Metadata is captured before the native inspector runs and fenced again afterward, including package-directory membership, interpreter links and inspector files. The cache is display-only. Install/reuse guards, private example actions and Runtime/Frank execution retain their existing full native inspection and admission checks.
+Configuration's Process discovery has its own bounded instance of the same cache. Absent installation roots and their missing parent directories are witnessed explicitly, so fresh homes do not become inspection failures; creating any witnessed path invalidates the cached result. Metadata is captured before the native inspector runs and fenced again afterward, including package-directory membership, interpreter links and inspector files. The cache is display-only. Install/reuse guards, private example actions and Runtime/Frank execution retain their existing full native inspection and admission checks.
 
 ## Additive entry v3
 
