@@ -1,6 +1,6 @@
 "use client";
-import {ConfigurationOverview,type ConfigurationApp} from "./ConfigurationOverview.tsx";
-export type {ConfigurationApp} from "./ConfigurationOverview.tsx";
+import {ConfigurationOverview,type ConfigurationApp,type ConfigurationTask,type ConfigurationTaskSummary} from "./ConfigurationOverview.tsx";
+export type {ConfigurationApp,ConfigurationTask,ConfigurationTaskSummary,ConfigurationCheck} from "./ConfigurationOverview.tsx";
 import {SetupDependencies,type SetupDependencyGraph} from "./SetupDependencies.tsx";
 export type {SetupDependencyGraph} from "./SetupDependencies.tsx";
 import React,{useEffect,useId,useRef,type ReactNode} from 'react';
@@ -9,15 +9,16 @@ import './YourHub.css';
 import {HubNavigationLink,type HubNavigate} from '../MainHub/HubNavigation.tsx';
 export type HubResource = {key:string;label:string;purpose:string;componentId:string;status:string;managed:boolean;mode:string;observedAt?:string|null;endpoint?:string|null;actions:string[];enabled:boolean;stale?:boolean};
 export type HubInstalledSoftware = {key:string;componentId:string;label:string;purpose:string;version:string;settingsHref:string};
-export function HubSettings({configuration,installedSoftware=[],resources,onSelect,onRefresh,busy=false,refreshing=false,selectedKey,children,notices,catalog=[],onChoose,flowContent,onNavigate,historyHref,intakeHref,dependencies,onConfigureDependency}: {
+export function HubSettings({configuration,installedSoftware=[],resources,onSelect,onRefresh,busy=false,refreshing=false,selectedKey,children,notices,catalog=[],onChoose,flowContent,onNavigate,historyHref,intakeHref,dependencies,onConfigureDependency,task,onTaskChange,taskSummary,onCheckAction}: {
  configuration?:ConfigurationApp[];installedSoftware?:HubInstalledSoftware[];
+ task?:ConfigurationTask;onTaskChange?:(task:ConfigurationTask)=>void;taskSummary?:ConfigurationTaskSummary;onCheckAction?:(entryKey:string,checkId:string)=>void;
  dependencies?:SetupDependencyGraph;onConfigureDependency?:(id:string)=>void;
  resources:HubResource[];onSelect:(key:string)=>void;onRefresh:()=>void;busy?:boolean;refreshing?:boolean;
  catalog?:{id:string;label:string;description:string}[];onChoose?:(id:string)=>void;flowContent?:ReactNode;
  selectedKey?:string;children?:ReactNode;notices?:ReactNode;onNavigate?:HubNavigate;historyHref?:string;intakeHref?:string;
 }) {
  const configuredId=useId(),availableId=useId(),installedId=useId();
- if(configuration)return <ResourceCanvas paused={Boolean(flowContent)}><ConfigurationOverview apps={configuration} selectedKey={selectedKey} onSelect={onSelect} onChoose={onChoose} onRefresh={onRefresh} refreshing={refreshing} busy={busy} onNavigate={onNavigate} notices={notices} flowContent={flowContent}>{children}</ConfigurationOverview></ResourceCanvas>;
+ if(configuration)return <ResourceCanvas paused={Boolean(flowContent)}><ConfigurationOverview apps={configuration} task={task} onTaskChange={onTaskChange} taskSummary={taskSummary} onCheckAction={onCheckAction} selectedKey={selectedKey} onSelect={onSelect} onChoose={onChoose} onRefresh={onRefresh} refreshing={refreshing} busy={busy} onNavigate={onNavigate} notices={notices} flowContent={flowContent}>{children}</ConfigurationOverview></ResourceCanvas>;
  const entries=resources;
  const available=catalog.filter(c=>!resources.some(r=>r.componentId===c.id)&&!installedSoftware.some(r=>r.componentId===c.id));
  return <ResourceCanvas paused={Boolean(flowContent)||Boolean(selectedKey)}>

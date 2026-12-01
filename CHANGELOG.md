@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Align Settings with the compact task and check inspector — separate software, saved setup, health and use, keep complete evidence and exact identity controls, and avoid presenting optional execution setup as a blocker for receiving Requests.
+
 ### Added
 - Add numeric repository read profiling and a fixture-first benchmark — repeated database/history checks, file hashing and cloning can be measured independently without logging private data.
 

@@ -1,8 +1,8 @@
 "use client";
 import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
-import {configurationOverview} from "@/lib/hub/configuration-view.mjs";
+import {configurationOverview,configurationTaskSummary,configurationViewIntent,configurationViewHref} from "@/lib/hub/configuration-view.mjs";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {HubSettings,ResourceCanvas,ResourceDetail,ResourceFlow,type HubResource,type SetupDependencyGraph} from '@/vendor/zenith-ui/YourHub/YourHub';
+import {HubSettings,ResourceCanvas,ResourceDetail,ResourceFlow,type HubResource,type SetupDependencyGraph,type ConfigurationTask} from '@/vendor/zenith-ui/YourHub/YourHub';
 import {MatrixSetupPanel} from "./MatrixSetupPanel";
 import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
 import Link from "next/link";
@@ -38,7 +38,8 @@ const actionNames:Record<string,string>={start:'Start',stop:'Stop','upgrade-runt
 export function HubSettingsPage() {
  const router=useRouter(),searchParams=useSearchParams(),appliedIntent=useRef<string|null>(null);
  const onNavigate=useCallback((href:string)=>router.push(href),[router]);
- const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>hubStatusReader.peek('/api/hub')),[error,setError]=useState(''),[fresh,setFresh]=useState(false),[working,setWorking]=useState(false),[selected,setSelected]=useState<string>();
+ const [task,setTask]=useState<ConfigurationTask>(()=>configurationViewIntent(searchParams.toString()).task);
+ const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>hubStatusReader.peek('/api/hub')),[error,setError]=useState(''),[fresh,setFresh]=useState(false),[working,setWorking]=useState(false),[selected,setSelected]=useState<string|undefined>(()=>configurationViewIntent(searchParams.toString()).key);
  const [flow,setFlow]=useState<'choose'|'configure'|'connection'|'matrix'|null>(null),[componentId,setComponentId]=useState(''),[mode,setMode]=useState('connect'),[instanceId,setInstanceId]=useState(''),[label,setLabel]=useState(''),[endpoint,setEndpoint]=useState(''),[port,setPort]=useState(''),[secretRef,setSecretRef]=useState(''),[serverName,setServerName]=useState(''),[acknowledged,setAcknowledged]=useState(false);
  const [plan,setPlan]=useState<Plan|null>(null),[candidates,setCandidates]=useState<Candidate[]>([]),[notice,setNotice]=useState(''),[preparing,setPreparing]=useState<string|null>(null);
  const mutating=useRef(false);
@@ -66,16 +67,21 @@ export function HubSettingsPage() {
  };
  const perform=async(fn:()=>Promise<void>)=>{if(working)return;mutating.current=true;setWorking(true);setError('');try{await fn();}catch(e){setError(friendly(e));}finally{mutating.current=false;setWorking(false);void load().catch(e=>setError(friendly(e)));}};
  const accept=(data:Snapshot)=>{if(data.schema==='zenith.hub-overview.v1'){sequence.current++;setSnapshot(data);setFresh(true);}};
- const configuration=configurationOverview((error||!fresh)&&snapshot?{...snapshot,resources:snapshot.resources.map(r=>({...r,stale:true})),installedSoftware:snapshot.installedSoftware?.map(copy=>({...copy,stale:true})),softwareInspection:'unavailable'}:snapshot);
+ const displaySnapshot=(error||!fresh)&&snapshot?{...snapshot,resources:snapshot.resources.map(r=>({...r,stale:true})),installedSoftware:snapshot.installedSoftware?.map(copy=>({...copy,stale:true})),softwareInspection:'unavailable'}:snapshot;
+ const observedNow=Date.now(),configuration=configurationOverview(displaySnapshot,observedNow,task),taskSummary=configurationTaskSummary(displaySnapshot,task,observedNow);
  const selectedKey=selected||configuration[0]?.entries[0]?.key;
  const item=snapshot?.catalog.find(c=>c.id===componentId),resource=snapshot?.resources.find(r=>r.key===selectedKey);
  const unresolved=snapshot?.operations.some(o=>o.outcomeUnknown||o.state==='reconciliation-required'),blocked=!fresh||working||snapshot?.busy===true||unresolved===true||preparing!==null;
+ function selectEntry(key:string){if(flow||plan)return;setSelected(key);router.replace(configurationViewHref(key,task),{scroll:false});}
+ function selectTask(value:ConfigurationTask){if(flow||plan)return;setTask(value);router.replace(configurationViewHref(selectedKey,value),{scroll:false});}
  function choose(c:CatalogItem){if(plan)void send({operation:'cancel',planId:plan.id}).catch(()=>{});setPlan(null);setError('');setSelected(undefined);setComponentId(c.id);setMode(c.modes.includes('connect')?'connect':'install');setInstanceId(c.id+'-'+crypto.randomUUID().slice(0,6));setLabel(c.label);setEndpoint('');setPort(String(c.defaultPort||''));setSecretRef('');setServerName('');setAcknowledged(false);setCandidates([]);setFlow('configure');setNotice('');}
  useEffect(()=>{
   if(!snapshot)return;
   const search=searchParams.toString();
   if(appliedIntent.current===search)return;
   appliedIntent.current=search;
+  const view=configurationViewIntent(search);setTask(view.task);
+  if(view.key){setSelected(view.key);setFlow(null);return;}
   const intent=settingsIntent(search,snapshot);
   if(intent?.kind==="select"){setSelected(intent.resourceKey);setFlow(null);}
   else if(intent?.kind==="add"){const c=snapshot.catalog.find(c=>c.id===intent.componentId);if(c)choose(c);}
@@ -85,6 +91,20 @@ export function HubSettingsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[searchParams,snapshot]);
  function config(){return mode==='connect'?{label,endpoint,...(secretRef?{secretRef}:{})}:{label,...(port?{port:Number(port)}:{}),...(componentId==='matrix'?{serverName,domainMode:'development',access:'private',federation:false,identityAcknowledged:acknowledged}:{})};}
+ function inspectCheck(entryKey:string,checkId:string){
+  if(flow||plan||working||!snapshot||entryKey!==selectedKey)return;
+  const selectedEntry=configuration.flatMap(app=>app.entries).find(entry=>entry.key===entryKey);
+  if(!selectedEntry)return;
+  if(checkId==='software'||checkId==='health'){void perform(async()=>accept(await send({operation:'refresh'})));return;}
+  const current=snapshot.resources.find(item=>item.key===entryKey);
+  if(!current)return;
+  if(current.componentId==='hermes'){router.push(hermesConfigurationHref(current.instanceId));return;}
+  if(current.componentId==='matrix'){setFlow('matrix');return;}
+  if(checkId==='setup'&&current.mode==='connect'&&['process-runtime','service-management'].includes(current.componentId)){
+   setComponentId(current.componentId);setInstanceId(current.instanceId);setLabel(current.label);setMode('connect');setEndpoint(current.endpoint||'');setFlow('connection');return;
+  }
+  router.push('/help#manual-setup');
+ }
  async function reviewAdd(prepareArtifacts=false){if(!snapshot)return;await perform(async()=>{if(plan)await send({operation:'cancel',planId:plan.id});const out=await send(flow==='connection'&&resource?{operation:'plan-update-connection',resourceKey:resource.key,endpoint,expectedRevision:snapshot.setupRevision}:{operation:'plan-add',componentId,instanceId,mode,config:config(),expectedRevision:snapshot.setupRevision,...(prepareArtifacts?{prepareArtifacts:true}:{})});setPlan(out.plan);});}
  async function reviewControl(action:string){if(!resource)return;await perform(async()=>{const out=await send({operation:'plan-control',resourceKey:resource.key,action});setFlow(null);setPlan(out.plan);});}
  async function closeFlow(){await perform(async()=>{if(plan)await send({operation:'cancel',planId:plan.id});setPlan(null);setFlow(null);setError('');});}
@@ -93,7 +113,7 @@ export function HubSettingsPage() {
  const active=snapshot?.operations.filter(o=>o.state!=='complete')||[];
  const notices=<><details><summary>Development tools</summary><p><Link href="/settings/process-example">Local process demo</Link> — uses separate example data; it does not configure live execution.</p></details>{error&&!flow&&!plan&&<div className="zn-your-hub__notice is-error" role="alert">{error}</div>}{notice&&!flow&&!plan&&<div className="zn-your-hub__notice" role="status">{notice}</div>}{snapshot?.warnings.map(w=><div className="zn-your-hub__notice is-error" key={w.source}>{w.message}</div>)}{active.length>0&&<div className="zn-your-hub__notice"><strong>{unresolved?'Setup needs attention':'Setup in progress'}</strong>{active.map(o=><p key={o.id}>{o.action.replaceAll('-',' ')} · {o.phase||o.state}{o.error?' · '+o.error:''}</p>)}{unresolved&&<button disabled={working} onClick={()=>void perform(async()=>{accept(await send({operation:'reconcile-setup'}));})}>Reconcile retained setup</button>}</div>}</>;
  if(!snapshot)return <ResourceCanvas paused><main id="hub-main" className="zn-configuration"><header className="zn-configuration__head"><h1>Configuration &amp; settings</h1><Link className="zn-your-hub__back" href="/hub/requests">Requests →</Link></header><div className="zn-your-hub__loading" role="status"><p>{error||'Reading Configuration & settings…'}</p>{error&&<button onClick={()=>void load().catch(e=>setError(friendly(e)))}>Try again</button>}</div></main></ResourceCanvas>;
- return <><HubSettings configuration={configuration} installedSoftware={snapshot.installedSoftware} intakeHref="/settings/requests" historyHref="/settings/history" onNavigate={onNavigate} dependencies={undefined} onConfigureDependency={id=>{const existing=snapshot.resources.find(r=>r.componentId===id);if(id==="hermes"){router.push(hermesConfigurationHref(existing?.instanceId));return;}if(existing)setSelected(existing.key);else{const c=snapshot.catalog.find(c=>c.id===id);if(c)choose(c);}}} resources={snapshot.resources} onSelect={setSelected} onRefresh={()=>void perform(async()=>accept(await send({operation:'refresh'})))} busy={blocked||snapshot.setupRevision===null} refreshing={working} selectedKey={selectedKey} notices={notices} catalog={snapshot.catalog} onChoose={id=>{const c=snapshot.catalog.find(c=>c.id===id);if(c&&!blocked)choose(c);}} flowContent={resource?.componentId==="matrix"&&flow==="matrix"&&!plan?<ResourceFlow title="Configure Matrix" eyebrow="MATRIX HOMESERVER AND ACCOUNT" onClose={()=>setFlow(null)}><MatrixSetupPanel instanceId={resource.instanceId} onControl={action=>void reviewControl(action)}/></ResourceFlow>:(flow||plan)&&<ResourceFlow title={modalTitle} eyebrow={plan?'REVIEW BEFORE APPLYING':flow==='connection'?'UPDATE EXISTING CONNECTION':'ADD APP OR SERVICE'} onClose={()=>void closeFlow()}>
+ return <><HubSettings configuration={configuration} task={task} onTaskChange={selectTask} taskSummary={taskSummary} onCheckAction={inspectCheck} installedSoftware={snapshot.installedSoftware} intakeHref="/settings/requests" historyHref="/settings/history" onNavigate={onNavigate} dependencies={undefined} onConfigureDependency={id=>{const existing=snapshot.resources.find(r=>r.componentId===id);if(id==="hermes"){router.push(hermesConfigurationHref(existing?.instanceId));return;}if(existing)setSelected(existing.key);else{const c=snapshot.catalog.find(c=>c.id===id);if(c)choose(c);}}} resources={snapshot.resources} onSelect={selectEntry} onRefresh={()=>void perform(async()=>accept(await send({operation:'refresh'})))} busy={blocked||snapshot.setupRevision===null} refreshing={working} selectedKey={selectedKey} notices={notices} catalog={snapshot.catalog} onChoose={id=>{const c=snapshot.catalog.find(c=>c.id===id);if(c&&!blocked)choose(c);}} flowContent={resource?.componentId==="matrix"&&flow==="matrix"&&!plan?<ResourceFlow title="Configure Matrix" eyebrow="MATRIX HOMESERVER AND ACCOUNT" onClose={()=>setFlow(null)}><MatrixSetupPanel instanceId={resource.instanceId} onControl={action=>void reviewControl(action)}/></ResourceFlow>:(flow||plan)&&<ResourceFlow title={modalTitle} eyebrow={plan?'REVIEW BEFORE APPLYING':flow==='connection'?'UPDATE EXISTING CONNECTION':'ADD APP OR SERVICE'} onClose={()=>void closeFlow()}>
   {error&&<p className="zn-resource-dialog__error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {plan?<><p>Check what will change. Existing instances and data remain in place.</p>{plan.items.map(i=><div className="zn-resource-dialog__review" key={i.instanceId}><h3>{i.label}</h3><ul>{i.effects.map((effect,n)=><li key={n}>{effect}</li>)}</ul>{i.endpoint&&<p>{i.endpoint}</p>}{i.downloadBytes? <p>Download: {(i.downloadBytes/1024**2).toFixed(1)} MiB</p>:null}{i.requiredMiB&&<p>Required free space: {i.requiredMiB} MiB</p>}{i.prerequisites.length>0&&<div role="status"><strong>Before continuing</strong><ul>{i.prerequisites.map((p,n)=><li key={n}>{p}</li>)}</ul></div>}{i.serviceRequirements?.some(r=>!r.satisfied)&&<p>Execution requires {i.serviceRequirements.filter(r=>!r.satisfied).map(r=>r.componentId).join(', ')}. Those services will not be installed or started by this action.</p>}<details><summary>Source and storage</summary><dl>{i.source?.repository&&<><dt>Source</dt><dd>{i.source.repository}<br/>{i.source.commit||i.source.version}</dd></>}{i.destination&&<><dt>Software</dt><dd>{i.destination}</dd></>}{i.dataPath&&<><dt>Data</dt><dd>{i.dataPath}</dd></>}{i.startBehavior&&<><dt>Startup</dt><dd>{i.startBehavior}</dd></>}</dl></details></div>)}
    <div className="zn-your-hub__actions"><button className="zn-your-hub__primary" disabled={working||plan.items.some(i=>i.prerequisites.length>0)} onClick={()=>void apply()}>{working?'Applying…':plan.action==='connect'?'Save connection':plan.action==='install'?'Install app':plan.action==='prepare-artifacts'?'Prepare software':'Apply change'}</button>{plan.action==='install'&&plan.items.some(i=>i.preparationRequired)&&<button disabled={working} onClick={()=>void reviewAdd(true)}>Review software preparation</button>}<button disabled={working} onClick={()=>void perform(async()=>{await send({operation:'cancel',planId:plan.id});setPlan(null);setError('');})}>{flow?'Back to configuration':'Cancel review'}</button>{error&&flow&&<button disabled={working} onClick={()=>void reviewAdd()}>Refresh review</button>}</div><small>This review expires after two minutes. No software is downloaded before Apply.</small>

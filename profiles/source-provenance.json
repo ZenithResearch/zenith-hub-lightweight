@@ -664,21 +664,6 @@
     "commit": "0027bfa7aacaed05fe03d46b5b694c77cf973fa0",
     "files": [
       {
-        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
-        "upstream_path": "src/YourHub/YourHub.tsx",
-        "sha256": "cb660ecb32f3db321bed3971266c26b8052ba7749bdef3f4498019f56fd7d9d9"
-      },
-      {
-        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx",
-        "upstream_path": "src/YourHub/ConfigurationOverview.tsx",
-        "sha256": "6246d1a50624e3cc279dfb62116b8420ec86c31fc78c260d3945168e69cf0afa"
-      },
-      {
-        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.css",
-        "upstream_path": "src/YourHub/ConfigurationOverview.css",
-        "sha256": "d55358a3737b81babccfbca7ddbb29449cf1c81fb45136ebd5992583e163705e"
-      },
-      {
         "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
         "upstream_path": "src/MainHub/HubSidebar.tsx",
         "sha256": "0cca5a734e806bcefb9e949d76a64627b16436cf86ffe880787ca3e616a328b9"
@@ -697,6 +682,27 @@
         "path": "src/vendor/zenith-ui/Help/hub-manual.ts",
         "upstream_path": "src/Help/hub-manual.ts",
         "sha256": "67a31b08cc0116d094b01503c54e03981508eddc5619f796739505d4d699d0ca"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "e8d47c203a7be394ba44f92049a7fd371366bc17",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx",
+        "upstream_path": "src/YourHub/ConfigurationOverview.tsx",
+        "sha256": "1f8e2c2ce8503e1be106fc8411e1ad23857868fd136830b582a392f861b2e9b8"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.css",
+        "upstream_path": "src/YourHub/ConfigurationOverview.css",
+        "sha256": "651a6bacbeb5301cce8a734db4703ec01756c781ce68555452696a87932df0a5"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "upstream_path": "src/YourHub/YourHub.tsx",
+        "sha256": "c6e646cd419fc705b1e9ab6fc545362285db709d6918db431835e274714a6546"
       }
     ]
   }
