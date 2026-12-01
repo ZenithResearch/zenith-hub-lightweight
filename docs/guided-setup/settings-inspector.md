@@ -43,3 +43,15 @@ Live desktop browser checks covered task and identity selection, the retained
 Runtime connection form without applying changes, the existing receiving inbox,
 and selected app/task retention through Back navigation and reload. Mobile layout
 and new production execution were not qualified in this presentation-only slice.
+
+## Sidebar identity and refresh control
+
+The sidebar reuses the existing Zenith website symbol geometry in inherited color,
+with the welcome link’s accessible name preserved when the text label collapses.
+The Settings refresh icon is an SVG in a centered, padding-free control; it does
+not depend on the selected font’s glyph metrics. Refresh behavior and its busy/
+disabled state remain unchanged. No setup, connection or data migration is needed.
+
+The follow-up was checked live at 901px and 660px widths. The refresh SVG center
+matched its button center on both axes, and the symbol remained visible in the
+compact rail. The temporary viewport override was reset after inspection.

@@ -29,3 +29,6 @@
 @media(max-width:480px) { .zn-hub-sidebar nav a[href="/settings"] { max-width:150px; }.zn-hub-sidebar nav a { line-height:1.2; } }
 
 .zn-hub-sidebar__group { display:contents; }
+
+/* Preserve the brand mark at both the compact rail and full sidebar widths. */
+.zn-hub-sidebar .zn-hub-sidebar__brand .zn-hub-sidebar__logo { display:block; width:24px; height:24px; flex:none; }
