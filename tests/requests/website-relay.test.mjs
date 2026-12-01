@@ -29,7 +29,7 @@ async function setup(t){
   stats.sends.push({route,content:structuredClone(options.body)});return {status:200,value:{event_id:fixture.receipt.eventId}};
  };
  const engineFactory=async args=>{assert.equal(args.session.deviceId,config.deviceId);return {sync:async()=>{},encrypt:async(roomId,body)=>{stats.encrypts++;assert.equal(roomId,config.roomId);assert.equal(hash(body),fixture.lease.message.bodySha256);return structuredClone(encrypted);},close:async()=>{}};};
- const options={directory,config,credentials,clock:now,request,engineFactory,env:{...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'}};
+ const options={directory,config,credentials,clock:now,request,engineFactory,env:{...process.env,ZENITH_SETUP_PYTHON:process.env.ZENITH_SETUP_PYTHON||'python3.12'}};
  return {directory,stats,request,engineFactory,options};
 }
 test('consumer accepts the exact producer fixture with a verified UTF-8 message digest',()=>{

@@ -242,6 +242,7 @@
 - Prepare the pinned normalized Mac installer only after reviewed install apply — opening the released Hub now starts genuine onboarding without an external stack bootstrap or stale component pins.
 
 ### Fixed
+- Resolve the configured Python interpreter in website Queue and relay fixtures — Linux CI must exercise the same lock and retry contracts without a macOS-only executable path.
 
 - Reuse metadata-fenced installation verification for navigation and retain scoped page state with visible, coalesced polling and encrypted drafts — welcome proof renewal and page changes no longer repeat full software scans or discard the UI while action-specific authority stays fresh.
 

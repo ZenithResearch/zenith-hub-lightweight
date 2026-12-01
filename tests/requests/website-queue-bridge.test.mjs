@@ -20,7 +20,7 @@ test('bridge acknowledges only after the existing relay has persisted encrypted 
  assert.equal(JSON.parse(await fs.readFile(path.join(d,'receipts',submissionId+'.json'),'utf8')).eventId,'$BridgeEvent');assert.equal(o.body.receiptHandle,'opaque-signed-receipt');acks++;return{status:204,value:null};});
  const request=async(base,route,o)=>{assert.equal(base,config.matrixOrigin);if(route.endsWith('/whoami'))return{status:200,value:{user_id:config.senderUserId,device_id:config.deviceId}};sends++;return{status:200,value:{event_id:'$BridgeEvent'}};};
  const engineFactory=async()=>({sync:async()=>{},encrypt:async()=>({algorithm:'m.megolm.v1.aes-sha2',ciphertext:'ciphertext'}),close:async()=>{}});
- const options={directory:d,config,credentials,queue:profile,client:c,submissionId,messageId,request,engineFactory,clock:now,env:{...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'}};
+ const options={directory:d,config,credentials,queue:profile,client:c,submissionId,messageId,request,engineFactory,clock:now,env:{...process.env,ZENITH_SETUP_PYTHON:process.env.ZENITH_SETUP_PYTHON||'python3.12'}};
  assert.equal((await runWebsiteQueueOnce(options)).queueAcknowledged,true);await runWebsiteQueueOnce(options);assert.equal(sends,1);assert.equal(acks,2);
 });
 test('failed Matrix handler leaves the bridge lease unacknowledged',async()=>{
@@ -76,7 +76,7 @@ test('a disabled bridge is distinct from a missing provider message',async()=>{
 async function transitionFixture(t){const d=await directory(t),fromOrigin='https://previous-preview.vercel.app',toOrigin='https://next-preview.vercel.app',toQueue={...profile,deploymentId:'dpl_next'};
  const fromConfig={...config,websiteOrigin:fromOrigin},binding={websiteOrigin:fromOrigin,matrixOrigin:config.matrixOrigin,roomId:config.roomId,senderUserId:config.senderUserId,deviceId:config.deviceId,matrixTokenSha256:createHash('sha256').update(credentials.matrixAccessToken).digest('hex')};
  await write(d,'config.json',fromConfig);await write(d,'credentials.json',credentials);await write(d,'binding.json',binding);await write(d,'queue-binding.json',{schema:'zenith.website-requests-queue-binding.v1',websiteOrigin:fromOrigin,queue:profile});await write(d,'matrix/identity.json',{preserve:'original-device'});await write(d,'receipts/old.json',{preserve:'original-receipt'});
- return{d,options:{directory:d,fromOrigin,toOrigin,fromQueue:profile,toQueue,relayToken:credentials.relayToken,env:{...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'}}};}
+ return{d,options:{directory:d,fromOrigin,toOrigin,fromQueue:profile,toQueue,relayToken:credentials.relayToken,env:{...process.env,ZENITH_SETUP_PYTHON:process.env.ZENITH_SETUP_PYTHON||'python3.12'}}};}
 test('unused source transition preserves original bindings, Matrix identity, credentials and receipts',async t=>{
  const{d,options}=await transitionFixture(t);await transitionUnusedWebsiteQueueSource(options);const j=JSON.parse(await fs.readFile(path.join(d,'queue-source-transition.json'),'utf8'));assert.equal(j.state,'complete');assert.equal(j.before.websiteOrigin,options.fromOrigin);assert.equal(j.after.queue.deploymentId,'dpl_next');assert.deepEqual(JSON.parse(await fs.readFile(path.join(d,'credentials.json'),'utf8')),credentials);assert.deepEqual(JSON.parse(await fs.readFile(path.join(d,'matrix/identity.json'),'utf8')),{preserve:'original-device'});assert.deepEqual(JSON.parse(await fs.readFile(path.join(d,'receipts/old.json'),'utf8')),{preserve:'original-receipt'});
 });

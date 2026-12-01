@@ -29,7 +29,7 @@ async function setup(t){
   const receipt=JSON.parse(await fs.readFile(path.join(directory,'receipts',submissionId+'.json'),'utf8'));assert.equal(receipt.eventId,'$QueueFixtureEvent');await assert.rejects(fs.stat(path.join(directory,'queue-pending',submissionId+'.json')),{code:'ENOENT'});
   stats.acknowledged++;return {ok:true};
  }};
- return {directory,stats,request,client,options:{directory,config,credentials,queue,client,submissionId,messageId,request,engineFactory,clock:now,env:{...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'}}};
+ return {directory,stats,request,client,options:{directory,config,credentials,queue,client,submissionId,messageId,request,engineFactory,clock:now,env:{...process.env,ZENITH_SETUP_PYTHON:process.env.ZENITH_SETUP_PYTHON||'python3.12'}}};
 }
 test('accepts the producer Queue fixture without changing the SQL lease contract',()=>{
  assert.deepEqual(parseWebsiteQueueJob(fixture,config,now()),fixture);
