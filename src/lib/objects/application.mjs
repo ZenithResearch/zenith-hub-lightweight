@@ -5,6 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import {loadOntologyRegistry,sha256,reject} from './registry.mjs';
 import {APPLICATION_MANIFEST_SHA256} from './application-pin.mjs';
+import {loadInboxDefinitions,validateInboxShape,assertInboxDependency,INBOX_PROFILE} from '../requests/contracts.mjs';
 export async function loadApplicationDefinitions({registryFile=path.resolve('profiles/object-store/registry.json'),directory=path.resolve('profiles/application-db')}={}) {
   const registry=await loadOntologyRegistry(registryFile),resources=new Map(),assets=new Map();
   async function read(file,expected){for(let p=file;;p=path.dirname(p)){if((await fs.lstat(p)).isSymbolicLink())reject('unsafe_definition_path',503);if(path.dirname(p)===p)break;}const b=await fs.readFile(file);if(b.length>5*1024**2||expected&&sha256(b)!==expected)reject('definition_untrusted',503);return b;}
@@ -26,6 +27,14 @@ export async function loadApplicationDefinitions({registryFile=path.resolve('pro
   const core='https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/core.schema.json';add('json-schema',core+'#/$defs/ArtifactRef',resources.get('json-schema|'+core).bytes);
   add('json-schema',schema.$id+'#/$defs/ProfileBindingsFile',assets.get('schema.json'));
   const extensions=await (await import('../catalog/definitions.mjs')).loadCatalogDefinitions({registry,ajv,baseOwnership:ownership});
-  return {extensions,registry,resources,assets,schema,ownership,commitSchema,referencePolicy,manifest,manifestBytes,manifestSha256:sha256(manifestBytes),definitionSetId:manifest.id,ajv,
+  // Additive consuming definitions use per-object pins, like the catalog. They do
+  // not change the base definition set or activate/migrate any receiver.
+  const requestInboxes=await loadInboxDefinitions();assertInboxDependency(registry,requestInboxes);
+  const inboxValidate=value=>{try{validateInboxShape(value,requestInboxes);return true;}catch{inboxValidate.errors=[{instancePath:'',keyword:'InboxProjection'}];return false;}};
+  registry.documents[requestInboxes.schema.$id]=requestInboxes.schema;
+  registry.hashes[requestInboxes.schema.$id]=sha256(requestInboxes.assets.get('inboxes.schema.json'));
+  registry.sizes[requestInboxes.schema.$id]=requestInboxes.assets.get('inboxes.schema.json').length;
+  registry.profiles.set(INBOX_PROFILE,{id:INBOX_PROFILE,representation:'projection',appliesTo:['https://zenith-research.ca/ontology/terms/Inbox'],includeSubclasses:false,identityField:'id',typesField:'types',validate:inboxValidate});
+  return {requestInboxes,extensions,registry,resources,assets,schema,ownership,commitSchema,referencePolicy,manifest,manifestBytes,manifestSha256:sha256(manifestBytes),definitionSetId:manifest.id,ajv,
     validateBatch:ajv.compile({$ref:commitSchema.$id}),validateSnapshot:ajv.compile({$ref:schema.$id}),validateBindings:ajv.compile({$ref:schema.$id+'#/$defs/ProfileBindingsFile'})};
 }

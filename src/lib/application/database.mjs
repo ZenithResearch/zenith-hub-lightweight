@@ -16,7 +16,7 @@ export class HubApplication {
  static async open(options){const repository=await HubRepository.open(options);if(repository.mode!=='foundation'){await repository.close();reject('application_migration_required',503);}return new HubApplication(repository,options);}
  constructor(repository,{setupRoot,resourcesFile,catalog,clock=Date.now,...options}={}) {this.repository=repository;repository.applicationOwned=true;this.root=setupRoot;this.resourcesFile=resourcesFile;this.catalog=catalog;this.clock=clock;this.legacyCatalogLaunch=!!options.env&&options.env.ZENITH_HUB_CATALOG_READY!=='1';this.catalogService=new CatalogService(this,options);this.inventory=new ApplicationInventory(this,options);}
  serialize(fn){const result=this.#queue.then(fn);this.#queue=result.catch(()=>{});return result;}
- async registry(){if(this.catalog)return this.catalog;const active=await this.catalogService.committed();if(active)return this.catalogService.bindingCatalog();if(this.legacyCatalogLaunch)return (await loadCatalog()).catalog;reject('catalog_unavailable',503);}
+ async registry(){if(this.catalog)return this.catalog;const active=await this.catalogService.committed();if(active)return this.catalogService.bindingCatalog(active);if(this.legacyCatalogLaunch)return (await loadCatalog()).catalog;reject('catalog_unavailable',503);}
  async synchronizeCatalog(){return this.catalogService.synchronize();}
  async initialize({setup,resources,machineId}={}) {
   const initial=await this.serialize(async()=>{
@@ -33,6 +33,13 @@ export class HubApplication {
  }
  async status(){const read=await this.repository.applicationState();const document=read.state.documents.find(d=>d.key==='application');if(!document)reject('application_database_not_initialized',503);if(document.value.setupRoot!==this.root)reject('application_root_mismatch',503);decodeSetup(read);decodeResources(read);if(!this.catalog&&!this.legacyCatalogLaunch&&!read.state.documents.some(d=>d.key==='catalog:active'))reject('catalog_unavailable',503);return {schema:'zenith.hub-database-status.v1',ready:true,storage:'sqlite',schemaVersion:5,repositoryId:read.state.repositoryId,generation:read.state.generation,definitionSetId:this.repository.definitionSetId,objects:read.state.selectedObjects.length,hostRef:document.value.hostRef,software:read.snapshot.softwareDescriptors.length,installations:read.snapshot.installations.length,profiles:read.snapshot.profiles.length,connections:read.snapshot.connections.length,operations:read.snapshot.operations.length,catalog:(()=>{const c=read.state.documents.find(d=>d.key==='catalog:active')?.value;return c?{state:'ready',version:c.version,digest:c.digest}:{state:this.legacyCatalogLaunch?'legacy-compatibility':'unavailable'};})()};}
  async readSetup(){return decodeSetup(await this.repository.applicationState());}
+ // Setup and its catalog are projections of one fully validated repository snapshot.
+ // Reuse that read only within this call; subsequent reads still verify stored bytes and references.
+ async readSetupWithCatalog(){
+  const read=await this.repository.applicationState(),active=await this.catalogService.committed(read);
+  if(!active&&!this.legacyCatalogLaunch)reject('catalog_unavailable',503);
+  return {setup:decodeSetup(read),registry:active?await this.catalogService.registry(active):await loadCatalog()};
+ }
  async writeSetup(fn,options={}){return this.serialize(async()=>{
    const read=await this.repository.applicationState();if(options.expectedGeneration!==undefined&&options.expectedGeneration!==read.state.generation)reject('setup_plan_changed',409);const setup=decodeSetup(read),result=await fn(setup);setup.revision++;validateSetup(setup);
    const compiler=new ApplicationCompiler(this.repository,read);await compileSetup(compiler,setup,await this.registry(),{hostRef:read.snapshot.hub.localHostRef,root:this.root});if(options.retireReviewId)compiler.document('review:'+options.retireReviewId,'review-plan',{retired:true});await this.repository.commitBatch(await compiler.finish());return result;

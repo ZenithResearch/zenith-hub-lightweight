@@ -14,13 +14,11 @@ export function resourceStatus(item,now=Date.now()) {
   if(!o.reachable)return 'Connection saved · unavailable';
   if(item.componentId==='hermes')return o.chatAvailable===true?'Ready':item.configured===true?'Configured · chat unavailable':'Needs configuration';
   if(o.applicationReady===true)return 'Ready';
+  if(['process-runtime','service-management'].includes(item.componentId))return 'Running · execution not ready';
   return 'API reachable';
 }
-// A display alias for the former default only; persisted objects and custom names retain their identity.
-export function instanceLabel(item,descriptor) {
-  const label=item.config?.label || descriptor?.label || item.componentId || item.instanceId;
-  return item.componentId==='hermes' && label==='Hermes guide'?'Hermes':label;
-}
+export {instanceLabel} from '../setup/display-label.mjs';
+import {instanceLabel} from '../setup/display-label.mjs';
 function configView(config={}) {
   return Object.fromEntries(['endpoint','port','label','serverName','providerId','modelName','modelEndpoint','contextLength'].filter(k=>['string','number'].includes(typeof config[k])).map(k=>[k,config[k]]));
 }
@@ -43,13 +41,13 @@ export function setupResources(snapshot,now=Date.now()) {
       endpoint:serviceEndpoint(item),config:configView({...item.config,...(item.config?.label?{label}:{})}),targetId:item.targetId || null,
       dataPath:local && item.root ? path.join(item.root,'data'):null,
       status:resourceStatus(item,now),observedAt:item.observation?.observedAt || null,
-      observation:item.observation ? Object.fromEntries(['observedAt','reachable','applicationReady','permission','contract','chatAvailable'].filter(k=>['string','boolean'].includes(typeof item.observation[k])).map(k=>[k,item.observation[k]])):null,
+      observation:item.observation ? Object.fromEntries(['observedAt','reachable','applicationReady','permission','contract','chatAvailable','readinessReason'].filter(k=>['string','boolean'].includes(typeof item.observation[k])).map(k=>[k,item.observation[k]])):null,
       actions,sourceRevision:snapshot.revision};
   });
 }
 export function connectionResources(snapshot) {
   return (snapshot.resources||[]).map(r=>({key:'connections:'+r.id,source:'connections',instanceId:r.id,componentId:r.kind,
-    label:r.label,purpose:'Independently managed work graph',mode:'connect',managed:false,local:false,daemon:true,
+    label:instanceLabel({componentId:r.kind,instanceId:r.id,config:{label:r.label}}),purpose:'Independently managed work graph',mode:'connect',managed:false,local:false,daemon:true,
     enabled:r.enabled,endpoint:r.endpoint,config:{endpoint:r.endpoint},status:r.connected?'Ready to read':r.enabled?'Connection saved · '+r.state.replaceAll('_',' '):'Disconnected',
     observedAt:r.observedAt,observation:{observedAt:r.observedAt,reachable:r.ready===true,applicationReady:r.connected===true},
     actions:[],sourceRevision:snapshot.revision}));

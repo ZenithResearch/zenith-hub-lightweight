@@ -50,7 +50,7 @@ the selected installation's owned user launchd jobs.
 
 ## Run the local process example
 
-From **Settings**, open **Set up local process example**, select **Review setup**, check the source and private destination, then choose **Apply**. Hub verifies the Apple silicon release archive and installs its pinned Service Management, Process Runtime, and Frank wheels. For offline setup, set `ZENITH_PROCESS_BUNDLE` to the extracted release before launching Hub. Both paths verify the same bundle and wheel digests.
+From **Settings → Development tools**, open **Local process demo**, select **Review setup**, check the source and private destination, then choose **Apply**. Hub verifies the Apple silicon release archive and installs its pinned Service Management, Process Runtime, and Frank wheels. For offline setup, set `ZENITH_PROCESS_BUNDLE` to the extracted release before launching Hub. Both paths verify the same bundle and wheel digests.
 
 Select **Run example**. Service creates a Case for `{"text":"hello hub"}` and hands it to Runtime. Frank executes the uppercase step. The page shows the Case, run, and committed `{"text":"HELLO HUB"}` with its Runtime receipt. **Verify receipt** reads back the evidence and records the check in Monitoring history.
 
@@ -79,14 +79,18 @@ Use `db recover` after an interrupted cutover, `status` to inspect database read
 
 The bundled `cms/` software/recipe package synchronizes through the same database before startup. Setup reads its committed content; unchanged packages make no database commit. See [catalog content and maintenance](docs/hub-application-db-draft/catalog.md) for exact recipe pins, last-good updates, retirement and conflicts.
 
+## Receive requests without execution services
+
+Open **Settings & configuration → Request intake** to create the default Requests room or reuse a joined room, then separately review receiving. Open **Work → Requests** for received requests. Runtime, Frank and Hermes are optional for receipt. Existing verified Service software is reused; a fresh macOS Apple silicon install uses the pinned Service-only closure. See the [setup, authority, recovery and ontology mapping](docs/guided-setup/request-intake.md). Nothing is enabled just by launching or opening the inbox.
+
 ## What works now
 
 The UI installs the pinned base packages and manages Service Management and Process
 Runtime. Frank is installed with no enabled actors; it is not an HTTP daemon.
 The current profile reports native authority pending and external effects disabled.
 Installation and liveness do not mean the environment can receive useful requests.
-Native authority, Matrix request intake, a qualified live provider and the first
-end-to-end workflow remain separate checkpoints.
+Native organization authority, live Matrix intake qualification, a qualified live
+provider and the first end-to-end delivery workflow remain separate checkpoints.
 
 The unreleased `workspace-provider-v1` profile is the reviewed provider release
 candidate. It pins the exact Service Management, Process Runtime, Frank,
@@ -172,10 +176,20 @@ opens a separate floating panel with the saved account's actual rooms and spaces
 the dot remains visible to minimize it. Hermes keeps its original quick input
 and fading reply. Neither view requires the other service to be running.
 
-The current Matrix connector lists rooms/spaces but does not implement an
-encrypted message timeline. Encrypted rooms link into a capable Matrix client.
-Matrix setup and account/room controls remain in Settings. Work shows actual
-connection summaries and does not aggregate work items yet.
+A responsive sidebar links Work, Requests and Settings. The floating Matrix panel
+supports room and direct-message timelines, sending, device verification and
+individually reviewed room-key sharing using the Hub's retained device. Room,
+recipient and window preferences survive refresh; plaintext history and drafts
+are not added to the directory cache. Unsent drafts survive client navigation
+and a reload warning protects memory-only drafts.
+
+Work → Requests is the unified view over configured room inboxes. Received
+Requests use one compact card in Work and their Matrix room, bound to the exact
+validated local receipt and stored object revision. Unmatched or changed messages
+remain normal chat; message JSON cannot claim local status or approval. Matrix
+setup and account/room controls remain in Settings. Runtime and Frank are optional
+for receiving Requests; live execution readiness is separate from installation.
+See the [release audit and merge order](docs/hub-release-audit-2026-11-30.md).
 
 Settings & configuration lives at /settings. Configuration prompts open the
 matching saved instance, or the app's blank setup form when none is configured.

@@ -6,7 +6,8 @@ import {check,digest} from '../setup/catalog.mjs';
 import {resourceController} from '../resource-controller.mjs';
 import {setupResources,connectionResources,instanceLabel} from './resources.mjs';
 const fields=(body,required,optional=[])=>check(body,body&&typeof body==='object'&&!Array.isArray(body)&&required.every(k=>Object.hasOwn(body,k))&&Object.keys(body).every(k=>[...required,...optional].includes(k)),'invalid_hub_action',400);
-export function createHubController({env=process.env,setup,connections=resourceController,clock=Date.now}={}) {
+export function createHubController({env=process.env,setup,connections=resourceController,clock=Date.now,inspectSoftware}={}) {
+  const softwareInspection=inspectSoftware||(env.ZENITH_HUB_APPLICATION_DB==='1'?async(catalog,resources)=>{const {inspectProcessSoftware}=await import('./process-software.mjs');return inspectProcessSoftware(env,catalog,resources);}:async()=>[]);
   const origin=env.ZENITH_OPERATOR_ORIGIN || 'http://127.0.0.1:4208';
   const url=new URL(origin),csrf=operatorCsrf('gallery',env),plans=new Map();
   check(origin,url.origin===origin&&url.protocol==='http:'&&url.hostname==='127.0.0.1'&&!!url.port,'invalid_operator_origin');
@@ -61,6 +62,8 @@ export function createHubController({env=process.env,setup,connections=resourceC
       observedAt:new Date(clock()).toISOString(),resources,warnings,busy:setupSnapshot?.busy===true,
       operations:(display?.operations||[]).map(o=>({id:o.id,action:o.action,state:o.state,phase:o.phase,outcomeUnknown:o.outcomeUnknown,instanceIds:o.instanceIds,error:o.error,progress:o.progress})),
       catalog:(display?.catalog?.components||[]).map(c=>({id:c.id,label:c.label,description:c.description,modes:c.modes.filter(m=>m!=='vps'),defaultPort:c.defaultPort,packageDependencies:c.packageDependencies||[],serviceRequirements:c.serviceRequirements,prerequisites:c.prerequisites||[],source:c.source}))};
+    try{value.installedSoftware=await softwareInspection(value.catalog,resources);value.softwareInspection='complete';}
+    catch{value.installedSoftware=[];value.softwareInspection='unavailable';warnings.push({source:'software',message:'Existing Process software could not be inspected. Resolve the inspection before installing another copy.'});}
     value.dependencies=dependencyGraph(value.catalog,resources,clock());
     cached=value;cachedAt=clock();return value;
   }
@@ -107,6 +110,20 @@ export function createHubController({env=process.env,setup,connections=resourceC
         const out=await setupPost(request,{operation:'plan',action:body.prepareArtifacts?'prepare-artifacts':body.mode==='connect'?'connect':'install',expectedRevision:current.revision,
           selection:[{instanceId:body.instanceId,componentId:body.componentId,mode:body.mode,config:body.config,...(body.recipeId?{recipeId:body.recipeId}:{})}]},current);
         await savePlan(out.plan.id,{kind:'setup',expiresAt:out.plan.expiresAt,installComponents:out.plan.items.filter(i=>i.mode==='install').map(i=>i.componentId)});return {schema:'zenith.hub-plan.v1',plan:publicPlan(out.plan)};
+      }
+      if(body.operation==='plan-update-connection') {
+        fields(body,['schema','operation','resourceKey','endpoint','expectedRevision']);
+        const overview=await snapshot(request,true),resource=overview.resources.find(r=>r.key===body.resourceKey);
+        check(resource,resource?.source==='setup'&&resource.mode==='connect'&&['process-runtime','service-management'].includes(resource.componentId)&&!resource.stale,'unsupported_connection_update',422);
+        const address=endpoint(body.endpoint).origin,previous=endpoint(resource.endpoint);
+        check(body,new URL(address).hostname===previous.hostname&&new URL(address).protocol===previous.protocol,'connection_host_change_requires_new_review',422);
+        check(body,!overview.resources.some(r=>r.key!==resource.key&&r.componentId===resource.componentId&&r.endpoint===address),'connection_already_registered');
+        const current=await setup.get(request);check(current,current.revision===body.expectedRevision,'setup_revision_changed');
+        const retained=current.instances.find(i=>i.instanceId===resource.instanceId);
+        check(retained,retained?.mode==='connect'&&retained.componentId===resource.componentId,'resource_unavailable');
+        const out=await setupPost(request,{operation:'plan',action:'connect',expectedRevision:current.revision,
+          selection:[{instanceId:retained.instanceId,componentId:retained.componentId,mode:'connect',config:{...retained.config,endpoint:address}}]},current);
+        await savePlan(out.plan.id,{kind:'setup',expiresAt:out.plan.expiresAt});return {schema:'zenith.hub-plan.v1',plan:publicPlan(out.plan)};
       }
       if(body.operation==='plan-control') {
         fields(body,['schema','operation','resourceKey','action']);

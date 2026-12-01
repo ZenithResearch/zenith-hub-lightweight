@@ -2,8 +2,11 @@
 
 Status: development candidate on `codex/matrix-device-sharing`, 2026-11-26.
 The implementation prioritizes the Hub responding to another Matrix client.
-The installed default runtime, live sessions and key stores have not been upgraded.
-A real Element/Hypha verification has not been performed for this candidate.
+The installed default runtime has not been replaced. The live development Hub
+uses the explicit candidate with its existing device and stores; see the
+November 27 checkpoint below. Live Element SAS and ordinary encrypted messaging
+have now passed; a live requested-key transfer and Hypha interoperability remain
+unqualified. See `matrix-live-qualification-2026-11-27.md`.
 
 ## Primary user flow
 
@@ -31,7 +34,19 @@ The UI's primary key-sharing surface is approval of incoming requests.
 Decline/cancel failures remain errors. Cancellation, expiry, disappearance and
 changed trust have explicit outcomes; comparison values disappear after a flow
 ends. A second request does not depend on reinstalling a one-shot listener.
-Unfinished SAS is not reconstructed after a worker restart; start a new comparison.
+Unfinished SAS is not reconstructed after a worker restart. Exact outgoing target
+and flow metadata is retained before delivery, including when the SDK has no
+peer device before Ready. The UI shows that request as waiting, and another
+request to the same unchanged device is suppressed. A restart reports interruption
+and retains the original ten-minute expiry through subsequent restarts. After
+expiry a new comparison can begin. Comparison values are removed on terminal
+outcomes, and changed peer fingerprints invalidate the old flow.
+
+The request timeout is distinct from the SAS timeout. The pinned crypto SDK's
+`verification/sas/sas_state.rs` uses a five-minute maximum SAS age and a
+60-second inactivity timeout (`MAX_EVENT_TIMEOUT`). Both clients must confirm
+the displayed comparison promptly; the ten-minute request limit does not give
+the user ten minutes to compare emoji. The UI makes this short window explicit.
 
 No historical scan, backup restore, identity reset or old-store import runs.
 An explicitly approved session can cover multiple messages; this is not a promise
@@ -111,8 +126,7 @@ explicit interruption after restart and never reconstructs a comparison.
 The Hub application database and existing directory/recipient presentation cache
 need no schema migration.
 
-The current live store has not been opened with the candidate. Before a live
-upgrade, retain a consistent private snapshot while only its crypto worker is
+Before a live upgrade, retain a consistent private snapshot while its crypto worker is
 paused, then use the same device with one online owner. After online crypto use,
 recover forward; never roll back old outbound counters or downgrade a migrated
 store. The homeserver, broker and Devgraph do not need restarting.
@@ -132,6 +146,41 @@ and current build-source hashes. `ZENITH_MATRIX_VERIFICATION_CANDIDATE` is an
 explicit development-only selection; production rejects it. Normal launch keeps
 the official pinned runtime selected. Do not add that flag to an existing launcher
 until live-store preparation and a human-controlled client comparison are ready.
+
+## November 27 live checkpoint
+
+The existing development Hub was stopped through its launcher, its credential
+and crypto-store files copied and hash-verified into a private backup, and its
+application database backed up using SQLite's backup API. The Hub was restarted
+from the same checkout and data root with the same candidate selection. Its
+identity metadata remained byte-identical. The homeserver was left running and
+Devgraph was not operated on. No credential reset, store restore or schema
+migration was performed.
+
+Hosted Element returned `Invalid /versions response` for private endpoints even
+though unauthenticated direct requests returned valid Matrix versions and CORS
+headers. An already configured Tailscale HTTPS route also returned valid Matrix
+responses; no Tailscale route was added or changed. The precise browser rejection
+was not exposed by Element's log, so mixed-content or private-network policy is
+not claimed as a confirmed root cause.
+
+For a separate interoperability client, the official Element Web v1.12.36 release
+was downloaded and checked against its published 59,284,846-byte size and SHA256
+`505a513b5d7957ddec9d6a443b683ec0bf2cf550b9297f4efffb32bde770be48`.
+It is served only on loopback, from a separate private directory. With the same
+local homeserver as its default provider, Element accepted the server and showed
+the password sign-in form. The owner signed in, completed SAS, and both clients
+reported the exact peer device verified. New encrypted messages were readable.
+The bundled matrix-js-sdk 45.2.0 explicitly disables `roomKeyRequestsEnabled`,
+so stock Element did not issue a missing-session request for the Hub to approve.
+Its policy was not changed; a requested session-key transfer remains pending
+with a compatible requester. Normal message decryption is not evidence of
+requested key forwarding.
+
+The pending-flow regression tests include no-peer waiting, duplicate suppression,
+repeated restart expiry, changed targets and terminal SAS cleanup. The native
+qualification command passed 17 tests, focused sharing/UI fixtures passed 11,
+and TypeScript passed with incremental output disabled in the read-only sandbox.
 
 The [qualification record](matrix-verification-qualification.json) pins the local
 artifact and check results. The complete Matrix suite passed 49 tests; setup
@@ -154,8 +203,9 @@ Qualified locally on Apple silicon with Node 26:
   cancelled/changed/expired requests, stale credentials and missing room access;
   exact-envelope retry with fresh authorization and explicit interrupted outcomes.
 
-Still unqualified: real Element/Hypha interoperability for this artifact, live
-account rollout, other operating systems/architectures, QR, backup/recovery,
+Still unqualified: live requested room-key forwarding, Hypha interoperability
+for this artifact, broader live-account rollout, other operating systems/architectures, QR, backup/recovery,
 attachments and a browser-initiated room-key requester UI. The source manifest
-remains marked unqualified for release. Existing live accounts, rooms and history
-were not used for qualification.
+remains marked unqualified for release. The earlier qualification record contains
+isolated fixtures; the November 27 checkpoint separately records the narrowly
+scoped live-account use.

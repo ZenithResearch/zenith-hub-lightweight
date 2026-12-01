@@ -1,4 +1,5 @@
 "use client";
+import {useDraftUnloadGuard} from "./useDraftUnloadGuard";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {MatrixChatRoom,MatrixConversationModel} from "@/vendor/zenith-ui/MatrixChat/MatrixChat";
 import {conversationSnapshot,conversationError,visibleConversationMessages,type ConversationPayload} from "@/lib/hub/conversation-view.mjs";
@@ -14,6 +15,7 @@ export function useMatrixConversation({open,csrf,target,draftKey}:{open:boolean;
  const targetRef=useRef(target);targetRef.current=target;
  const entryRef=useRef(entry);entryRef.current=entry;
  const draftsRef=useRef(drafts);draftsRef.current=drafts;
+ useDraftUnloadGuard(Object.values(drafts).some(draft=>draft.trim().length>0));
  const readRequest=useRef<AbortController|null>(null),attempts=useRef(new Map<string,Attempt>()),sending=useRef(new Set<string>());
  const key=target?.key||draftKey||"";
  const read=useCallback(async()=>{

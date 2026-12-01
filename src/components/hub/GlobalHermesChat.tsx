@@ -11,6 +11,7 @@ import {
 } from "@/lib/setup/hermes-chat-state.mjs";
 import { GlobalMatrixChat } from "./GlobalMatrixChat";
 import {matrixChatStorage,readMatrixChatCache,writeMatrixChatCache} from "@/lib/hub/matrix-chat-cache.mjs";
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
 const snapshotEvent = "zenith:hub-setup-snapshot";
 const refreshEvent = "zenith:hub-setup-refresh";
 export function GlobalHermesChat() {
@@ -79,12 +80,7 @@ export function GlobalHermesChat() {
     const timeout = setTimeout(() => abort.abort(), 8000);
     const task = (async () => {
       try {
-        const response = await fetch("/api/setup", {
-          cache: "no-store",
-          signal: abort.signal,
-        });
-        if (!response.ok) throw Error("connection_unavailable");
-        const value = await response.json();
+        const value = await hubStatusReader.read("/api/setup", {signal: abort.signal});
         if (inFlight.current === abort) receive(value);
         return value as HermesChatSnapshot;
       } catch {
@@ -129,7 +125,7 @@ export function GlobalHermesChat() {
   useEffect(() => {
     mounted.current = true;
     void refresh();
-    const poll = setInterval(() => void refresh(), 15000);
+    const poll = setInterval(() => {if(!document.hidden)void refresh();}, 15000);
     const tick = setInterval(() => setNow(Date.now()), 2000);
     const focus = () => void refresh();
     const receiveEvent = (event: Event) => {

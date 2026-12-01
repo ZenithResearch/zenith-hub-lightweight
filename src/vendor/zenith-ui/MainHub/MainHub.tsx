@@ -40,10 +40,10 @@ export function MainHub({model,busy=false,selectedConversationKey,onSelectConver
     </section>}
    </section>}
    <section className="zn-main-hub__panel" aria-labelledby={workId}>
-    <h2 id={workId}>Work</h2>{requestsHref&&<HubNavigationLink className="zn-main-hub__action" href={requestsHref} onNavigate={onNavigate}>Local requests <span aria-hidden="true">→</span></HubNavigationLink>}<p className="zn-main-hub__intro">Requests, cases and linked work from your work apps.</p>
+    <h2 id={workId}>Work</h2>{requestsHref&&<HubNavigationLink className="zn-main-hub__action" href={requestsHref} onNavigate={onNavigate}>Requests <span aria-hidden="true">→</span></HubNavigationLink>}<p className="zn-main-hub__intro">Requests, cases and linked work from your work apps.</p>
     {model.loading?<p role="status">Checking your work connections…</p>:model.work.map(source=><article className="zn-main-hub__work-source" key={source.key}>
      <h3>{source.name}</h3><p>{source.description}</p><span className="zn-main-hub__status">{source.status}</span><p className="zn-main-hub__message">{source.message}</p>
-     <div className="zn-main-hub__source-actions">{source.openHref&&<HubNavigationLink className="zn-main-hub__action" href={source.openHref} target="_blank" rel="noreferrer">Open service <span aria-hidden="true">↗</span></HubNavigationLink>}<HubNavigationLink href={source.settingsHref} onNavigate={onNavigate}>{source.openHref?"Connection settings":"Configure "+source.name} <span aria-hidden="true">→</span></HubNavigationLink></div>
+     <div className="zn-main-hub__source-actions">{source.openHref&&<HubNavigationLink className="zn-main-hub__action" href={source.openHref} target="_blank" rel="noreferrer">Open service <span aria-hidden="true">↗</span></HubNavigationLink>}<HubNavigationLink href={source.settingsHref} onNavigate={onNavigate}>{source.openHref?"Connection settings":"Review settings"} <span aria-hidden="true">→</span></HubNavigationLink></div>
     </article>)}
    </section>
   </div>

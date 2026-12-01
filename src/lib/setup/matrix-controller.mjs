@@ -1,3 +1,4 @@
+import {instanceLabel} from './display-label.mjs';
 /** Generic Matrix setup. All writes are reviewed; remote authority is never inferred from reachability. */
 import {serviceMonitor} from '../hub/monitoring.mjs';
 import path from 'node:path';
@@ -70,7 +71,7 @@ export function createMatrixController({env=process.env,root=env.ZENITH_HUB_SETU
  }
  function publicInstance(i){
   const m=i.matrix||{},v=m.view,bindingValid=v?.endpoint===serviceEndpoint(i)&&(!v.credentialRef||v.credentialRef===m.account?.credentialRef),fresh=bindingValid&&clock()-Date.parse(v.observedAt)<=30000;
-  return {instanceId:i.instanceId,label:i.config?.label||'Matrix',endpoint:serviceEndpoint(i),mode:i.mode,enabled:i.enabled!==false,installed:i.installed??null,configured:i.configured??null,running:i.running??null,management:i.mode==='install'?'hub-managed':'external',serverName:i.config?.serverName||null,account:m.account?{userId:m.account.userId,deviceId:m.account.deviceId,externalSession:m.account.externalSession,endpoint:m.account.endpoint}:null,selected:m.selected||null,view:bindingValid?{...v,credentialRef:undefined}:null,evidence:fresh?'fresh':'stale',reviewId:m.reviewId||null,operations:(m.operations||[]).map(o=>({...o,state:o.state==='applying'&&!busy?'unknown':o.state})),encryptedMessaging:'external-client-required'};
+  return {instanceId:i.instanceId,label:instanceLabel(i,{label:'Matrix homeserver'}),endpoint:serviceEndpoint(i),mode:i.mode,enabled:i.enabled!==false,installed:i.installed??null,configured:i.configured??null,running:i.running??null,management:i.mode==='install'?'hub-managed':'external',serverName:i.config?.serverName||null,account:m.account?{userId:m.account.userId,deviceId:m.account.deviceId,externalSession:m.account.externalSession,endpoint:m.account.endpoint}:null,selected:m.selected||null,view:bindingValid?{...v,credentialRef:undefined}:null,evidence:fresh?'fresh':'stale',reviewId:m.reviewId||null,operations:(m.operations||[]).map(o=>({...o,state:o.state==='applying'&&!busy?'unknown':o.state})),encryptedMessaging:'external-client-required'};
  }
  async function snapshot(){const s=await store.read();return {schema:'zenith.hub-matrix.v1',csrf,busy,instances:s.instances.filter(i=>i.componentId==='matrix').map(publicInstance)};}
  async function perform(plan,secret){
@@ -81,7 +82,17 @@ export function createMatrixController({env=process.env,root=env.ZENITH_HUB_SETU
   if(prior)return prior; // At-most-once submission, including after a lost response/restart.
   check(old,!old.some(o=>['applying','partial','unknown'].includes(o.state))||plan.action==='acknowledge-outcome','matrix_reconciliation_required');
   const client=await api(initial),at=new Date(clock()).toISOString();
-  await update(plan.instanceId,i=>{check(i,bound(i)===plan.binding,'matrix_review_changed');i.matrix={...i.matrix,reviewId:null,operations:[{id:plan.id,action:plan.action,args:plan.args,binding:plan.binding,state:'applying',observedAt:at,completed:[],result:{}},...old].slice(0,30)};});
+  const reservation=await update(plan.instanceId,i=>{
+   check(i,bound(i)===plan.binding,'matrix_review_changed');
+   const operations=i.matrix?.operations||[],existing=operations.find(o=>o.id===plan.id);
+   if(existing)return {claimed:false,operation:existing};
+   check(i,i.matrix?.reviewId===plan.id,'matrix_review_changed');
+   check(operations,!operations.some(o=>['applying','partial','unknown'].includes(o.state))||plan.action==='acknowledge-outcome','matrix_reconciliation_required');
+   i.matrix={...i.matrix,reviewId:null,operations:[{id:plan.id,action:plan.action,args:plan.args,binding:plan.binding,state:'applying',observedAt:at,completed:[],result:{}},...operations].slice(0,30)};
+   return {claimed:true};
+  });
+  // Only the writer that durably reserved this exact operation may dispatch it.
+  if(!reservation.claimed)return reservation.operation;
   async function checkpoint(value){await update(plan.instanceId,i=>{Object.assign(i.matrix.operations.find(o=>o.id===plan.id),value);});}
   let result;
   try{
@@ -97,7 +108,7 @@ export function createMatrixController({env=process.env,root=env.ZENITH_HUB_SETU
     result={state:'complete',completed:['outcome-acknowledged'],result:{}};
    }else{
     check(initial,initial.matrix?.account?.endpoint===serviceEndpoint(initial),'matrix_sign_in_required',401);
-    const who=await client.whoami();check(who,who.userId===initial.matrix.account.userId,'matrix_account_changed');
+    const who=await client.whoami();check(who,who.userId===initial.matrix.account.userId&&who.deviceId===initial.matrix.account.deviceId,'matrix_account_changed');
     if(plan.action==='logout'){
      check(initial,!initial.matrix.account.externalSession||plan.args.revokeExternal===true,'matrix_external_session_revocation_requires_acknowledgement');
      await client.logout();

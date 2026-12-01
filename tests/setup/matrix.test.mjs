@@ -227,3 +227,19 @@ test('rejected and uncertain sign-in outcomes are errors even inside a successfu
  assert.match(matrixActionFeedback('login',{state:'complete'}).notice,/Signed in/);
  assert.match(matrixActionFeedback('login',{state:'failed',error:'matrix_login_method_unsupported'}).error,/method unsupported/);
 });
+
+
+test('independent Matrix controllers atomically reserve a shared create review before any remote POST',async t=>{
+ const f=await fixture(t);await f.login();
+ const {plan}=await f.review('create-room',{name:'One reviewed room',visibility:'private',joinRule:'invite',encryption:false});
+ const csrf=(await f.snapshot()).csrf;let reads=0,release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const store={read:async()=>{const state=await f.app.readSetup();if(++reads<=2){if(reads===2)release();await gate;}return state;},
+  write:fn=>f.app.writeSetup(fn),getReview:id=>f.app.getReview(id),retireReview:id=>f.app.deleteReview(id),saveReview:p=>f.app.saveReview(p)};
+ const env={ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin,ZENITH_HUB_SETUP_DIR:f.root};
+ const controllers=[createMatrixController({env,root:f.root,store}),createMatrixController({env,root:f.root,store})];
+ const request=()=>new Request(origin+'/api/matrix',{headers:{host:'127.0.0.1:4951',origin,'content-type':'application/json','x-zenith-csrf':csrf}});
+ const results=await Promise.all(controllers.map(c=>c.post(request(),{schema:'zenith.hub-matrix-action.v1',operation:'apply',planId:plan.id})));
+ assert.equal(f.remote.state.creations,1);assert.ok(results.some(r=>r.result.state==='complete'));
+ const setup=await f.app.readSetup();assert.equal(setup.instances[1].matrix.operations.filter(o=>o.id===plan.id).length,1);
+});

@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zenith:hub:request-inboxes:v2",
+  "title": "Hub room-backed Inbox consuming profiles",
+  "$defs": {
+    "IRI": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "InboxProjection": {
+      "type": "object",
+      "required": [
+        "id",
+        "types"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/IRI"
+        },
+        "types": {
+          "const": [
+            "https://zenith-research.ca/ontology/terms/Inbox"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "memberRefs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/IRI"
+          }
+        }
+      }
+    },
+    "InboxReference": {
+      "type": "object",
+      "required": [
+        "objectId",
+        "objectRevision",
+        "profileId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "objectId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "objectRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "profileId": {
+          "const": "urn:zenith:hub:request-inboxes:v2#/$defs/InboxProjection"
+        }
+      }
+    },
+    "MemberSelector": {
+      "type": "object",
+      "required": [
+        "ownerKind",
+        "ownerRef",
+        "ownerRevision",
+        "field",
+        "targetRef",
+        "mode",
+        "objectRevision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ownerKind": {
+          "const": "object"
+        },
+        "ownerRef": {
+          "$ref": "#/$defs/IRI"
+        },
+        "ownerRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "field": {
+          "const": "/memberRefs"
+        },
+        "targetRef": {
+          "$ref": "#/$defs/IRI"
+        },
+        "mode": {
+          "const": "object-version"
+        },
+        "objectRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "SourceIdentity": {
+      "type": "object",
+      "required": [
+        "homeserverId",
+        "roomId",
+        "eventId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "homeserverId": {
+          "$ref": "#/$defs/IRI",
+          "maxLength": 512,
+          "type": "string"
+        },
+        "roomId": {
+          "type": "string",
+          "pattern": "^![^\\s:]+:[^\\s]+$",
+          "maxLength": 512
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^\\$[^\\s]+$",
+          "maxLength": 1024
+        }
+      }
+    },
+    "InboxView": {
+      "type": "object",
+      "required": [
+        "schema",
+        "inboxRef"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-request-inbox-view.v2"
+        },
+        "inboxRef": {
+          "$ref": "#/$defs/InboxReference"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AdmissionBinding": {
+      "type": "object",
+      "required": [
+        "namespace",
+        "subject",
+        "storeId",
+        "keyId",
+        "policyId",
+        "requestIriBase"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "^hub-matrix-[a-f0-9]{20}$"
+        },
+        "storeId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "keyId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policyId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requestIriBase": {
+          "$ref": "#/$defs/IRI"
+        }
+      }
+    },
+    "SourceClaim": {
+      "type": "object",
+      "required": [
+        "schema",
+        "source",
+        "sourceSha256",
+        "recordId",
+        "contentSha256",
+        "admission",
+        "inboxRef",
+        "state",
+        "legacy",
+        "commandJson"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-request-source-claim.v2"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceIdentity"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recordId": {
+          "type": "string",
+          "pattern": "^matrix-[a-f0-9]{20}-[a-f0-9]{40}$"
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "admission": {
+          "$ref": "#/$defs/AdmissionBinding"
+        },
+        "inboxRef": {
+          "$ref": "#/$defs/InboxReference"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "received"
+          ]
+        },
+        "legacy": {
+          "type": "boolean"
+        },
+        "membershipRef": {
+          "$ref": "#/$defs/InboxReference"
+        },
+        "commandJson": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "received"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "membershipRef"
+            ],
+            "properties": {
+              "membershipRef": {
+                "$ref": "#/$defs/InboxReference"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "membershipRef": false
+            }
+          }
+        }
+      ]
+    },
+    "LegacyMigration": {
+      "type": "object",
+      "required": [
+        "schema",
+        "sourceReceiverId",
+        "sourceDocumentRevision",
+        "sourceConfigSha256",
+        "homeserverId",
+        "inboxRef",
+        "admission",
+        "intentSha256",
+        "recordIds",
+        "completedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-request-intake-migration.v2"
+        },
+        "sourceReceiverId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "sourceDocumentRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sourceConfigSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "homeserverId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "inboxRef": {
+          "$ref": "#/$defs/InboxReference"
+        },
+        "admission": {
+          "$ref": "#/$defs/AdmissionBinding"
+        },
+        "intentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recordIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^matrix-[a-f0-9]{20}-[a-f0-9]{40}$"
+          }
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

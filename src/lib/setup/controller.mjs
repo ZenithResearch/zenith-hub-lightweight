@@ -56,7 +56,7 @@ export function createSetupController({
     plans = new Map();
   let busy = false;
   const snapshotReads=new Map();
-  const currentRegistry = async () => {if(registry)return registry;const app=await state.database();if(app?.catalogService){const active=await app.catalogService.committed();if(active)return app.catalogService.registry();if(!app.legacyCatalogLaunch)check(null,false,'catalog_unavailable',503);}return loadCatalog();};
+  const currentRegistry = async () => {if(registry)return registry;const app=await state.database();if(app?.catalogService){const active=await app.catalogService.committed();if(active)return app.catalogService.registry(active);if(!app.legacyCatalogLaunch)check(null,false,'catalog_unavailable',503);}return loadCatalog();};
   const adapter = adapterFactory({ root, env });
   const admit = (r, mutation = false) => {
     check(r, enabled, "guided_setup_disabled", 403);
@@ -134,8 +134,10 @@ export function createSetupController({
       ),
     );
   async function snapshot({ health = true, welcome = false } = {}) {
-    const r = await currentRegistry(),
-      s = await state.read();
+    const app = !registry && await state.database();
+    const context = app?.catalogService ? await app.readSetupWithCatalog() : null;
+    const r = context?.registry || await currentRegistry(),
+      s = context?.setup || await state.read();
     if(welcome){for(const i of s.instances.filter(i=>i.componentId==="hermes"&&i.mode==="install"))await readInstallation(i);}
     else if (health) await observe(s);
     const operations = await Promise.all(
@@ -402,6 +404,7 @@ export function createSetupController({
           }
           i.planFile = local.planFile;
           i.partial = false;
+          if(plan.action==='connect'){i.config=item.config;i.configured=true;i.observation=null;}
           if (item.profile) i.profile = item.profile;
           if (item.configurationHome) i.configurationHome = item.configurationHome;
           if (plan.action === "create-guide-profile") i.config = item.config;
@@ -1093,6 +1096,7 @@ export function createSetupController({
               existing && existing.mode !== "connect",
               "external_resource_not_managed",
             );
+          if(body.action==='connect'&&existing)check(existing,existing.mode==='connect'&&existing.componentId===item.componentId,'existing_instance_identity_changed');
           if (body.action === "install" && existing) {
             check(
               existing,

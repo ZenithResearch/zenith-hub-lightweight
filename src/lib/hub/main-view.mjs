@@ -28,7 +28,7 @@ export function settingsIntent(search,snapshot){
  }
  return null;
 }
-export function projectMainHub({hub=null,matrix=null,processExample=null,loading=false,errors={},now=Date.now(),includeConversations=true}={}){
+export function projectMainHub({hub=null,matrix=null,processExample=null,inspectionState,loading=false,errors={},now=Date.now(),includeConversations=true}={}){
  const hubValid=hub?.schema==='zenith.hub-overview.v1'&&Array.isArray(hub.resources);
  const matrixValid=matrix?.schema==='zenith.hub-matrix.v1'&&Array.isArray(matrix.instances);
  const hubFailed=Boolean(errors.hub)||!hubValid,matrixFailed=Boolean(errors.matrix)||!matrixValid;
@@ -58,7 +58,10 @@ export function projectMainHub({hub=null,matrix=null,processExample=null,loading
  const descriptors=[{id:'service-management',name:'Service Management',description:'Requests and cases.'},{id:'process-runtime',name:'Process Runtime',description:'Runs, steps and committed outputs.'},{id:'frank',name:'Frank',description:'Executes eligible work through configured providers.',worker:true},{id:'devgraph',name:'Devgraph',description:'Tasks, issues and projects.'}];
  const work=descriptors.flatMap(d=>{
   const found=rows(hub?.resources).filter(r=>r.componentId===d.id);
-  if(!found.length && processExample?.software?.components?.[d.id] && !processExample.installationError && !hubFailed)return [{key:d.id,name:d.name,description:d.description,status:"Installed · reused",message:"Verified existing software. Used by the local request workflow with private development data; worker readiness is checked when running a request.",settingsHref:"/settings/process-example",openHref:null}];
+  const installed=rows(hub?.installedSoftware).find(s=>s.componentId===d.id);
+  if(!found.length&&installed&&!hubFailed)return [{key:installed.key,name:d.name,description:d.description,status:'Installed · reused',message:'Existing software is available. Execution readiness and worker registration are checked separately.',settingsHref:installed.settingsHref,openHref:null}];
+  if(!found.length&&['service-management','process-runtime','frank'].includes(d.id)&&!hubFailed&&(['pending','unavailable'].includes(inspectionState)||processExample?.installationError))return [{key:d.id,name:d.name,description:d.description,status:inspectionState==='pending'?'Checking installed software…':'Installation not verified',message:inspectionState==='pending'?'Your workspace is available while installation is checked.':'Existing software could not be verified. Review it before installing another copy.',settingsHref:settingsHref(d.id),openHref:null}];
+  if(!found.length && processExample?.software?.components?.[d.id] && !processExample.installationError && !hubFailed)return [{key:d.id,name:d.name,description:d.description,status:"Installed · reused",message:"Verified existing software. Used by the local request workflow with private development data; worker readiness is checked when running a request.",settingsHref:settingsHref(d.id),openHref:null}];
   if(!found.length)return [{key:d.id,name:d.name,description:d.description,status:hubFailed?'Not verified':'Not configured',message:hubFailed?'Refresh to check this connection.':'Set up '+d.name+' in Settings to use it for your work.',settingsHref:settingsHref(d.id),openHref:null}];
   return found.map(r=>{
    const ready=!hubFailed&&!r.stale&&r.enabled!==false&&fresh(r.observedAt,now)&&['Ready','Ready to read'].includes(r.status);

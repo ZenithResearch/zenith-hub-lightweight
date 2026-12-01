@@ -52,3 +52,18 @@ test('default Hermes configuration round-trips without manufacturing a native na
  const document=await app.repository.readApplicationDocument('setup');assert.equal(document.value.instances[0].configurationHome,undefined);assert.equal(document.value.instances[0].profile,undefined);
  await app.writeSetup(s=>{s.instances[0].config.modelName='updated';});const after=await app.readSetup();assert.equal(after.instances[0].configurationHome,'/synthetic/default-home');assert.equal(after.instances[0].profile,undefined);assert.equal(after.instances[0].config.modelName,'updated');
 });
+
+test('setup and committed catalog share one validated revision without caching later integrity checks',async t=>{
+ const {app,root}=await fixture(t);await app.initialize({setup:{...emptySetup(),revision:7},resources:emptyResources()});
+ const read=app.repository.applicationState.bind(app.repository);let reads=0;
+ app.repository.applicationState=async()=>{reads++;return read();};
+ const result=await app.readSetupWithCatalog();assert.equal(reads,1);assert.equal(result.setup.revision,7);
+ assert.equal(result.registry.catalog.components.length,6);assert.ok(result.registry.package.digest);
+ await app.readSetupWithCatalog();assert.equal(reads,2);
+ const stored=await read(),object=stored.state.objects.find(o=>o.types.length);
+ const file=path.join(root,'objects','representations',object.jsonldFile.storageKey),bytes=await fs.readFile(file);
+ await fs.appendFile(file,' ');
+ try{await assert.rejects(app.readSetupWithCatalog(),e=>e.code==='repository_integrity_failure');}
+ finally{await fs.writeFile(file,bytes);}
+ assert.equal((await app.readSetupWithCatalog()).setup.revision,7);
+});

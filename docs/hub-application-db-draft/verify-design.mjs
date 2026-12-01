@@ -69,6 +69,11 @@ async function publicationPins(name,before){
  assert.equal(processInputs.previousLedgerSha256,digest(await fs.readFile(path.join(root,'workspace-inputs.json'))));
  assert.deepEqual(Object.keys(processInputs.baselines).sort(),Object.keys(workspace.baselines).sort());
  await applyUpdates([...processInputs.shared,...processInputs.baselines[name]]);
+ const release=await read('release-inputs.json');
+ assert.equal(release.schema,'zenith.hub-release-input-updates.v1');
+ assert.equal(release.previousLedgerSha256,digest(await fs.readFile(path.join(root,'process-inputs.json'))));
+ assert.deepEqual(Object.keys(release.baselines).sort(),Object.keys(processInputs.baselines).sort());
+ await applyUpdates(release.baselines[name]);
  for(const [file,sha] of qualified)assert.equal(digest(await fs.readFile(file)),sha,file);
  return qualified;
 

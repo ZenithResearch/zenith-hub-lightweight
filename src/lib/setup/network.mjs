@@ -59,6 +59,7 @@ export async function requestJSON(
     method = "GET",
     body,
     token,
+    vercelProtectionBypass,
     timeout = 5000,
     allowPrivateHosts = [],
     resolve = lookup,
@@ -68,69 +69,91 @@ export async function requestJSON(
   } = {},
 ) {
   const u = endpoint(base);
+  // A pre-existing Vercel automation credential may only reach a pinned HTTPS Preview host.
+  if(vercelProtectionBypass!==undefined)check(null,u.protocol==='https:'&&/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.vercel\.app$/.test(u.hostname)&&typeof vercelProtectionBypass==='string'&&vercelProtectionBypass.length>=20&&vercelProtectionBypass.length<=1024&&!/[\s\x00-\x1f\x7f]/u.test(vercelProtectionBypass),'invalid_vercel_preview_access');
   if(operationId!==undefined)check(operationId,typeof operationId==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(operationId),'invalid_operation_id');
   if(deadline!==undefined)check(deadline,Number.isSafeInteger(deadline)&&deadline>0&&deadline<=30000,'invalid_deadline');
   check(route, /^\/[A-Za-z0-9_./?=&%-]*$/.test(route), "invalid_probe_path");
   const local = u.hostname === "127.0.0.1" && u.protocol === "http:";
-  const addresses = local
-    ? [{ address: "127.0.0.1", family: 4 }]
-    : await resolve(u.hostname, { all: true, verbatim: true });
-  check(
-    addresses,
-    addresses.length > 0 &&
-      (local ||
-        addresses.every(
-          (a) =>
-            publicAddress(a.address) || allowPrivateHosts.includes(u.hostname),
-        )),
-    "private_remote_endpoint",
-  );
-  const address = addresses[0],
-    bytes = body === undefined ? null : Buffer.from(JSON.stringify(body));
-  return new Promise((resolve, reject) => {
-    let absoluteTimer;
-    const req = (u.protocol === "http:" ? http : https).request(
-      u.origin + route,
-      {
-        method,
-        lookup: (_h, _o, cb) => cb(null, address.address, address.family),
-        headers: {
-          Accept: "application/json",
-          ...(bytes
-            ? {
-                "Content-Type": "application/json",
-                "Content-Length": bytes.length,
-              }
-            : {}),
-          ...(operationId ? {"Idempotency-Key":operationId} : {}),
-          ...(token ? { Authorization: "Bearer " + token } : {}),
-        },
-      },
-      (res) => {
-        let size = 0;
-        const chunks = [];
-        res.on("data", (b) => {
-          size += b.length;
-          if (size > 1048576) req.destroy(Error("response_too_large"));
-          else chunks.push(b);
-        });
-        res.on("end", () => {
-          try {
-            const raw=Buffer.concat(chunks),value=emptyStatuses.includes(res.statusCode)&&raw.length===0?null:JSON.parse(raw);
-            resolve({status:res.statusCode,value,...(res.headers['hypha-operation-id']?{operationId:res.headers['hypha-operation-id']}:{})});
-          } catch {
-            reject(Error("incompatible_contract"));
-          }
-        });
-      },
+  let activeRequest, expired = false, absoluteTimer;
+  // One absolute budget includes DNS. A lookup that settles after expiry must never open a socket.
+  const perform = async () => {
+    const addresses = local
+      ? [{ address: "127.0.0.1", family: 4 }]
+      : await resolve(u.hostname, { all: true, verbatim: true });
+    if (expired) throw Error("probe_timeout");
+    check(
+      addresses,
+      addresses.length > 0 &&
+        (local ||
+          addresses.every(
+            (a) =>
+              publicAddress(a.address) || allowPrivateHosts.includes(u.hostname),
+          )),
+      "private_remote_endpoint",
     );
-    req.setTimeout(timeout, () => req.destroy(Error("probe_timeout")));
-    req.on("error", reject);
-    req.on("close",()=>clearTimeout(absoluteTimer));
-    if(deadline!==undefined)absoluteTimer=setTimeout(()=>req.destroy(Error('probe_timeout')),deadline);
-    if (bytes) req.write(bytes);
-    req.end();
+    const address = addresses[0],
+      bytes = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    return new Promise((resolve, reject) => {
+      const req = (u.protocol === "http:" ? http : https).request(
+        u.origin + route,
+        {
+          method,
+          lookup: (_h, options, cb) => options?.all
+            ? cb(null, [address])
+            : cb(null, address.address, address.family),
+          headers: {
+            Accept: "application/json",
+            ...(bytes
+              ? {
+                  "Content-Type": "application/json",
+                  "Content-Length": bytes.length,
+                }
+              : {}),
+            ...(operationId ? {"Idempotency-Key":operationId} : {}),
+            ...(token ? { Authorization: "Bearer " + token } : {}),
+            ...(vercelProtectionBypass ? {"x-vercel-protection-bypass":vercelProtectionBypass} : {}),
+          },
+        },
+        (res) => {
+          let size = 0;
+          const chunks = [];
+          res.on("data", (b) => {
+            size += b.length;
+            if (size > 1048576) req.destroy(Error("response_too_large"));
+            else chunks.push(b);
+          });
+          res.on("end", () => {
+            try {
+              const raw=Buffer.concat(chunks),value=emptyStatuses.includes(res.statusCode)&&raw.length===0?null:JSON.parse(raw);
+              resolve({status:res.statusCode,value,...(res.headers['hypha-operation-id']?{operationId:res.headers['hypha-operation-id']}:{})});
+            } catch {
+              reject(Error("incompatible_contract"));
+            }
+          });
+        },
+      );
+      activeRequest = req;
+      req.setTimeout(timeout, () => req.destroy(Error("probe_timeout")));
+      req.on("error", reject);
+      if (bytes) req.write(bytes);
+      req.end();
+    });
+  };
+  if (deadline === undefined) return perform();
+  const absolute = new Promise((_, reject) => {
+    absoluteTimer = setTimeout(() => {
+      expired = true;
+      const failure = Error("probe_timeout");
+      activeRequest?.destroy(failure);
+      reject(failure);
+    }, deadline);
   });
+  try {
+    return await Promise.race([perform(), absolute]);
+  } finally {
+    clearTimeout(absoluteTimer);
+  }
 }
 function readinessFailure(componentId, {status, value}) {
   if (status === 200 && value?.ready === true) return null;
@@ -174,7 +197,7 @@ export async function probe(componentId, base, options = {}) {
     check(live, live.status === 200 && identity(live.value), 'incompatible_service_identity');
     const ready = await monitor('Readiness', () => requestJSON(base, '/ready', options), reply =>
       readinessFailure(componentId, reply));
-    return {applicationReady:ready.status === 200 && ready.value.ready === true, contract:'liveness-only'};
+    return {applicationReady:ready.status === 200 && ready.value.ready === true, contract:'liveness-only',readinessReason:readinessFailure(componentId,ready)};
   };
   const probes = {
     matrix: async () => {

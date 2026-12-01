@@ -13,11 +13,12 @@ import {readModel} from './read-model.mjs';
 import {ObjectStore} from './store.mjs';
 import {exportBundle,importBundle,validateBundle,stableJSON} from './bundle.mjs';
 import {processDataset} from './codec.mjs';
+import {validateRequestsDocuments} from '../requests/documents.mjs';
 import {sha256,reject,absoluteIRI,closed} from './registry.mjs';
 const APP_ID=0x5a484f42,key=(id,revision)=>id+'|'+revision;
 const normalize=kind=>kind==='HermesConfigurationProfile'?'ConfigurationProfile':kind;
 export class HubRepository {
-  #db;#definitions;#representations;#pins;#encodedDefinitions;#validate;#queue=Promise.resolve();#authority;#closed=false;#migrationPermit=null;#extensionPins=[];#extensionEncoded=[];
+  #db;#definitions;#representations;#pins;#encodedDefinitions;#validate;#queue=Promise.resolve();#authority;#closed=false;#migrationPermit=null;#extensionPins=[];#extensionEncoded=[];#inboxPins=[];#inboxEncoded=[];
   static async open(options){const definitions=await loadApplicationDefinitions(options);const repo=new HubRepository(options,definitions);try{await repo.#open(options);return repo;}catch(e){await repo.close();throw e;}}
   constructor({dataDir,clock=Date.now,fault=()=>{}},definitions){this.dataDir=dataDir;this.clock=clock;this.fault=fault;this.#definitions=definitions;this.registry=definitions.registry;this.mode='foundation';}
   async #open({inspectSoftware,inspectionAdapterDigest,inspectionHostRef,monotonic,bootId}) {
@@ -41,7 +42,8 @@ export class HubRepository {
     }
     const actual=db.prepare('SELECT manifest_sha256 FROM hub_definition_sets WHERE id=?').get(this.definitionSetId);if(actual?.manifest_sha256!==manifest.ref.artifact.sha256)reject('definition_migration_required',503);
     for(const resource of this.#definitions.extensions?.resources.values()||[]){const e=this.#representations.encodeBytes(resource.bytes,'definitions',resource.kind==='ontology-module'?'jsonld':'json');this.#extensionEncoded.push(e);this.#extensionPins.push({kind:resource.kind,id:resource.id,file:e.ref});}
-    await this.#representations.read(manifest.ref);this.settingsId=db.prepare('SELECT repository_id FROM hub_store_state').get().repository_id+'/settings';this.#validate=createVersionValidator(this.#definitions,[...this.#pins,...this.#extensionPins]);
+    for(const resource of this.#definitions.requestInboxes.resources.values()){const e=this.#representations.encodeBytes(resource.bytes,'definitions','json');this.#inboxEncoded.push(e);this.#inboxPins.push({kind:resource.kind,id:resource.id,file:e.ref});}
+    await this.#representations.read(manifest.ref);this.settingsId=db.prepare('SELECT repository_id FROM hub_store_state').get().repository_id+'/settings';this.#validate=createVersionValidator(this.#definitions,[...this.#pins,...this.#extensionPins,...this.#inboxPins]);
     this.configureInspection({inspectSoftware,inspectionAdapterDigest,inspectionHostRef,monotonic,bootId});
     await this.#read();
   }
@@ -71,7 +73,7 @@ export class HubRepository {
     for(const r of state.inspections)if(trusted.inspections.get(r.proof.id)!==sha256(stableJSON(r)))reject('inspection_commit_mismatch',503);
     for(const r of state.referenceBindings)if(trusted.references.get(stableJSON([r.ownerKind,r.ownerRef,r.ownerRevision,r.field,r.targetRef]))!==stableJSON(r))reject('reference_commit_mismatch',503);
     const readObject=async ref=>{const cacheKey=stableJSON(ref);if(!readCache.has(cacheKey))readCache.set(cacheKey,(async()=>{const p=pending.get(ref.storageKey);if(p){if(stableJSON(p.ref)!==stableJSON(ref))reject('representation_integrity_mismatch',422);return JSON.parse(p.bytes);}return this.#representations.read(ref);})());return readCache.get(cacheKey);};
-    const validation=await this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units});return {snapshot,validation};
+    const validation=await this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units});validateRequestsDocuments(state,validation,this.#definitions);return {snapshot,validation};
   }
   async #read(){if(this.#closed)reject('repository_closed',503);const state=this.#state();return {...await this.#validateState(state),state};}
   generation(){return this.legacy?null:this.#db.prepare('SELECT generation FROM hub_store_state').get().generation;}
@@ -96,7 +98,12 @@ export class HubRepository {
     const futureUnits=[...state.units,...preparedUnits.map(({canonical,...u})=>u)];
     for(const o of batch.objectWrites){if(objectWrites.has(o.id))reject('duplicate_object_write',422);const expected=oldSelected.get(o.id)||0;if(expected!==o.expectedRevision||o.objectRevision!==(migrating&&!expected?o.legacyOrigin?.sourceRevision:expected+1))reject('stale_object_revision',409);if(!expected&&state.objects.some(v=>v.id===o.id))reject('object_identity_exists',409);if(o.definitionSetId!==this.definitionSetId)reject('definition_untrusted',422);if(expected&&objectRecords.get(key(o.id,expected)).legacyReadOnly)reject('legacy_read_only',409);objectWrites.set(o.id,o);
       const unit=futureUnits.find(u=>u.id===o.atomicUnit.id&&u.revision===o.atomicUnit.revision);if(!unit||!unit.members.includes(o.id))reject('unit_incomplete',422);
-      const e=this.#representations.encode(o.bindings,'bindings');encoded.push(e);const ext=this.#definitions.extensions,extended=o.bindings.bindings.some(b=>ext?.ownership.extensionRoles.some(role=>ext.ownership.records[role].projection===b.profile)),owner=extended?ext.ownership:this.#definitions.ownership,refs=extended?[...this.#pins,...this.#extensionPins]:this.#pins,recognized=o.bindings.bindings.some(b=>Object.values(owner.records).some(m=>m.projection===b.profile)),mappingRef=o.mappingRef||(recognized?{id:owner.id,sha256:refs.find(p=>p.kind==='field-mapping'&&p.id===owner.id).file.artifact.sha256}:undefined);if(extended)for(const file of this.#extensionEncoded)if(!encoded.some(e=>e.ref.storageKey===file.ref.storageKey))encoded.push(file);
+      const e=this.#representations.encode(o.bindings,'bindings');encoded.push(e);const ext=this.#definitions.extensions,inbox=this.#definitions.requestInboxes;
+      const extended=o.bindings.bindings.some(b=>ext?.ownership.extensionRoles.some(role=>ext.ownership.records[role].projection===b.profile)),isInbox=o.bindings.bindings.some(b=>inbox.ownership.records.RequestInbox.projection===b.profile);
+      if(extended&&isInbox)reject('incompatible_profile_mappings',422);
+      const owner=isInbox?inbox.ownership:extended?ext.ownership:this.#definitions.ownership,extraPins=isInbox?this.#inboxPins:extended?this.#extensionPins:[],extraEncoded=isInbox?this.#inboxEncoded:extended?this.#extensionEncoded:[];
+      const refs=[...this.#pins,...extraPins],recognized=o.bindings.bindings.some(b=>Object.values(owner.records).some(m=>m.projection===b.profile)),mappingRef=o.mappingRef||(recognized?{id:owner.id,sha256:refs.find(p=>p.kind==='field-mapping'&&p.id===owner.id).file.artifact.sha256}:undefined);
+      for(const file of extraEncoded)if(!encoded.some(e=>e.ref.storageKey===file.ref.storageKey))encoded.push(file);
       preparedObjects.push({id:o.id,objectRevision:o.objectRevision,atomicUnit:o.atomicUnit,admission:o.admission,types:o.types,...(o.legacyReadOnly?{legacyReadOnly:true}:{}),...(o.legacyOrigin?{legacyOrigin:o.legacyOrigin}:{}),jsonldFile:unit.jsonldFile,bindingsFile:e.ref,definitions:refs,...(mappingRef?{mappingRef}:{}),definitionSetId:this.definitionSetId});
     }
     for(const u of preparedUnits)for(const id of u.members){const o=objectWrites.get(id);if(!o||o.atomicUnit.id!==u.id||o.atomicUnit.revision!==u.revision)reject('unit_incomplete',422);}

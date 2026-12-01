@@ -74,3 +74,38 @@ test('dependency views and reviews use current service readiness, independently 
  }
  assert.deepEqual(f.calls,[]);
 });
+
+
+test('reviewed connection correction preserves instance identity, credentials and every other binding',async t=>{
+ const f=await fixture(t);
+ await f.state.write(s=>s.instances.push({instanceId:'runtime-retained',componentId:'process-runtime',mode:'connect',enabled:true,config:{label:'Retained Runtime',endpoint:'http://127.0.0.1:18092',secretRef:'retained-runtime-credential'}}));
+ const before=await f.state.read(),overview=await f.post({operation:'refresh'});
+ const plan=await f.post({operation:'plan-update-connection',resourceKey:'setup:runtime-retained',endpoint:'http://127.0.0.1:8092',expectedRevision:overview.setupRevision});
+ assert.deepEqual((await f.state.read()).instances,before.instances);
+ const result=await f.post({operation:'apply',planId:plan.plan.id});
+ const after=await f.state.read(),updated=after.instances.find(i=>i.instanceId==='runtime-retained');
+ assert.equal(after.instances.length,before.instances.length);
+ assert.deepEqual(updated.config,{...before.instances.at(-1).config,endpoint:'http://127.0.0.1:8092'});
+ assert.deepEqual(after.instances[0].config,before.instances[0].config);
+ assert.deepEqual(after.selection,before.selection);assert.deepEqual(f.calls,[]);
+ assert.equal(result.resources.find(r=>r.instanceId==='runtime-retained').endpoint,'http://127.0.0.1:8092');
+ await assert.rejects(f.post({operation:'plan-update-connection',resourceKey:'setup:runtime-retained',endpoint:'https://different.example',expectedRevision:after.revision}),{code:'connection_host_change_requires_new_review'});
+ await assert.rejects(f.post({operation:'plan-update-connection',resourceKey:'setup:existing',endpoint:'http://127.0.0.1:5220',expectedRevision:after.revision}),{code:'unsupported_connection_update'});
+});
+test('a connection correction cannot overwrite a competing setup change',async t=>{
+ const f=await fixture(t);
+ await f.state.write(s=>s.instances.push({instanceId:'runtime-retained',componentId:'process-runtime',mode:'connect',config:{endpoint:'http://127.0.0.1:18092'}}));
+ const overview=await f.post({operation:'refresh'});
+ const plan=await f.post({operation:'plan-update-connection',resourceKey:'setup:runtime-retained',endpoint:'http://127.0.0.1:8092',expectedRevision:overview.setupRevision});
+ await f.state.write(s=>{s.instances.at(-1).config.endpoint='http://127.0.0.1:19092';});
+ await assert.rejects(f.post({operation:'apply',planId:plan.plan.id}),{code:'setup_plan_changed'});
+ assert.equal((await f.state.read()).instances.at(-1).config.endpoint,'http://127.0.0.1:19092');
+});
+
+test('native connection review rejects repurposing an existing instance as another component',async t=>{
+ const f=await fixture(t),current=await f.setup.get(f.request());
+ const request=new Request(origin+'/api/setup',{headers:{host:'127.0.0.1:4318',origin,'content-type':'application/json','x-zenith-csrf':current.csrf}});
+ await assert.rejects(f.setup.post(request,{schema:'zenith.hub-setup-action.v1',operation:'plan',action:'connect',expectedRevision:current.revision,
+  selection:[{instanceId:'existing',componentId:'process-runtime',mode:'connect',config:{endpoint:'http://127.0.0.1:8092'}}]}),{code:'existing_instance_identity_changed'});
+ assert.equal((await f.state.read()).instances[0].componentId,'devgraph');assert.deepEqual(f.calls,[]);
+});

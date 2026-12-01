@@ -1,0 +1,31 @@
+{
+  "schema": "zenith.hub-request-inbox-field-ownership.v2",
+  "id": "urn:zenith:hub:request-inboxes:field-ownership:v2",
+  "ontologyModule": "https://zenith-research.ca/ontology/normalized/v0.1.0/modules/messaging.jsonld",
+  "extensionRoles": [
+    "RequestInbox"
+  ],
+  "records": {
+    "RequestInbox": {
+      "projection": "urn:zenith:hub:request-inboxes:v2#/$defs/InboxProjection",
+      "appliesTo": "https://zenith-research.ca/ontology/terms/Inbox",
+      "includeSubclasses": false,
+      "fields": {
+        "id": {
+          "owner": "rdf",
+          "predicate": "@id"
+        },
+        "label": {
+          "owner": "rdf",
+          "predicate": "http://www.w3.org/2000/01/rdf-schema#label",
+          "valueKind": "string"
+        },
+        "memberRefs": {
+          "owner": "rdf",
+          "predicate": "https://zenith-research.ca/ontology/terms/HAS_ARTIFACT",
+          "valueKind": "iri-set"
+        }
+      }
+    }
+  }
+}

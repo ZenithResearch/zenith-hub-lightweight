@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "zenith.website-requests-queue.v1",
+  "websiteOrigin": "https://zenith-landing-fixture-zenith-research.vercel.app",
+  "submission": {
+    "schemaVersion": "zenith.website-intake.v1",
+    "submissionId": "8614371c-0187-4744-8563-d4f9f1f04de9",
+    "submittedAt": "2030-02-01T17:00:00.000Z",
+    "source": {
+      "site": "https://zenith-research.ca",
+      "form": "deployment-map"
+    },
+    "payloadSha256": "5b705da9bdbe3d184a2f5e2ea69bcac29dda0ad19f3c15355e0204687f246b68"
+  },
+  "matrix": {
+    "homeserverOrigin": "https://matrix-relay.example.com",
+    "roomId": "!syntheticRequests:matrix.example.com",
+    "senderUserId": "@website-requests:matrix.example.com",
+    "transactionId": "zenith-website-intake-v1-8614371c-0187-4744-8563-d4f9f1f04de9"
+  },
+  "message": {
+    "msgtype": "m.text",
+    "body": "Zenith website deployment-map request\n\nSubmission: 8614371c-0187-4744-8563-d4f9f1f04de9\nSource: https://zenith-research.ca · deployment map\nOrganization: \"Example Studio\"\nSubmitted email: \"requests@example.com\"\nIndustry: \"technology\"\nStart preference: \"next-available\"\nPreferred times: 2030-02-05T09:00, 2030-02-05T10:30 (\"America/Vancouver\")\n\nSubmitted request\nWe want a deployment map for our example review workflow.",
+    "bodySha256": "42b843da6e9cb0813c6b1fa023c6fe35eccfcded890d0bbe3789056878bf5a6f"
+  }
+}

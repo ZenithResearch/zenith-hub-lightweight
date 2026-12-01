@@ -44,7 +44,7 @@ For live development, launch from this checkout with a fresh setup root:
 ZENITH_PREVIEW_BUILD=1 \
 ZENITH_DEV_BUNDLER=webpack \
 ZENITH_OPERATOR_PORT=4318 \
-ZENITH_HUB_SETUP_DIR=/Volumes/home/bananawalnut/Zenith/Hub-Walkthrough-20261120 \
+ZENITH_HUB_SETUP_DIR="$HOME/Library/Application Support/Zenith/Hub" \
 ZENITH_SETUP_PYTHON= \
 ZENITH_SETUP_HERMES_SOURCE_CACHE= \
 ZENITH_SETUP_HERMES_TOOL_CACHE= \

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {serviceMonitor} from './hub/monitoring.mjs';
 import {operatorCsrf} from './operator-session.mjs';
 import {OperatorError} from "./pilot-controller.mjs";
@@ -5,9 +6,18 @@ import {readAction} from "./operator-http.mjs";
 import {readRegistry,privateBytes,publicResource,changeRegistry} from "./resource-registry.mjs";
 const empty=r=>({...publicResource(r),ready:false,connected:false,
   state:r.enabled?"checking":"disconnected",observedAt:null});
+/** A standalone registry is not permission to open the default user's application database. */
+export function resourceApplicationRequested(env){return env.ZENITH_HUB_APPLICATION_DB==='1'||Boolean(env.ZENITH_HUB_SETUP_DIR);}
 export function createResourceController({env=process.env,fetcher=fetch,now=Date.now}={}) {
   const file=env.ZENITH_HUB_RESOURCES_FILE;
-  const database=async()=>{const owner=await import('./application/owner.mjs');return env.ZENITH_HUB_APPLICATION_DB==='1'||await owner.activation(owner.setupRoot(env))?owner.applicationForEnv(env):null;};
+  const database=async()=>{
+    if(!resourceApplicationRequested(env))return null;
+    const owner=await import('./application/owner.mjs');
+    if(env.ZENITH_HUB_APPLICATION_DB!=='1'&&!await owner.activation(owner.setupRoot(env)))return null;
+    const app=await owner.applicationForEnv(env);
+    if(file&&path.resolve(file)!==path.resolve(app.resourcesFile))throw new OperatorError('resource_registry_identity_mismatch',503);
+    return app;
+  };
   const applicationStore={async read(){const app=await database();return app?app.readResources():readRegistry(file);},async change(action){const app=await database();return app?app.changeResources(action):changeRegistry(file,action);}};
   const enabled=!!file && (env.ZENITH_NATIVE_DEMO==="1" || env.ZENITH_LOCAL_OPERATOR==="1");
   const origin=env.ZENITH_OPERATOR_ORIGIN || "http://127.0.0.1:4218";

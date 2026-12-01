@@ -16,4 +16,6 @@ test('incoming verification identifies the exact device and does not enable shar
  assert.match(incoming,/@owner:fixture.invalid/);assert.match(incoming,/PEER/);assert.match(incoming,/exact-ed/);assert.match(incoming,/exact-curve/);assert.match(incoming,/>Accept</);assert.match(incoming,/>Decline</);assert.match(incoming,/data-hermes-context="exclude"/);assert.doesNotMatch(incoming,/Device verified\./);
  const request=render({requests:[{id:'request',device,roomId:'!r:fixture.invalid',state:'requested',expires:Date.now()+1000,canShare:false}]});assert.match(request,/<button[^>]*disabled=""[^>]*>Share room keys/);
  const waiting=render({flows:[{flowId:'flow',device,state:'awaiting-peer',weStarted:false}]});assert.match(waiting,/Waiting for confirmation/);assert.doesNotMatch(waiting,/Device verified\./);
+ const initiated=render({flows:[{flowId:'flow',device,state:'requested',weStarted:true}]});assert.match(initiated,/Waiting for the other device to accept/);assert.doesNotMatch(initiated,/>Verify</);
+ const interrupted=render({flows:[{flowId:'flow',device,state:'interrupted',weStarted:true,retryAt:Date.now()+60000}]});assert.match(interrupted,/interrupted by a Hub restart/);assert.match(interrupted,/Wait for the previous request to expire/);
 });

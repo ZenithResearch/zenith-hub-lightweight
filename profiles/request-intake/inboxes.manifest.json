@@ -1,0 +1,28 @@
+{
+  "schema": "zenith.hub-request-inbox-definitions.v2",
+  "id": "urn:zenith:hub:request-inboxes:definitions:v2",
+  "status": "candidate-inactive",
+  "normalizedManifestSha256": "d73a66b7f780b8ebc1ec1ac1f7d3791eec91a0259dca90faf37927636ad08a4a",
+  "files": [
+    {
+      "path": "inboxes.schema.json",
+      "sha256": "af796aa320ee9ff0a99a989de813aa3acdb3c81cbf2b4f2fb1b8fa3c89f501f6"
+    },
+    {
+      "path": "inboxes.field-ownership.json",
+      "sha256": "7dabf7c55b2c94532a613b6820660fab2b2fabe2007751bf37acb428587c3c3a"
+    },
+    {
+      "path": "operations.schema.json",
+      "sha256": "e64b2bac0db9c683316950287bbd8d977b95972019600e2d475ce06cacb994c2"
+    },
+    {
+      "path": "rejections.schema.json",
+      "sha256": "1eee2d0b55c30277cbb425536cd6972f0a61869fac76f67960246daac2b243cf"
+    },
+    {
+      "path": "encrypted-pending.schema.json",
+      "sha256": "23c11b2028dc693f1d7d9a45e01b5a44f910a9677700235a63db916408002df2"
+    }
+  ]
+}

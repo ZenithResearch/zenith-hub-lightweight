@@ -57,7 +57,7 @@ export class CatalogService {
   // content remains the exact retained package, including when a local row edit blocks an update.
   return {value,candidate,read};
  }
- async registry(){const active=await this.committed();if(!active)reject('catalog_unavailable',503);const {value,candidate,read}=active,byId=new Map(candidate.catalog.components.map(c=>[c.id,c])),retainedById=new Map(),retainedRecipes=[];
+ async registry(active){active ||= await this.committed();if(!active)reject('catalog_unavailable',503);const {value,candidate,read}=active,byId=new Map(candidate.catalog.components.map(c=>[c.id,c])),retainedById=new Map(),retainedRecipes=[];
   for(const [id,ref]of Object.entries(value.owned)){const entry=read.validation.entries.get(key(ref)),recipe=entry?.views.get('CatalogRecipe')?.value;if(recipe)retainedRecipes.push({value:recipe,body:JSON.parse(recipe.specJson)});const meta=entry?.views.get('CatalogSoftwareMetadata')?.value;if(meta){const previous=Object.values(value.knownEntries).find(e=>e.softwareId===id);retainedById.set(meta.key,descriptorFor(meta,previous,this.app.repository.definitions.extensions.contracts[meta.key].modes.map(mode=>({body:{mode}})),this.app.repository.definitions.extensions));}}
   return {catalog:candidate.catalog,sha256:value.digest,byId,retainedById,diagnostics:await this.diagnostics(),package:{id:value.packageId,version:value.version,digest:value.digest},resolveRecipe:(componentId,mode,action,recipeId,{allowRetired=false}={})=>{
    const entry=candidate.entries.find(e=>candidate.software.get(e.softwareId).value.key===componentId);const matches=r=>r.value.softwareRef==='urn:zenith:software:'+componentId&&(!recipeId||r.value.id===recipeId)&&r.body.mode===mode&&r.body.actions.includes(action);// An unqualified option must not shadow a qualified recipe covering the same action.
@@ -67,7 +67,7 @@ export class CatalogService {
    return {id:recipe.value.id,version:recipe.body.version,objectVersion:value.owned[recipe.value.id],sha256:sha256(recipe.value.specJson),softwareVersion:value.owned[recipe.value.softwareRef],source:sourceFor(componentId,this.app.repository.definitions.extensions),contract:recipe.body.contract,package:{id:value.packageId,version:value.version,digest:value.digest}};
   }};
  }
- async bindingCatalog(){const active=await this.committed();if(!active)reject('catalog_unavailable',503);const {value,read}=active,components=[];
+ async bindingCatalog(active){active ||= await this.committed();if(!active)reject('catalog_unavailable',503);const {value,read}=active,components=[];
   for(const [id,ref]of Object.entries(value.owned)){const e=read.validation.entries.get(key(ref)),meta=e?.views.get('CatalogSoftwareMetadata')?.value,base=e?.views.get('SoftwareDescriptor')?.value;if(!meta||!base)continue;const prior=Object.values(value.knownEntries).find(e=>e.softwareId===id);const modes=this.app.repository.definitions.extensions.contracts[meta.key].modes;components.push(descriptorFor(meta,{label:prior?.label||base.label,category:prior?.category||'work'},modes.map(mode=>({body:{mode}})),this.app.repository.definitions.extensions));}
   return {schema:'zenith.hub-component-catalog.v1',version:1,components};
  }

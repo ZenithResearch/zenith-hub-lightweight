@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zenith:hub:request-intake-rejections:v2",
+  "title": "Hub transport rejection observations",
+  "description": "Application-owned bounded transport evidence. No message body or ontology Request is stored.",
+  "$defs": {
+    "IRI": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "SourceIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "homeserverId",
+        "roomId",
+        "eventId"
+      ],
+      "properties": {
+        "homeserverId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "roomId": {
+          "type": "string",
+          "pattern": "^![^\\s:]+:[^\\s]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^\\$[^\\s]+$"
+        }
+      }
+    },
+    "InboxReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objectId",
+        "objectRevision",
+        "profileId"
+      ],
+      "properties": {
+        "objectId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "objectRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "profileId": {
+          "const": "urn:zenith:hub:request-inboxes:v2#/$defs/InboxProjection"
+        }
+      }
+    },
+    "Rejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "source",
+        "sourceSha256",
+        "contentSha256",
+        "reason",
+        "observedAt",
+        "sender",
+        "inboxRef"
+      ],
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-intake-rejection.v2"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceIdentity"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "reason": {
+          "enum": [
+            "intake_message_too_large",
+            "intake_invalid_event_content",
+            "intake_encrypted_event_too_large",
+            "intake_invalid_encrypted_event"
+          ]
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sender": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "inboxRef": {
+          "$ref": "#/$defs/InboxReference"
+        }
+      }
+    }
+  }
+}
