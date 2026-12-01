@@ -1,0 +1,3 @@
+/** Shared display binding; the server independently owns all entry evidence and authorization. */
+const ordered=v=>Array.isArray(v)?v.map(ordered):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>[k,ordered(v[k])])):v;
+export function entryTargetKey(setup,instanceId){if(!instanceId)return 'any';const i=setup?.instances?.find(i=>i.instanceId===instanceId);return JSON.stringify(ordered(i?{instanceId:i.instanceId,mode:i.mode,root:i.root,config:i.config,source:{repository:i.source?.repository,commit:i.source?.commit},credentialGeneration:i.credentialGeneration||0,enabled:i.enabled!==false}:{missing:instanceId}));}

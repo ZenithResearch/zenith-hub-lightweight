@@ -114,3 +114,65 @@ test('prepared evidence cannot admit a changed installation object version',asyn
  await f.app.repository.commitBatch(await compiler.finish());
  await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:prepared.inspectionHandle}),{code:'inspection_subject_changed'});
 });
+
+test('v2 background preparation is read-only; explicit registration precedes fast returning entry',async t=>{
+ const f=await managedFixture(t,true),before=await f.app.repository.applicationState();
+ const first=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
+ assert.equal(first.registrationRequired,true);assert.equal(first.ready,false);
+ const unchanged=await f.app.repository.applicationState();assert.equal(unchanged.state.generation,before.state.generation);assert.equal(unchanged.snapshot.installations.length,0);assert.equal(unchanged.snapshot.sourceSnapshots.length,0);
+ assert.equal((await f.app.readSetup()).welcomeEnteredAt,undefined);
+ await f.app.inventory.enter({instanceId:f.instanceId});
+ const registered=await f.app.repository.applicationState();let scans=0;const verify=f.app.inventory.verifier;f.app.inventory.verifier=(...args)=>{scans++;return verify(...args);};
+ const prepared=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});assert.equal(prepared.ready,true);assert.equal(scans,1);assert.ok(prepared.targetBinding);
+ const entered=await f.app.inventory.checkWelcome(prepared.entryTicket,{consume:true});assert.equal(entered.entered,true);assert.equal(scans,1);
+ assert.ok(!entered.timings.stages.some(s=>/validation|scan\.|Hash|persistence|queue\./.test(s.stage)));
+ assert.equal((await f.app.repository.applicationState()).state.generation,registered.state.generation);
+ assert.equal(await fs.readFile(path.join(f.instanceRoot,'data/config.yaml'),'utf8'),f.settings);
+ assert.deepEqual(JSON.parse(await fs.readFile(path.join(f.instanceRoot,'receipt.json'))),f.receipt);
+ const api=await f.controller.get(f.request());
+ const response=await f.controller.post(f.request(api.csrf),{schema:'zenith.hub-setup-action.v1',operation:'consume-entry',entryTicket:prepared.entryTicket});assert.equal(response.entered,true);
+ await assert.rejects(f.controller.post(f.request(),{schema:'zenith.hub-setup-action.v1',operation:'consume-entry',entryTicket:prepared.entryTicket}));
+ await assert.rejects(f.app.inventory.checkWelcome('x'.repeat(43)),{code:'entry_preparation_unknown'});
+ await assert.rejects(f.app.inventory.checkWelcome({}),{code:'entry_preparation_unknown'});
+ const safe=JSON.stringify(prepared.timings);assert.ok(!safe.includes(f.root));assert.ok(!safe.includes(prepared.entryTicket));
+});
+test('v2 tickets reject same-size source tampering with restored mtime and retain original evidence',async t=>{
+ const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});
+ const prepared=await f.app.inventory.prepareWelcome({instanceId:f.instanceId}),file=path.join(f.source,'hermes_cli/main.py'),old=await fs.stat(file),bytes=await fs.readFile(file);
+ bytes[0]^=1;await fs.writeFile(file,bytes);await fs.utimes(file,old.atime,old.mtime);
+ await assert.rejects(f.app.inventory.checkWelcome(prepared.entryTicket,{consume:true}),{code:'entry_files_changed'});
+ assert.equal((await f.app.repository.applicationState()).snapshot.installations.length,1);
+});
+test('v2 tickets reject receipt/config changes, object revisions and expiry without rescanning',async t=>{
+ const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});
+ let p=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
+ await fs.appendFile(path.join(f.instanceRoot,'data/config.yaml'),' ');
+ await assert.rejects(f.app.inventory.checkWelcome(p.entryTicket),{code:'entry_files_changed'});
+ p=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
+ await fs.writeFile(path.join(f.instanceRoot,'receipt.json'),JSON.stringify({...f.receipt,descriptiveCorrection:true}),{mode:0o600});
+ await assert.rejects(f.app.inventory.checkWelcome(p.entryTicket),{code:'entry_files_changed'});
+ p=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
+ await f.app.writeSetup(s=>{s.instances[0].config.modelName='changed-model';});
+ await assert.rejects(f.app.inventory.checkWelcome(p.entryTicket),{code:'entry_repository_changed'});
+ p=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
+ const clock=f.app.clock;f.app.clock=()=>Date.now()+60000;
+ await assert.rejects(f.app.inventory.checkWelcome(p.entryTicket),{code:'entry_preparation_expired'});
+ f.app.clock=clock;
+});
+test('entry repository lease rejects representation tampering independently of database generation',async t=>{
+ const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});
+ const {lease,read}=await f.app.repository.prepareEntryLease();
+ const file=read.representationWitness.find(w=>!w.directory).path;
+ const bytes=await fs.readFile(file);bytes[bytes.length-1]^=1;await fs.writeFile(file,bytes);
+ await assert.rejects(f.app.repository.checkEntryLease(lease),{code:'entry_files_changed'});
+});
+test('entry lease rejects external SQL changes without a generation bump and raw database edits',async t=>{
+ const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});
+ let prepared=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
+ const {DatabaseSync}=await import('node:sqlite'),file=path.join(f.root,'objects/objects.sqlite'),db=new DatabaseSync(file);
+ try{db.prepare("UPDATE hub_store_state SET repository_id=repository_id||'/external-change'").run();}finally{db.close();}
+ await assert.rejects(f.app.inventory.checkWelcome(prepared.entryTicket),{code:'entry_repository_changed'});
+ // A raw edit bypasses SQLite's data_version: kernel ctime/inode witnesses remain mandatory.
+ const {lease}=await f.app.repository.prepareEntryLease();const stat=await fs.stat(file),bytes=await fs.readFile(file);await fs.writeFile(file,bytes);await fs.utimes(file,stat.atime,stat.mtime);
+ await assert.rejects(f.app.repository.checkEntryLease(lease),{code:'entry_files_changed'});
+});

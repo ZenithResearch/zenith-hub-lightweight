@@ -521,6 +521,8 @@ export function createSetupController({
           "enabled",
           "entryOnly",
           "inspectionHandle",
+          "entryVersion",
+          "entryTicket",
         ],
       );
       check(
@@ -530,6 +532,12 @@ export function createSetupController({
       );
       if (body.defaultConfiguration !== undefined)
         check(body, body.defaultConfiguration === true && body.operation === "plan" && body.action === "create-guide-profile" && body.welcome === true && body.templateId === undefined, "invalid_default_configuration_request");
+      if(body.operation==='entry-status'||body.operation==='consume-entry'||body.operation==='prepare-entry'&&body.entryVersion===2){
+        if(body.operation==='prepare-entry')closed(body,['schema','operation','entryVersion'],['instanceId']);else closed(body,['schema','operation','entryTicket']);
+        const app=await state.database();check(app,!!app,'entry_preparation_unavailable',409);
+        if(body.operation==='prepare-entry'){check(body,!busy,'setup_busy',409);return app.inventory.prepareWelcome({instanceId:body.instanceId});}
+        return app.inventory.checkWelcome(body.entryTicket,{consume:body.operation==='consume-entry'});
+      }
       const reg = await currentRegistry();
       const modelRead =
         body.operation === "hermes-model" &&

@@ -1,3 +1,4 @@
+import {entryNow,entryDuration} from './entry-timing.mjs';
 /** Hub application owner: SQLite and versioned objects, with adapters for existing wire contracts. */
 import os from 'node:os';
 import {randomUUID} from 'node:crypto';
@@ -15,7 +16,7 @@ export class HubApplication {
  #queue=Promise.resolve();
  static async open(options){const repository=await HubRepository.open(options);if(repository.mode!=='foundation'){await repository.close();reject('application_migration_required',503);}return new HubApplication(repository,options);}
  constructor(repository,{setupRoot,resourcesFile,catalog,clock=Date.now,...options}={}) {this.repository=repository;repository.applicationOwned=true;this.root=setupRoot;this.resourcesFile=resourcesFile;this.catalog=catalog;this.clock=clock;this.legacyCatalogLaunch=!!options.env&&options.env.ZENITH_HUB_CATALOG_READY!=='1';this.catalogService=new CatalogService(this,options);this.inventory=new ApplicationInventory(this,options);}
- serialize(fn){const result=this.#queue.then(fn);this.#queue=result.catch(()=>{});return result;}
+ serialize(fn){const at=entryNow();const result=this.#queue.then(()=>{entryDuration('queue.application',at);return fn();});this.#queue=result.catch(()=>{});return result;}
  async registry(){if(this.catalog)return this.catalog;const active=await this.catalogService.committed();if(active)return this.catalogService.bindingCatalog(active);if(this.legacyCatalogLaunch)return (await loadCatalog()).catalog;reject('catalog_unavailable',503);}
  async synchronizeCatalog(){return this.catalogService.synchronize();}
  async initialize({setup,resources,machineId}={}) {

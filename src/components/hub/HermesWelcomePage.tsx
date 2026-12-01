@@ -1,4 +1,7 @@
 "use client";
+import {createEntryPreparation} from "@/lib/setup/entry-preparation.mjs";
+import {entryTargetKey} from "@/lib/setup/entry-target.mjs";
+import {beginEntryNavigation,entryConsumed} from "@/lib/setup/entry-navigation.mjs";
 import {regenerateProviderSignIn} from "@/lib/setup/sign-in-recovery.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -44,9 +47,8 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   const [options, setOptions] = useState<HermesModelOptions>(),
     [modelLoading, setModelLoading] = useState(false),
     [catalogs, setCatalogs] = useState<Record<string, any>>({});
-  const [entering,setEntering]=useState(false);
-  const entryPending=useRef(false);
-  const entryPreparation=useRef<{key:string;until:number;value:Promise<any>}|null>(null);
+  const [entry,setEntry]=useState<{phase:string;message:string;key?:string;preparationMs?:number}>({phase:"preparing",message:"Checking the installed software…"});
+  const entryController=useRef<ReturnType<typeof createEntryPreparation>|null>(null);
   const [freshAt, setFreshAt] = useState(0),
     [now, setNow] = useState(Date.now());
   const mounted = useRef(false),
@@ -142,6 +144,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   async function action(
     operation: string,
     fields: Record<string, unknown> = {},
+    timeout = 120000,
   ) {
     const current = latest.current;
     if (!current?.csrf)
@@ -157,7 +160,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
         operation,
         ...fields,
       }),
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(timeout),
     });
     const next = await response.json();
     if (!response.ok)
@@ -422,20 +425,45 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
       : "Hermes is ready",
   };
   const landing = welcomeLandingState(snapshot, state);
-  function prepareEntry(){
-    const selected=instance?.instanceId||"any",current=entryPreparation.current;
-    if(current&&current.key===selected&&current.until>Date.now())return current.value;
-    const value=action("prepare-entry",instance?{instanceId:instance.instanceId}:{}).catch(()=>null);
-    const next={key:selected,until:Date.now()+20000,value};entryPreparation.current=next;
-    void value.then(result=>{if(entryPreparation.current===next)next.until=result?.validUntil?Date.parse(result.validUntil)-2000:0;});
-    return value;
-  }
+  const targetKey=entryTargetKey(snapshot,instance?.instanceId);
+  const preparationKey=(snapshot?.csrf||"")+targetKey;
+  const mayPrepare=!configurationOnly&&landing.installed&&state.phase!=="choose-instance"&&!busy&&!expanded&&!snapshot?.busy;
   useEffect(()=>{
-    if(configurationOnly||!landing.installed)return;
-    router.prefetch("/hub/requests");void prepareEntry();
-    // Inspection prepares a short-lived entry handle; it does not enter, start or configure anything.
+    if(!mayPrepare)return;
+    const selected=instance?.instanceId,key=preparationKey;
+    const controller=createEntryPreparation({
+      prepare:async()=>{
+        const result=await action("prepare-entry",{entryVersion:2,...(selected?{instanceId:selected}:{})});
+        if(result.ready){
+          const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(targetKey)))).map(v=>v.toString(16).padStart(2,"0")).join("");
+          if(result.targetBinding!==digest)throw Error("The installation changed. Refresh its configuration.");
+        }
+        return result;
+      },
+      check:(entryTicket:string,consume:boolean)=>action(consume?"consume-entry":"entry-status",{entryTicket},2000),
+      warm:async()=>{
+        // Next's public prefetch returns void. Await the UI module, HTML and inbox read as well.
+        router.prefetch("/hub/requests");
+        const [page,response]=await Promise.all([import("./RequestsPage"),fetch("/hub/requests",{cache:"no-store",signal:AbortSignal.timeout(15000)})]);
+        if(!response.ok)throw Error("Requests could not be prepared.");
+        await response.text();await page.warmRequests();
+      },
+      register:async(prepared:any)=>{
+        await action("finish-welcome",{entryOnly:true,expectedRevision:latest.current.revision,...(selected?{instanceId:selected}:{}),...(prepared.inspectionHandle?{inspectionHandle:prepared.inspectionHandle}:{})});
+        await refresh();
+      },
+      navigate:()=>{entryConsumed();router.push("/hub/requests");},
+      publish:(next:any)=>setEntry({...next,key}),
+    });
+    entryController.current=controller;void controller.start();
+    const focus=()=>{if(!document.hidden)controller.recheck();};
+    window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);
+    return()=>{controller.dispose();if(entryController.current===controller)entryController.current=null;window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
+    // The key includes controller session and saved target bindings, excluding transient observations.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[configurationOnly,landing.installed,instance?.instanceId,router]);
+  },[mayPrepare,preparationKey,router]);
+  const entryPhase=entry.key===preparationKey?entry.phase:"preparing";
+  const entryMessage=entry.key===preparationKey?entry.message:"Checking the installed software…";
   const content = (
     <HermesWelcomeFrame
       embedded
@@ -792,8 +820,8 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   return (
     <HermesSetupLanding
       state={connectionError ? "unavailable" : landing.state}
-      primaryLabel={entering?"Opening Hub…":landing.label}
-      continueDisabled={entering || (landing.state!=="configure" && (busy || stale || snapshot?.busy===true))}
+      primaryLabel={landing.state!=="configure"||state.phase==="choose-instance"?landing.label:entryPhase==="registration-required"?"Register verified installation":entryPhase==="registering"?"Registering installation…":["ready","entering"].includes(entryPhase)?"Continue":entryPhase==="error"?"Retry preparation":entryPhase==="warming"?"Preparing Requests…":"Checking installation…"}
+      continueDisabled={landing.state==="configure"&&state.phase!=="choose-instance"?(!mayPrepare||!["ready","registration-required","error"].includes(entryPhase)||stale):(busy||stale||snapshot?.busy===true)}
       onContinue={() => {
         if (
           landing.state !== "configure" ||
@@ -802,26 +830,20 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
           openExpanded(state.phase === "choose-instance");
           return;
         }
-        if(entryPending.current)return;
-        entryPending.current=true;setEntering(true);setError("");
-        void (async()=>{
-          try {
-            const prepared=await prepareEntry();
-            await action("finish-welcome", {expectedRevision:latest.current.revision,entryOnly:true,...(prepared?.ready?{inspectionHandle:prepared.inspectionHandle}:{}),...(instance?{instanceId:instance.instanceId}:{})});
-            router.push("/hub/requests");
-          } catch(e) {entryPreparation.current=null;setError((e as Error).message);entryPending.current=false;setEntering(false);}
-        })();
+        if(entryPhase==="error"){entryController.current?.recheck();return;}
+        if(entryPhase==="ready")beginEntryNavigation();
+        void entryController.current?.continue();
       }}
       onConfigure={
         landing.installed && instance?.mode !== "connect"
           ? () => openExpanded(true)
           : undefined
       }
-      statusMessage={error || landing.status}
+      statusMessage={error || (landing.state==="configure"&&state.phase!=="choose-instance"?entryMessage:landing.status)}
       unavailableReason={connectionError}
       onRetry={() => {
         setError("");
-        void refresh();
+        entryController.current?.recheck();void refresh();
       }}
       expanded={expanded}
       configuration={expanded ? content : undefined}

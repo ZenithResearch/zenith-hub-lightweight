@@ -240,6 +240,10 @@
 - Prepare the pinned normalized Mac installer only after reviewed install apply — opening the released Hub now starts genuine onboarding without an external stack bootstrap or stale component pins.
 
 ### Fixed
+- Prepare validated welcome entry and Requests before enabling Continue, with explicit first registration and expiring file/object fences — returning users can enter without repeating expensive repository scans or silently changing setup.
+- Retain a short-lived, one-use Requests snapshot during navigation and expose numeric entry timings — page continuity and actual click latency can be checked separately from preparation time.
+
+
 
 - Keep saved configuration, API liveness, inference proof, room encryption and native readiness separate across projections — reachable Runtime/Service connections must not be labelled unconfigured, nor may Hermes API health imply a tested reply.
 - Retain every inspected copy and stale inspection identity independently of saved instances — unknown checks must not hide existing software or suggest duplicate installation.

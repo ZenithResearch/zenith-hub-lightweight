@@ -1,6 +1,8 @@
 "use client";
 // @refresh reset
 // Session draft restoration survives refresh; old hook/model layouts must not survive code changes.
+import {saveWarmRequests,takeWarmRequests} from "@/lib/setup/requests-warm.mjs";
+import {entryNavigationComplete} from "@/lib/setup/entry-navigation.mjs";
 import {Suspense,useCallback, useEffect, useRef, useState} from "react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {
@@ -49,6 +51,12 @@ export function isSnapshot(value: unknown): value is Snapshot {
     && typeof (value as Partial<Snapshot>).csrf === "string" && Boolean((value as Partial<Snapshot>).csrf);
 }
 
+export async function warmRequests(){
+ const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000)});
+ const value=await response.json();if(!response.ok||!isSnapshot(value))throw Error("Requests could not be prepared.");
+ saveWarmRequests(value);
+}
+
 type ResponseBody = Partial<Snapshot> & Partial<RoomOptions> & {status?: RequestRow["status"]; error?: string};
 type Action = InboxAction | {operation: "rooms"; instanceId: string};
 async function callInbox(signal: AbortSignal, write?: {csrf: string; action: Action}): Promise<ResponseBody> {
@@ -70,7 +78,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   const router = useRouter();
   const search=useSearchParams();
   const requestedId=search.get("request");
-  const [snapshotValue, setSnapshot] = useState<Snapshot | null>(null);
+  const [snapshotValue, setSnapshot] = useState<Snapshot | null>(()=>{const value=setup?null:takeWarmRequests();return isSnapshot(value)?value:null;});
   const snapshot = isSnapshot(snapshotValue) ? snapshotValue : null;
   const [view, setView] = useState<View>(defaultView);
   const [restored, setRestored] = useState(false);
@@ -81,7 +89,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   const [roomOptions, setRoomOptions] = useState<(RoomOptions & {binding: string}) | null>(null);
   const [roomAttempt, setRoomAttempt] = useState(0);
   const roomReading = useRef(false);
-  const latest = useRef<Snapshot | null>(null);
+  const latest = useRef<Snapshot | null>(snapshot);
   const lifetime = useRef<AbortController | null>(null);
   const reading = useRef<AbortController | null>(null);
   const writing = useRef(false);
@@ -124,6 +132,8 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   }, [publish]);
 
   useEffect(() => {
+    const timing=entryNavigationComplete();
+    if(timing){const main=document.getElementById("hub-main");if(main)for(const [name,value]of Object.entries(timing))main.dataset[name]=String(Math.round(value as number));}
     const life = new AbortController();
     lifetime.current = life;
     try {

@@ -1,0 +1,3 @@
+export type EntryState={phase:string;message:string;preparationMs?:number};
+export type PreparedEntry={ready?:boolean;registrationRequired?:boolean;entryTicket?:string;inspectionHandle?:string;validUntil?:string;targetBinding?:string;timings?:{durationMs:number}};
+export function createEntryPreparation(options:{prepare:()=>Promise<PreparedEntry>;check:(ticket:string,consume:boolean)=>Promise<unknown>;warm:()=>Promise<unknown>;register:(entry:PreparedEntry)=>Promise<unknown>;navigate:()=>void;publish:(state:EntryState)=>void;now?:()=>number;schedule?:typeof setTimeout;cancel?:typeof clearTimeout}):{start:()=>Promise<void>;continue:()=>Promise<void>;recheck:()=>void;dispose:()=>void};

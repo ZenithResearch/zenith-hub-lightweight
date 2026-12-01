@@ -3,7 +3,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {closed,reject,sha256} from './registry.mjs';
 import {stableJSON} from './bundle.mjs';
-export function inspectionAuthority({lookup,inspectSoftware,validateProof,adapterDigest,localHostRef,clock=Date.now,monotonic=()=>performance.now(),bootId=randomUUID()}) {
+export function inspectionAuthority({lookup,readSnapshot,inspectSoftware,validateProof,adapterDigest,localHostRef,clock=Date.now,monotonic=()=>performance.now(),bootId=randomUUID()}) {
   if(inspectSoftware&&typeof localHostRef!=='string')reject('inspection_host_binding_required',503);
   if(inspectSoftware&&!/^[a-f0-9]{64}$/.test(adapterDigest||''))reject('inspection_adapter_pin_required',503);
   const issued=new Map(),permits=new WeakMap();
@@ -12,8 +12,9 @@ export function inspectionAuthority({lookup,inspectSoftware,validateProof,adapte
     closed(input,['softwareRef','hostRef'],['installationRef','candidateHandle','scopeHandle']);
     for(const key of ['candidateHandle','scopeHandle'])if(input[key]!==undefined&&(typeof input[key]!=='string'||input[key].length>512))reject('invalid_inspection_handle',400);
     if(!inspectSoftware)reject('inspection_unavailable',503);if(input.hostRef!==localHostRef)reject('local_inspection_host_mismatch',403);
-    const software=await lookup(input.softwareRef,'SoftwareDescriptor'),host=await lookup(input.hostRef,'Host');
-    const installation=input.installationRef?await lookup(input.installationRef,'SoftwareInstallationRecord'):null;
+    const initial=readSnapshot?await readSnapshot():undefined,read=(id,role,revision,context=initial)=>lookup(id,role,revision,context);
+    const software=await read(input.softwareRef,'SoftwareDescriptor'),host=await read(input.hostRef,'Host');
+    const installation=input.installationRef?await read(input.installationRef,'SoftwareInstallationRecord'):null;
     if(installation&&(installation.value.softwareRef!==input.softwareRef||installation.value.hostRef!==input.hostRef))reject('inspection_subject_mismatch',422);
     let facts;
     try{facts=await inspectSoftware(structuredClone({software,host,installation,candidateHandle:input.candidateHandle,scopeHandle:input.scopeHandle}));}
@@ -23,9 +24,10 @@ export function inspectionAuthority({lookup,inspectSoftware,validateProof,adapte
       fingerprint:facts.fingerprint,scope:facts.scope,observedAt:new Date(now).toISOString(),validUntil:new Date(now+30000).toISOString(),bootId,
       adapterDigest,state:facts.state,reasons:facts.reasons||[]};
     if(facts.copyIdentity)proof.subject.copyIdentity=facts.copyIdentity;for(const field of ['sourceVersion','buildVersion'])if(facts[field])proof[field]=facts[field];
-    for(const [field,role]of [['sourceVersion','SoftwareSourceSnapshot'],['buildVersion','SoftwareBuild']])if(proof[field])await lookup(proof[field].objectId,role,proof[field].objectRevision);
+    const final=readSnapshot?await readSnapshot():undefined;
+    for(const [field,role]of [['sourceVersion','SoftwareSourceSnapshot'],['buildVersion','SoftwareBuild']])if(proof[field])await read(proof[field].objectId,role,proof[field].objectRevision,final);
     if(!validateProof(proof)||proof.state==='absent'&&!proof.scope.complete)reject('invalid_inspection_result',422);
-    if(stableJSON((await lookup(input.softwareRef,'SoftwareDescriptor')).version)!==stableJSON(software.version)||stableJSON((await lookup(input.hostRef,'Host')).version)!==stableJSON(host.version))fail('inspection_subject_changed');
+    if(stableJSON((await read(input.softwareRef,'SoftwareDescriptor',undefined,final)).version)!==stableJSON(software.version)||stableJSON((await read(input.hostRef,'Host',undefined,final)).version)!==stableJSON(host.version))fail('inspection_subject_changed');
     const handle=randomBytes(32).toString('base64url');issued.set(handle,{proof:structuredClone(proof),at:monotonic()});
     for(const [key,value]of issued)if(monotonic()-value.at>=30000)issued.delete(key);
     return {inspectionHandle:handle,proof,persisted:false};
