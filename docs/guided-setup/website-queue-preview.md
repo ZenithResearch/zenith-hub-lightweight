@@ -225,3 +225,17 @@ copies of its credentials are cleared after qualification. Production activation
 continuous worker supervision, budget and transitions from an already-used
 Queue source remain separate work. Do not erase the used binding or retained
 jobs to move to another deployment.
+
+## Dependency security pins
+
+The Queue client stays at `@vercel/queue@0.11.1`. Scoped npm overrides select
+`minimatch@11.0.8` for that client and `zod@4.6.6` for its pinned
+`@vercel/cli-config@0.3.1` dependency. The former is a major-version override;
+the client uses its named `minimatch(sourceFile, pattern)` API, and the Hub
+qualifies the actual pinned SDK receive/ack path with fixtures. Node 24 satisfies
+the patched matcher’s engine requirement. No global package is replaced.
+
+These pins address [the matcher advisories](https://github.com/advisories/GHSA-c859-jr93-m5j4)
+and [the Zod resource-exhaustion advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+Recheck upstream dependency declarations before removing the overrides. Do not
+use the audit suggestion that downgrades Queue to an incompatible client.

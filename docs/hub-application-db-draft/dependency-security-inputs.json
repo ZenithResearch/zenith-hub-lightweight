@@ -1,0 +1,20 @@
+{
+  "schema": "zenith.hub-dependency-security-input-updates.v1",
+  "previousLedgerSha256": "1e9ab1a426d43677157932f90945274895c1434ddc26de6dc2e5d6157a29ff56",
+  "baselines": {
+    "integration-inputs.json": [],
+    "catalog/input-baseline.json": [
+      {
+        "path": "package.json",
+        "previousSha256": "953b4125db3618efa79a56bf432cdae0a2057101370855fe6ba0d33185b2959a",
+        "sha256": "d543f8000e5cd858142cffcd3c0a3b578317725f61161ed554a5fb68aed9dad2",
+        "reason": "Scoped patched transitive dependencies retain the qualified Queue SDK and its wire contracts while resolving the release audit findings. Published ontologies, database contracts and live authority are unchanged.",
+        "evidence": [
+          "docs/guided-setup/website-queue-preview.md",
+          "tests/requests/website-queue.test.mjs",
+          "tests/requests/website-queue-bridge.test.mjs"
+        ]
+      }
+    ]
+  }
+}

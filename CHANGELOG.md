@@ -242,6 +242,7 @@
 - Prepare the pinned normalized Mac installer only after reviewed install apply — opening the released Hub now starts genuine onboarding without an external stack bootstrap or stale component pins.
 
 ### Fixed
+- Pin patched minimatch and Zod dependencies for the Preview Queue SDK — resolve the release audit findings while retaining the qualified Queue client version and wire contracts.
 - Update the clean-clone browser gate to the compact configuration inventory and its demo link — release tests must verify the current software/setup/health separation instead of retired gallery labels.
 - Track missing Process installation ancestors on fresh homes — cached absence remains usable without a false inspection warning and is invalidated when directories appear.
 - Resolve the configured Python interpreter in website Queue and relay fixtures — Linux CI must exercise the same lock and retry contracts without a macOS-only executable path.
