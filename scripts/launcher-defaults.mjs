@@ -14,11 +14,14 @@ export function operatorPort(value = process.env.ZENITH_OPERATOR_PORT) {
   return port;
 }
 
-export async function servingOrigin(lease, signal, timeout = 90000) {
+// Cold starts on external volumes may need a longer, explicitly bounded probe window.
+export async function servingOrigin(lease, signal, timeout = Number(process.env.ZENITH_HUB_STARTUP_TIMEOUT_MS || 90000)) {
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 600000)
+    throw Error("Set ZENITH_HUB_STARTUP_TIMEOUT_MS between 1 and 600000.");
   const origin = 'http://127.0.0.1:' + operatorPort(lease.port);
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline && !signal?.aborted) {
-    const attempt = AbortSignal.timeout(5000);
+    const attempt = AbortSignal.timeout(Math.max(1, Math.min(60000, deadline - Date.now())));
     try {
       const response = await fetch(origin + '/api/database', { redirect: 'error',
         signal: signal ? AbortSignal.any([attempt, signal]) : attempt });

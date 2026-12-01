@@ -37,3 +37,15 @@
 .zn-your-hub .zn-main-hub__icon:disabled{background:#00359fce;color:#fff;opacity:.5}
 
 .zn-main-hub__identity[hidden]{display:none}
+
+.zn-main-hub__toolbar { gap:var(--space-3,12px); margin-bottom:var(--space-4,16px); }
+.zn-your-hub .zn-main-hub__icon { width:32px; height:32px; padding:7px; border-width:1px; border-radius:var(--radius-sm,4px); }
+.zn-main-hub__icon svg { width:16px; height:16px; }
+.zn-main-hub__panel { padding:var(--space-4,16px); border-width:1px; border-radius:var(--radius-sm,4px); box-shadow:none; background:var(--color-base,#fff); }
+.zn-main-hub__panel h2 { font:500 var(--text-body-lg,18px)/1.4 var(--font-corporate,system-ui,sans-serif); letter-spacing:0; }
+.zn-main-hub__panel h3 { font:500 var(--text-body-sm,14px)/1.4 var(--font-corporate,system-ui,sans-serif); }
+.zn-main-hub__intro { margin-bottom:var(--space-4,16px); }
+.zn-main-hub__work-source { padding-top:var(--space-3,12px); margin-top:var(--space-4,16px); }
+.zn-main-hub__source-actions { margin-top:var(--space-2,8px); gap:var(--space-3,12px); }
+.zn-main-hub__status { background:none; padding:0; font:400 var(--text-label,12px)/1.4 var(--font-corporate,system-ui,sans-serif); }
+.zn-main-hub__notice { padding:var(--space-3,12px); border-width:1px; border-radius:var(--radius-sm,4px); box-shadow:none; }

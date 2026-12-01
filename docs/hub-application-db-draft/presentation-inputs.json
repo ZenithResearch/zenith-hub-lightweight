@@ -1,0 +1,76 @@
+{
+  "schema": "zenith.hub-presentation-input-updates.v1",
+  "previousLedgerSha256": "7c855f9dea1136230b8547f593e1d4c627304b2a14b8063f19b058f9a5837dc0",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.css",
+        "previousSha256": "a8635c1dd0d8926e5d9c02bc8fabd2003cbfc3b4199d91a5ddeb9d8c59567a0b",
+        "sha256": "6f8b72f7d0afac2927c09841a3a58df4e47a922b062173ce1a49507852efc15a",
+        "reason": "Finalize dense shared Request presentation, safe structured submitted-data rendering, lighter Zenith token-based layouts and searchable operator guidance without changing storage, ontology or authority contracts.",
+        "evidence": [
+          "docs/guided-setup/request-presentation.md",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "316579d5885a9a40bffee1c1f4961b77d42030f6c7f37429412e1c3f7912b20b",
+        "sha256": "05f7084581736175458e7c4be1a014f1e25260b21cdfe4f80b79c0a91d3841c9",
+        "reason": "Finalize dense shared Request presentation, safe structured submitted-data rendering, lighter Zenith token-based layouts and searchable operator guidance without changing storage, ontology or authority contracts.",
+        "evidence": [
+          "docs/guided-setup/request-presentation.md",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "182861b64385f0e9a8da800c2c4735092a93eea297e5d3b4592b4006ef985233",
+        "sha256": "e3b31e96e61a59186f88948936142ebd205ccc6155745de1728768cc5760e3d5",
+        "reason": "Finalize dense shared Request presentation, safe structured submitted-data rendering, lighter Zenith token-based layouts and searchable operator guidance without changing storage, ontology or authority contracts.",
+        "evidence": [
+          "docs/guided-setup/request-presentation.md",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.css",
+        "previousSha256": "a8635c1dd0d8926e5d9c02bc8fabd2003cbfc3b4199d91a5ddeb9d8c59567a0b",
+        "sha256": "6f8b72f7d0afac2927c09841a3a58df4e47a922b062173ce1a49507852efc15a",
+        "reason": "Finalize dense shared Request presentation, safe structured submitted-data rendering, lighter Zenith token-based layouts and searchable operator guidance without changing storage, ontology or authority contracts.",
+        "evidence": [
+          "docs/guided-setup/request-presentation.md",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "316579d5885a9a40bffee1c1f4961b77d42030f6c7f37429412e1c3f7912b20b",
+        "sha256": "05f7084581736175458e7c4be1a014f1e25260b21cdfe4f80b79c0a91d3841c9",
+        "reason": "Finalize dense shared Request presentation, safe structured submitted-data rendering, lighter Zenith token-based layouts and searchable operator guidance without changing storage, ontology or authority contracts.",
+        "evidence": [
+          "docs/guided-setup/request-presentation.md",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "182861b64385f0e9a8da800c2c4735092a93eea297e5d3b4592b4006ef985233",
+        "sha256": "e3b31e96e61a59186f88948936142ebd205ccc6155745de1728768cc5760e3d5",
+        "reason": "Finalize dense shared Request presentation, safe structured submitted-data rendering, lighter Zenith token-based layouts and searchable operator guidance without changing storage, ontology or authority contracts.",
+        "evidence": [
+          "docs/guided-setup/request-presentation.md",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      }
+    ]
+  }
+}

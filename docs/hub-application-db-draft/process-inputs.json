@@ -15,21 +15,40 @@
     {
       "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
       "previousSha256": "77a281999e8116465321f7cf03301aa46c4761d198af4690da070f3afd616b1c",
-      "sha256": "aab8fcace5d04c96cbb7234725e9c650217b3fad459398534bf27aa4ff596888",
-      "reason": "Expose monitoring history in Settings using the component published at 14e29b4.",
+      "sha256": "c2214d15a215642fdc0a140bbe4ab31a7bb7fcbc54f4d1b87f0b65a75bb16d4a",
+      "reason": "Expose monitoring history in Settings using the component published at 14e29b4. Add read-only setup ordering and distinguish runtime readiness from package installation.",
       "evidence": [
         "profiles/source-provenance.json",
-        "tests/hub/monitoring.test.mjs"
+        "tests/hub/monitoring.test.mjs",
+        "tests/hub/dependencies.test.mjs"
       ]
     },
     {
       "path": "profiles/source-provenance.json",
       "previousSha256": "518e319a9a0dc58767a7d845c43e32629f3afa9302afea6b1c9941a0f7f16ce8",
-      "sha256": "a4e51fa52dd49f57baa8a02590c745264ab3ee6d90216bf3a519ba697990de17",
-      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files.",
+      "sha256": "e8e6255a3badfff2110470759075b2ee6f57e7d17a08b1e0f557572e36f9f72b",
+      "reason": "Record the upstream revision and digests of the three vendored monitoring UI files. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration. Normalize new Matrix login review identities and surface rejected or uncertain action results as focused errors without rewriting stored reviews or replaying credentials. Keep a presentation-only Matrix directory cache and a persistent recipient/message bar without changing stored connections or server-side send authority. Allow exact unavailable event IDs to be dismissed from presentation only, preserving future failures, recovered messages, server history and key stores.",
       "evidence": [
         "scripts/check-source.mjs",
-        "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx"
+        "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
+        "tests/process_example_reuse.py",
+        "tests/process_example_closure.py",
+        "docs/reuse-existing-process.md",
+        "tests/hub/dependencies.test.mjs",
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs",
+        "tests/hub/main-view.test.mjs",
+        "docs/matrix-administration.md",
+        "tests/matrix/admin.test.mjs",
+        "tests/application/admin-store.test.mjs",
+        "tests/matrix/page-context.test.mjs",
+        "tests/setup/matrix.test.mjs",
+        "profiles/source-provenance.json",
+        "tests/hub/matrix-chat-cache.test.mjs",
+        "tests/hub/matrix-composer.test.mjs",
+        "docs/guided-setup/matrix-conversations.md",
+        "tests/matrix/view.test.mjs"
       ]
     },
     {
@@ -44,20 +63,31 @@
     {
       "path": "src/lib/setup/network.mjs",
       "previousSha256": "30e312df82db26cad909740d9f9da4d76b20f65c54b8400c4eba52db99545e46",
-      "sha256": "23596a249922093e97a894a2702f3e43247d50b8dac7d45e2073031f7f040287",
-      "reason": "Capture per-step readiness failures and verify Matrix identity independently of login discovery.",
+      "sha256": "e0e240200091b2d5cb11437ca1bd3429a89dfe5c0b81822e161b743c92be0b78",
+      "reason": "Capture per-step readiness failures and verify Matrix identity independently of login discovery. Include existing process and Devgraph endpoints in read-only discovery with service identity checks. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration.",
       "evidence": [
         "tests/hub/monitoring.test.mjs",
-        "tests/matrix/direct.test.mjs"
+        "tests/matrix/direct.test.mjs",
+        "tests/setup/setup.test.mjs",
+        "tests/setup/discovery-probe.test.mjs",
+        "docs/matrix-administration.md",
+        "tests/matrix/admin.test.mjs",
+        "tests/application/admin-store.test.mjs",
+        "tests/matrix/page-context.test.mjs"
       ]
     },
     {
       "path": "src/lib/setup/controller.mjs",
       "previousSha256": "203c0115507ac778ebb6a02ee79a2f4b0d3ecc36c5a1c80a61dd9c5526f1c2c7",
-      "sha256": "5070ddb4e2fb8ffc9ef0b4b578d363bcc4a87d551d7f4e0b94d6f984bfd32e7b",
-      "reason": "Bind reviewed Runtime upgrades and rollbacks to the selected instance and reconcile interrupted changes.",
+      "sha256": "7688e3f26d42285466af977099524227d5a862086b2e2a9749d4ebc7c2b935ce",
+      "reason": "Bind reviewed Runtime upgrades and rollbacks to the selected instance and reconcile interrupted changes. Include existing process and Devgraph endpoints in read-only discovery with service identity checks. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
       "evidence": [
-        "tests/hub/runtime-upgrade.test.mjs"
+        "tests/hub/runtime-upgrade.test.mjs",
+        "tests/setup/setup.test.mjs",
+        "tests/setup/discovery-probe.test.mjs",
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
       ]
     },
     {
@@ -82,33 +112,42 @@
     {
       "path": "src/lib/hub/resources.mjs",
       "previousSha256": "94ca304a4ee1f1a0bbae0b3230503989b6915a9890a2e45b1d4d563aad56d2ac",
-      "sha256": "9a1931eabf8416903f0481aa4dc70772774329bf8699c6ae9c7b55294280c631",
-      "reason": "Show pending configuration and the available Runtime upgrade or rollback action.",
+      "sha256": "d7c38b894e4996dc51d492a3da1b03e9be7bf0a867a27f08c4d10b5c4778431c",
+      "reason": "Show pending configuration and the available Runtime upgrade or rollback action. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "tests/hub/main-view.test.mjs",
-        "tests/hub/runtime-upgrade.test.mjs"
+        "tests/hub/runtime-upgrade.test.mjs",
+        "docs/homepage-entry.md",
+        "tests/hub/dependencies.test.mjs"
       ]
     },
     {
       "path": "src/lib/hub/controller.mjs",
       "previousSha256": "e7cb817ea72504fb03b136b5fee9a16e6e526b2ce1eed092f248a94d406e1cd9",
-      "sha256": "9aecdb006e2001463eeb2c6c3aeac562da57abd68a47a08e7e20e8a0f19ed14e",
-      "reason": "Route the reviewed Runtime lifecycle and local process example actions through the Hub.",
+      "sha256": "4077e67cc3b484e767b8350d328e3202cdaf4296cb321d77c2094d7901072472",
+      "reason": "Route the reviewed Runtime lifecycle and local process example actions through the Hub. Add verified existing-software reuse and explicit receipt-bound Case closure; retain the existing installer and lifecycle contracts. Add read-only setup ordering and distinguish runtime readiness from package installation.",
       "evidence": [
         "tests/hub/runtime-upgrade.test.mjs",
-        "scripts/smoke-process-example.mjs"
+        "scripts/smoke-process-example.mjs",
+        "tests/process_example_reuse.py",
+        "tests/process_example_closure.py",
+        "docs/reuse-existing-process.md",
+        "tests/hub/process-reuse.test.mjs",
+        "tests/hub/dependencies.test.mjs"
       ]
     },
     {
       "path": "src/components/hub/YourHubPage.tsx",
       "previousSha256": "93fe0208cd866f88839885f26c5b2ee6aef9263a691245eab0fcc275c24481f7",
-      "sha256": "e4ae12b5f1916f35af6bfc5fb7609333a63bfa4bffc05ab07e0cc6647d84fb4f",
-      "reason": "Expose process components, monitor history, Runtime changes and the local example from the Hub.",
+      "sha256": "b4c4ba700ff6d31dbf5b5cdbd9154585315e72e726b495ac13e54a99b162ddf0",
+      "reason": "Expose process components, monitor history, Runtime changes and the local example from the Hub. Add read-only setup ordering and distinguish runtime readiness from package installation. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
       "evidence": [
         "tests/hub/main-view.test.mjs",
         "tests/hub/monitoring.test.mjs",
         "tests/hub/runtime-upgrade.test.mjs",
-        "scripts/smoke-process-example.mjs"
+        "scripts/smoke-process-example.mjs",
+        "tests/hub/dependencies.test.mjs",
+        "docs/homepage-entry.md"
       ]
     },
     {
@@ -118,6 +157,65 @@
       "reason": "Identify the failed installer member when authenticated bundle verification fails.",
       "evidence": [
         "scripts/smoke-clean-clone.mjs"
+      ]
+    },
+    {
+      "path": "src/components/hub/HermesWelcomePage.tsx",
+      "previousSha256": "31933d1e6c5541561f138c4d338eedeeed1af2d2ca0bf72d4ff1a4766c69229b",
+      "sha256": "b0c44502a0048369a354ad0e41f27c5df836d599babb90ea2e5e7c6996ef88fa",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs",
+        "tests/hub/dependencies.test.mjs",
+        "tests/hub/main-view.test.mjs"
+      ]
+    },
+    {
+      "path": "src/lib/objects/inspections.mjs",
+      "previousSha256": "c05d7716f462a0483d72d1bf0e1cde8645e3b828de9c78e0d8126579520a9b3c",
+      "sha256": "7a77bee54997b69336e6cb8428afed43cd44b8d06f58ea7f2a56d026f5d7e760",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HermesModelPicker.tsx",
+      "previousSha256": "c8ef88329b77d47de81de08aeccd3939fff42a714d931b8cc5121295aff18112",
+      "sha256": "0e746ab41d8d4c431a9960828ebeb8850750b137ad8bd3da4563cdf71b4e6cc3",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HermesWelcome.tsx",
+      "previousSha256": "de138b9440d84fcfff75589f091cb1358a37b8c0242f28dc2621ba02b26ec3ca",
+      "sha256": "1b920f5607128a80b39930ac4a6e98aa5e01129668d81eaab58458f4241239cd",
+      "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership. Keep Hermes configuration in Settings and distinguish its chat capability from work-service admission without modifying installed software or saved connections.",
+      "evidence": [
+        "docs/homepage-entry.md",
+        "tests/application/inspection.test.mjs",
+        "tests/setup/sign-in-recovery.test.mjs",
+        "tests/hub/dependencies.test.mjs",
+        "tests/hub/main-view.test.mjs"
+      ]
+    },
+    {
+      "path": "src/components/hub/GlobalHermesChat.tsx",
+      "previousSha256": "cfa8453f41430359481f3407aad84d258b465efbf9ac78b1f68159958b3ded05",
+      "sha256": "b2af09ad688751bff211e3e5ac116f6a56f0680539c7d7f75bc0ed584eaf39df",
+      "reason": "Keep a presentation-only Matrix directory cache and a persistent recipient/message bar without changing stored connections or server-side send authority.",
+      "evidence": [
+        "tests/hub/matrix-chat-cache.test.mjs",
+        "tests/hub/matrix-composer.test.mjs",
+        "docs/guided-setup/matrix-conversations.md"
       ]
     }
   ],
@@ -141,6 +239,40 @@
         "evidence": [
           "tests/hub/runtime-upgrade.test.mjs"
         ]
+      },
+      {
+        "path": "tests/setup/setup.test.mjs",
+        "previousSha256": "e57bd8e32584084159f5877daf6393c1065bdf7a2ee0f874ce96e737bdbb3d3f",
+        "sha256": "063af25b7c60b77e8da293fcdf125f3f498c2fc14265dd374ae4fc672c6f5778",
+        "reason": "Prove read-only discovery covers existing process and Devgraph endpoints, custom ports and duplicate suppression without probing Frank as a daemon. Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+        "evidence": [
+          "tests/setup/setup.test.mjs",
+          "tests/setup/discovery-probe.test.mjs",
+          "docs/homepage-entry.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/sign-in-recovery.test.mjs"
+        ]
+      },
+      {
+        "path": "tests/hub/controller.test.mjs",
+        "previousSha256": "bb3001cc5727d7256f0394c195e9cee83c0837e4cd62db30e056c03646c46b88",
+        "sha256": "c90004f79edd0131f6373971b050fc9387f890cdb4b292b3f0eef3544d551cbb",
+        "reason": "Verify that the public dependency view and review distinguish a selected package from fresh owner service readiness.",
+        "evidence": [
+          "tests/hub/dependencies.test.mjs",
+          "docs/setup-dependencies.md"
+        ]
+      },
+      {
+        "path": "tests/objects/foundation.test.mjs",
+        "previousSha256": "f85791cf8717e0bd3d8d2acace3f63f4136196f9a3d19e0be85f6a0be7108830",
+        "sha256": "7159352f702eb3a689427c741cf4c71bed43d57e609119ec24801a55012475ec",
+        "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+        "evidence": [
+          "docs/homepage-entry.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/sign-in-recovery.test.mjs"
+        ]
       }
     ],
     "catalog/input-baseline.json": [
@@ -156,11 +288,15 @@
       {
         "path": "next.config.ts",
         "previousSha256": "18dd07711f706556b2823d78285a08631f0059542091c82a161ad1c5d3d11a8b",
-        "sha256": "ae82303d45f1e826194c8c585f89f3240b2b2cdbeb8494348d923c6af3e92fed",
-        "reason": "Include the local process recipe and macOS installer files in the Hub route's standalone build.",
+        "sha256": "05bb6f123c83cfaccc9e388bc871956f4dadf3c904514fccb05032ae99b31f2b",
+        "reason": "Include the local process recipe and macOS installer files in the Hub route's standalone build. Add separate broker-backed Matrix administration and account recovery with private page context, exact operation receipts and existing application metadata; no ontology or stored-connection migration.",
         "evidence": [
           "scripts/smoke-clean-clone.mjs",
-          "scripts/smoke-process-example.mjs"
+          "scripts/smoke-process-example.mjs",
+          "docs/matrix-administration.md",
+          "tests/matrix/admin.test.mjs",
+          "tests/application/admin-store.test.mjs",
+          "tests/matrix/page-context.test.mjs"
         ]
       },
       {
@@ -170,6 +306,17 @@
         "reason": "Expose the Hub setup script as npm run setup for fresh clones.",
         "evidence": [
           "scripts/smoke-clean-clone.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/inventory.mjs",
+        "previousSha256": "54fbfadd1145859f367376013e2ee115f20971a03b649c73d3b406d8f61cc7e0",
+        "sha256": "17e0bbcf292788559297b05c747c722e315c48f9f806f8851ccfb20917139c9d",
+        "reason": "Qualify scoped homepage reads, inspected copy-bound entry and expired provider sign-in recovery without changing published ontologies or live connection ownership.",
+        "evidence": [
+          "docs/homepage-entry.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/sign-in-recovery.test.mjs"
         ]
       }
     ]

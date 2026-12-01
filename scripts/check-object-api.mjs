@@ -13,7 +13,7 @@ const reservation=createServer();await new Promise(resolve=>reservation.listen(0
 const port=reservation.address().port;await new Promise(resolve=>reservation.close(resolve));
 const directory=await realpath(await mkdtemp(path.join(os.tmpdir(),'hub-object-api-')));
 const origin=`http://127.0.0.1:${port}`;
-const env={...process.env,ZENITH_HUB_REPOSITORY_FOUNDATION:foundation?'1':'0',ZENITH_OPERATOR_PORT:String(port),ZENITH_OPERATOR_ORIGIN:origin,
+const env={...process.env,ZENITH_HUB_APPLICATION_DB:'0',ZENITH_HUB_SETUP_DIR:path.join(directory,'not-activated'),ZENITH_HUB_REPOSITORY_FOUNDATION:foundation?'1':'0',ZENITH_OPERATOR_PORT:String(port),ZENITH_OPERATOR_ORIGIN:origin,
   ZENITH_LOCAL_OPERATOR:'1',ZENITH_NATIVE_DEMO:'0',ZENITH_CONTAINER_DEMO:'0',ZENITH_PROCESS_PROFILE:'installation',
   ZENITH_PROCESS_ROOT:path.join(directory,'not-installed'),ZENITH_HUB_DATA_DIR:path.join(directory,'objects'),
   ZENITH_HUB_ONTOLOGY_REGISTRY_FILE:path.join(process.cwd(),'profiles/object-store/registry.json'),

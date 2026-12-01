@@ -6,8 +6,11 @@ export type MatrixReview={id:string;action:string;args:Record<string,unknown>;en
 export type MatrixInstance={instanceId:string;label:string;endpoint:string;mode:string;enabled:boolean;installed:boolean|null;configured:boolean|null;running:boolean|null;management:string;serverName:string|null;account:{userId:string;deviceId:string|null;externalSession:boolean;endpoint:string}|null;selected:{roomId?:string;spaceId?:string}|null;evidence:string;reviewId:string|null;view:{apiAvailable:boolean;authentication:string;observedAt:string;error?:string;loginFlows:{type:string}[];rooms?:MatrixRoom[];invitations?:{roomId:string;name:string}[];invitationState?:string;roomsComplete?:boolean;failures?:{roomId:string;error:string}[]}|null;operations:{id:string;action:string;state:string;error?:string;completed:string[];result:Record<string,unknown>}[]};
 export type MatrixSetupProps={instance:MatrixInstance;review:MatrixReview|null;busy:boolean;error?:string;notice?:string;onRefresh:()=>void;onReview:(action:string,args:Record<string,unknown>)=>void;onApply:(secret?:string)=>void;onCancel:()=>void;onResume:(id:string)=>void;onControl:(action:string)=>void};
 export function MatrixSetup({instance:i,review,busy,error,notice,onRefresh,onReview,onApply,onCancel,onResume,onControl}:MatrixSetupProps){
- const [method,setMethod]=useState("access-token"),[username,setUsername]=useState(""),[privilege,setPrivilege]=useState(""),[secret,setSecret]=useState(""),[revoke,setRevoke]=useState(false),[encryptionAck,setEncryptionAck]=useState(false),[testAck,setTestAck]=useState(false);
- const reviewElement=useRef<HTMLElement>(null);
+ const [method,setMethod]=useState(i.view?.loginFlows?.some(f=>f.type==="m.login.password")?"m.login.password":"access-token"),[username,setUsername]=useState(""),[privilege,setPrivilege]=useState(""),[secret,setSecret]=useState(""),[revoke,setRevoke]=useState(false),[encryptionAck,setEncryptionAck]=useState(false),[testAck,setTestAck]=useState(false);
+ const methodTouched=useRef(false),methodInstance=useRef(i.instanceId);
+ useEffect(()=>{if(methodInstance.current!==i.instanceId){methodInstance.current=i.instanceId;methodTouched.current=false;}if(!methodTouched.current&&i.view?.loginFlows)setMethod(i.view.loginFlows.some(f=>f.type==="m.login.password")?"m.login.password":"access-token");},[i.instanceId,i.view?.loginFlows]);
+ const reviewElement=useRef<HTMLElement>(null),errorElement=useRef<HTMLParagraphElement>(null),noticeElement=useRef<HTMLParagraphElement>(null);
+ useEffect(()=>{const target=error?errorElement.current:notice?noticeElement.current:null;if(target){target.scrollIntoView({block:'center'});target.focus({preventScroll:true});}},[error,notice]);
  useEffect(()=>{setSecret("");if(review)reviewElement.current?.focus();},[review?.id,i.instanceId]);
  const v=i.view,authenticated=v?.authentication==="authenticated",rooms=v?.rooms||[],space=rooms.find(r=>r.roomId===i.selected?.spaceId),room=rooms.find(r=>r.roomId===i.selected?.roomId),flows=v?.loginFlows||[];
  const submit=(fn:(data:FormData)=>void)=>(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();fn(new FormData(e.currentTarget));};
@@ -17,7 +20,7 @@ export function MatrixSetup({instance:i,review,busy,error,notice,onRefresh,onRev
  return <section className="zn-matrix-setup" aria-label="Matrix setup">
   <header><h3>Matrix setup</h3><button disabled={busy||!i.enabled} onClick={onRefresh}>Check server and account</button></header>
   {uncertain&&<p role="alert">A retained {uncertain.action.replaceAll("-"," ")} action needs reconciliation. Check the current account and rooms, then review its acknowledgement below. It will not be replayed automatically.</p>}
-  {error&&<p role="alert" className="zn-matrix-setup__error">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {error&&<p ref={errorElement} tabIndex={-1} role="alert" className="zn-matrix-setup__error">{error}</p>}{notice&&<p ref={noticeElement} tabIndex={-1} role="status">{notice}</p>}
   {v?.observedAt&&<p>Last checked: {new Date(v.observedAt).toLocaleString()} · {i.evidence}</p>}
   <ol className="zn-matrix-setup__evidence">
    <li><strong>Server</strong><span>{!i.enabled?"Connection disabled":v?.apiAvailable?"API available":"API not verified"}</span></li>
@@ -42,12 +45,14 @@ export function MatrixSetup({instance:i,review,busy,error,notice,onRefresh,onRev
    <section><h4>Account</h4>{i.account&&<p>{i.account.userId} · device {i.account.deviceId||"not reported"}</p>}
     <details open={!authenticated}><summary>{authenticated?"Sign in with another account":"Sign in"}</summary>
      <form onSubmit={submit(()=>reviewAction("login",{method,...(method==="m.login.password"?{username}:{})}))}>
-      <label>Authentication method<select value={method} disabled={busy} onChange={e=>setMethod(e.target.value)}>
+      <p>Password creates a session for this Hub. Access token imports a session you already have. The Hub retains the session token, not your password.</p>
+      <label>Authentication method<select value={method} disabled={busy} onChange={e=>{methodTouched.current=true;setMethod(e.target.value);}}>
        <option value="access-token">Use an existing access token</option>
        {flows.some(f=>f.type==="m.login.password")&&<option value="m.login.password">Password</option>}
        {flows.some(f=>f.type==="m.login.token")&&<option value="m.login.token">One-use login token</option>}
       </select></label>
-      {method==="m.login.password"&&<label>Matrix username<input required maxLength={255} autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} disabled={busy}/></label>}
+      {method==="m.login.password"&&<label>Matrix username<input required maxLength={255} autoComplete="username" placeholder="@name:server or local username" value={username} onChange={e=>setUsername(e.target.value)} disabled={busy}/></label>}
+      {method==="m.login.password"&&<p>A full Matrix ID starts with @, for example @name:example.org. A local username such as name also works.</p>}
       <p>Available server methods: {flows.map(f=>f.type).join(", ")||"not checked"}. SSO, OAuth or interactive registration that is not supported here requires a compatible Matrix client; you can then supply a session explicitly.</p>
       <button disabled={busy||!v?.apiAvailable}>Review sign-in</button>
      </form>

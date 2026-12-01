@@ -1,0 +1,1 @@
+export function createMatrixAdminController(options?:Record<string,unknown>):{admit(request:{url:string;headers:Headers},write?:boolean):void;get(request:{url:string;headers:Headers}):Promise<{body:unknown;cookie?:string}>;post(request:{url:string;headers:Headers},body:unknown):Promise<{body:unknown;cookie?:string}>;};

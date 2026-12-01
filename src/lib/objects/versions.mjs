@@ -10,8 +10,10 @@ export function createVersionValidator(definitions,pinReferences) {
  const pins=new Map(pinReferences.map(p=>[p.kind+'|'+p.id,p]));
  const mappingSets=new Map([[ownership.id,{sha256:pins.get('field-mapping|'+ownership.id).file.artifact.sha256,records:Object.entries(ownership.records)}]]);
  const ext=definitions.extensions;if(ext)mappingSets.set(ext.ownership.id,{sha256:pins.get('field-mapping|'+ext.ownership.id).file.artifact.sha256,records:Object.entries(ext.ownership.records)});
+ const inbox=definitions.requestInboxes;if(inbox)mappingSets.set(inbox.ownership.id,{sha256:pins.get('field-mapping|'+inbox.ownership.id).file.artifact.sha256,records:Object.entries(inbox.ownership.records)});
  const profileMappings=new Map(Object.entries(ownership.records).map(([name,m])=>[m.projection,{name,m}]));
  if(ext)for(const name of ext.ownership.extensionRoles){const m=ext.ownership.records[name];profileMappings.set(m.projection,{name,m});}
+ if(inbox)for(const [name,m]of Object.entries(inbox.ownership.records))profileMappings.set(m.projection,{name,m});
  const profilesFor={hosts:'Host',softwareDescriptors:'SoftwareDescriptor',sourceSnapshots:'SoftwareSourceSnapshot',builds:'SoftwareBuild',installations:'SoftwareInstallationRecord',services:'ServiceInstance'};
  const definitionKey=d=>d.kind+'|'+d.id;
 return async function verify(snapshot,{readObject,committedVersions,committedAtomicUnits}) {
@@ -53,7 +55,7 @@ return async function verify(snapshot,{readObject,committedVersions,committedAto
    const recognized=profileMappings.get(binding.profile);if(!recognized)continue; // Other registered profiles retain their own schema/identity validation.
    if(!mapping||!mapping.records.some(([name,m])=>m.projection===binding.profile))fail('missing_versioned_field_mapping');
    const [name,m]=mapping.records.find(([name,m])=>m.projection===binding.profile);
-   required.add('field-mapping|'+o.mappingRef.id);required.add('ontology-module|'+(ext?.ownership.extensionRoles.includes(name)?ext.ownership.relationsId:relationsId));if(ext?.ownership.extensionRoles.includes(name))for(const resource of ext.resources.values())if(resource.kind==='package-manifest')required.add('package-manifest|'+resource.id);
+   required.add('field-mapping|'+o.mappingRef.id);required.add('ontology-module|'+(name==='RequestInbox'?inbox.ownership.ontologyModule:ext?.ownership.extensionRoles.includes(name)?ext.ownership.relationsId:relationsId));if(name==='RequestInbox')required.add('package-manifest|'+inbox.manifest.id);if(ext?.ownership.extensionRoles.includes(name))for(const resource of ext.resources.values())if(resource.kind==='package-manifest')required.add('package-manifest|'+resource.id);
    const expected=projectedValue(entry,m,binding,o.types,o.id);
    if(!equal({...binding.value,types:[...binding.value.types].sort()},{...expected,types:[...expected.types].sort()}))fail('rdf_profile_drift');
    views.set(name,{value:expected,mapping:m,profile:binding.profile});
@@ -105,6 +107,11 @@ return async function verify(snapshot,{readObject,committedVersions,committedAto
  const sameSoftware=(v,target)=>{if(target.value?.softwareRef&&v.softwareRef!==target.value.softwareRef)fail('software_reference_mismatch');};
  for(const entry of loaded.values())for(const [name,{value:v}]of entry.views){
   const ref=(field,type,opts)=>v[field]&&objectReference(entry,'/'+field,v[field],type,opts);
+  if(name==='RequestInbox')for(const id of v.memberRefs||[]){
+   const selector=declarations.get(refKey('object',entry.object.id,entry.object.objectRevision,'/memberRefs',id));
+   if(!selector||selector.mode!=='object-version')fail('inbox_member_requires_exact_revision');
+   objectReference(entry,'/memberRefs',id,Z+'Request');
+  }
   if(v.softwareRef)ref('softwareRef',Z+'Artifact',{profile:'SoftwareDescriptor'});
   if(v.sourceSnapshotRef)sameSoftware(v,ref('sourceSnapshotRef',Z+'Artifact',{profile:'SoftwareSourceSnapshot'}));
   if(v.buildRef){const b=ref('buildRef',Z+'Artifact',{profile:'SoftwareBuild'});sameSoftware(v,b);if(v.sourceSnapshotRef&&b.value&&b.value.sourceSnapshotRef!==v.sourceSnapshotRef)fail('installation_provenance_mismatch');}

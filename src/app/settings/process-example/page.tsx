@@ -1,29 +1,26 @@
 "use client";
 
-import {useCallback, useEffect, useState} from 'react';
-import {ResourceCanvas} from '@/vendor/zenith-ui/YourHub/YourHub';
-
-type Action = {id:string; caseId:string; stage:string; runId?:string; error?:string;
-  timeline:{stage:string; at:number}[];
-  result?:{output:{text:string}; receiptId:string; actorId:string; handoffId:string; projection:string}};
-type Workspace = {installed:boolean; actions:Action[]};
-type Review = {id:string; source:string; destination:string; bytes:number; offline:boolean; bundleSha256:string;
-  components:Record<string,{version:string;source_commit:string}>};
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {useRouter} from 'next/navigation';
+import {hubStatusReader} from '@/lib/hub/status-reader.mjs';
+import {ProcessExample,type Workspace,type Review} from '@/vendor/zenith-ui/ProcessExample/ProcessExample';
 
 export default function ExamplePage() {
+  const router=useRouter(),statusEpoch=useRef(0);
+  const statusRequest=useRef<AbortController|null>(null),actionRunning=useRef(false);
   const [token,setToken] = useState('');
   const [state,setState] = useState<Workspace>();
   const [plan,setPlan] = useState<Review>();
   const [busy,setBusy] = useState(false);
   const [verified,setVerified] = useState('');
   const [error,setError] = useState('');
-  const call = useCallback(async (operation:string, key?:string) => {
-    const response = await fetch('/api/hub', {method:'POST', cache:'no-store',
+  const call = useCallback(async (operation:string, key?:string, signal?:AbortSignal) => {
+    const response = await fetch('/api/hub', {method:'POST', cache:'no-store', signal,
       headers:{'content-type':'application/json','x-zenith-csrf':token},
       body:JSON.stringify({schema:'zenith.hub-action.v1',operation:'example-'+operation,...(key ? {key} : {})})});
     const body = await response.json();
     if (response.status===403 && operation==='status' && body.error==='cross_site_action') {
-      const session=await fetch('/api/hub',{cache:'no-store'}).then(r=>r.json());
+      const session=await hubStatusReader.read('/api/hub',{signal,force:true});
       if(session.csrf && session.csrf!==token){setToken(session.csrf);return;}
     }
     if (!response.ok) throw Error(body.error || 'Hub could not complete the operation');
@@ -31,7 +28,7 @@ export default function ExamplePage() {
   }, [token]);
   useEffect(() => {
     const abort = new AbortController();
-    fetch('/api/hub',{cache:'no-store',signal:abort.signal}).then(r=>r.json()).then(v=>{
+    hubStatusReader.read('/api/hub',{signal:abort.signal}).then(v=>{
       if (!v.csrf) throw Error('Local Hub is unavailable');
       setToken(v.csrf);
     }).catch(e=>{if (!abort.signal.aborted) setError(e.message);});
@@ -40,12 +37,20 @@ export default function ExamplePage() {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    const refresh = () => call('status').then(v=>{if(active && v) setState(v);}).catch(e=>{if(active) setError(e.message);});
+    const refresh = async () => {
+      if(document.hidden||statusRequest.current)return;
+      const abort=new AbortController(),epoch=statusEpoch.current;statusRequest.current=abort;
+      try{const value=await call('status',undefined,AbortSignal.any([abort.signal,AbortSignal.timeout(20000)]));if(active&&value&&epoch===statusEpoch.current)setState(value);}
+      catch(e){if(active&&!abort.signal.aborted)setError(e instanceof Error?e.message:'Status unavailable');}
+      finally{if(statusRequest.current===abort)statusRequest.current=null;}
+    };
     void refresh();
-    const timer = setInterval(refresh, 2500);
-    return ()=>{active=false;clearInterval(timer);};
+    let lastStatus=Date.now();
+    const timer = setInterval(()=>{if(actionRunning.current||Date.now()-lastStatus>=15000){lastStatus=Date.now();void refresh();}},2500);
+    return ()=>{active=false;clearInterval(timer);statusRequest.current?.abort();statusRequest.current=null;};
   }, [token,call]);
   async function act(op:string,key?:string) {
+    if(actionRunning.current)return;actionRunning.current=true;statusEpoch.current++;statusRequest.current?.abort();hubStatusReader.invalidate();
     setBusy(true);setError('');
     try {
       const value = await call(op,key);
@@ -53,36 +58,12 @@ export default function ExamplePage() {
       else if (op === 'verify') setVerified(value.receiptId);
       else {setState(value);setPlan(undefined);}
     } catch(e) {setError(e instanceof Error ? e.message : 'Operation failed');}
-    finally {setBusy(false);}
+    finally {statusEpoch.current++;statusRequest.current?.abort();hubStatusReader.invalidate();actionRunning.current=false;setBusy(false);}
   }
-  const current = state?.actions[0];
-  return <ResourceCanvas paused><main id="hub-main">
-    <a href="/settings">← Settings</a>
-    <h1>Local process example</h1>
-    <p>Service Management creates a Case, Process Runtime starts its run, and Frank uppercases “hello hub”. The example uses private databases and development authority on this Mac.</p>
-    {error && <p role="alert">{error}</p>}
-    {!state && !error && <p role="status">Reading the example workspace…</p>}
-    {state && !state.installed && !plan && <button disabled={busy} onClick={()=>act('review')}>Review setup</button>}
-    {plan && !state?.installed && <section><h2>Review local installation</h2>
-      <ul>{Object.entries(plan.components).map(([k,v])=><li key={k}>{k} {v.version} · <code>{v.source_commit.slice(0,12)}</code></li>)}</ul>
-      <p>{plan.offline?'Offline bundle':'Download'} · {plan.source}</p>
-      <p>Archive size {plan.bytes.toLocaleString()} bytes. Bundle SHA-256 <code>{plan.bundleSha256}</code></p>
-      <p>Destination <code>{plan.destination}</code></p>
-      <button disabled={busy} onClick={()=>act('apply',plan.id)}>Apply</button>{' '}
-      <button disabled={busy} onClick={()=>setPlan(undefined)}>Cancel</button>
-    </section>}
-    {busy && <p role="status">{plan ? 'Preparing the reviewed example…' : 'Waiting for the local operation…'}</p>}
-    {current && <button disabled={busy} onClick={()=>act(current.result?'new':'run',current.id)}>
-      {current.result?'Run new example':current.stage==='Ready'?'Run example':'Retry example'}</button>}
-    {state?.actions.map(a=><section key={a.id}><h2>{a.stage}</h2><p>Action <code>{a.id}</code></p>
-      {a.error && <p role="alert">{a.error}</p>}
-      {a.runId && <p>Case <code>{a.caseId}</code> · Run <code>{a.runId}</code></p>}
-      {a.result && <><p>Frank actor <code>{a.result.actorId}</code> · Service projection at completion {a.result.projection}</p>
-        <p>Committed output <output>{JSON.stringify(a.result.output)}</output></p>
-        <p>Handoff <code>{a.result.handoffId}</code> · Runtime receipt <code>{a.result.receiptId}</code></p>
-        <button disabled={busy} onClick={()=>act('verify',a.id)}>Verify receipt</button>
-        {verified===a.result.receiptId && <p role="status">Receipt verified. <a href="/settings/history">Monitoring history</a></p>}</>}
-      {!!a.timeline.length && <details><summary>Step history</summary><ol>{a.timeline.map((v,i)=><li key={i}>{new Date(v.at*1000).toLocaleTimeString()} · {v.stage}</li>)}</ol></details>}
-    </section>)}
-  </main></ResourceCanvas>;
+  // This consumer owns routing; library links remain ordinary anchors outside the Hub.
+  return <div style={{display:'contents'}} onClickCapture={event=>{
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    const link=event.target instanceof Element?event.target.closest('a'):null,href=link?.getAttribute('href');
+    if(href?.startsWith('/')&&!href.startsWith('//')&&!link?.hasAttribute('download')&&(!link?.getAttribute('target')||link.getAttribute('target')==='_self')){event.preventDefault();router.push(href);}
+  }}><ProcessExample state={state} plan={plan} busy={busy} verified={verified} error={error} act={(op,key)=>void act(op,key)} onCancel={()=>setPlan(undefined)}/></div>;
 }

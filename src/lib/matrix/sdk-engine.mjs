@@ -4,7 +4,9 @@ import {open,lstat,unlink} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {privateDirectory,readPrivate,atomic} from '../setup/state.mjs';
 import {check} from '../setup/catalog.mjs';
-import {verifyNativeCrypto} from './native-runtime.mjs';
+import {loadNativeBinding} from './candidate-native.mjs';
+import {toDeviceJournal} from './to-device-journal.mjs';
+import {createDeviceSharing} from './sharing.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const enc=v=>encodeURIComponent(v).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
 export function sdkRoute(route,query){
@@ -16,12 +18,12 @@ export function sdkRoute(route,query){
 export function allowedSdkRequest(method,route){
  const plain=route.split('?')[0];
  const read=/^\/_matrix\/client\/(?:v3|r0|v1)\/(?:account\/whoami|sync|rooms\/[^/]+\/(?:state(?:\/.*)?|members|joined_members|messages))$/.test(plain);
- const keys=/^\/_matrix\/client\/(?:v3|r0)\/(?:keys\/(?:query|upload|claim)|sendToDevice\/[^/]+\/[^/]+)$/.test(plain);
+ const keys=/^\/_matrix\/client\/(?:v3|r0)\/(?:keys\/(?:query|upload|claim|signatures\/upload)|sendToDevice\/[^/]+\/[^/]+)$/.test(plain);
  return method==='GET'&&read||['POST','PUT'].includes(method)&&keys;
 }
 export async function createSdkEngine({directory,endpoint,session,request}){
- await verifyNativeCrypto();
- const imported=await import('@vector-im/matrix-bot-sdk'),sdk=imported.default||imported,native=await import('@matrix-org/matrix-sdk-crypto-nodejs');
+ const native=await loadNativeBinding();
+ const imported=await import('@vector-im/matrix-bot-sdk'),sdk=imported.default||imported;
  sdk.LogService.setLogger({trace(){},debug(){},info(){},warn(){},error(){}});
  let encryptionMembers=null;
  class BoundClient extends sdk.MatrixClient{
@@ -56,16 +58,43 @@ export async function createSdkEngine({directory,endpoint,session,request}){
  const cryptoStore=new sdk.RustSdkCryptoStorageProvider(path.join(directory,'crypto'),native.StoreType.Sqlite),storage=new sdk.SimpleFsStorageProvider(syncFile),client=new BoundClient(endpoint,session.token,storage,cryptoStore);
  await client.crypto.prepare();
  if(remote['ed25519:'+session.deviceId])check(remote,client.crypto.clientDeviceEd25519===remote['ed25519:'+session.deviceId],'matrix_chat_crypto_identity_changed');
- await atomic(metadataFile,{binding,ready:true,ed25519:client.crypto.clientDeviceEd25519});
+ if(remote['curve25519:'+session.deviceId])check(remote,client.crypto.engine.machine.identityKeys.curve25519.toBase64()===remote['curve25519:'+session.deviceId],'matrix_chat_crypto_identity_changed');
+ if(metadata?.curve25519)check(metadata,metadata.curve25519===client.crypto.engine.machine.identityKeys.curve25519.toBase64(),'matrix_chat_crypto_identity_changed');
+ await atomic(metadataFile,{binding,ready:true,ed25519:client.crypto.clientDeviceEd25519,curve25519:client.crypto.engine.machine.identityKeys.curve25519.toBase64()});
+ const rust=client.crypto.engine;
+ const deliver=toDeviceJournal(path.join(directory,'to-device-journal'),r=>client.doRequest('PUT','/_matrix/client/v3/sendToDevice/'+enc(r.eventType)+'/'+enc(r.id),null,r.body));
+ // Preserve the native transaction ID on the wire, including after a lost reply.
+ rust.processToDeviceRequest=async r=>{const response=await deliver({id:r.txnId,eventType:r.eventType,body:JSON.parse(r.body)});await rust.machine.markRequestAsSent(r.txnId,3,JSON.stringify(response));};
+ const sharing=await createDeviceSharing({machine:rust.machine,directory,session,endpoint,native,deliver:async r=>{const response=await deliver(r);await rust.machine.markRequestAsSent(r.id,3,JSON.stringify(response));return response;},authorize:authorizeRoom,signature:async r=>{
+  if(r.type===1)await rust.processKeysQueryRequest(r);else if(r.type===2)await rust.processKeysClaimRequest(r);else if(r.type===4)await rust.processSignatureUploadRequest(r);else throw Error('matrix_chat_sdk_action_denied');
+ }});
+ const decryptedRequests=[];client.on('to_device.decrypted',value=>{try{const e=typeof value==='string'?JSON.parse(value):value;if(e?.type==='m.room_key_request')decryptedRequests.push(e);}catch{}});
+ async function authorizeRoom(roomId){const members=await client.getAllRoomMembers(roomId);check(members,members.some(m=>m.membershipFor===session.userId&&m.effectiveMembership==='join'),'matrix_chat_key_room_denied');const config=await client.getRoomStateEventContent(roomId,'m.room.encryption','');check(config,config.algorithm==='m.megolm.v1.aes-sha2','matrix_chat_key_room_denied');}
  return {
+  async devices(){return sharing.view();},
+  // Internal counterpart for a compatible requester. The browser controller does
+  // not accept arbitrary room/session identifiers through its device-action DTO.
+  async requestRoomKey({device,roomId,sessionId,senderKey}){
+   check(device,sharing.supported,'matrix_chat_verification_runtime_required');await sharing.prepare();await authorizeRoom(roomId);
+   const r=JSON.parse(await rust.machine.hubRequestRoomKey(device.deviceId,device.ed25519,device.curve25519,roomId,sessionId,senderKey));
+   const response=await deliver(r);await rust.machine.markRequestAsSent(r.id,3,JSON.stringify(response));return {requestId:r.id};
+  },
+  async deviceAction(action){return action.operation==='retry'?sharing.retry(action.actionId,action.device):sharing.act(action);},
   async sync(){
-   const filter=JSON.stringify({presence:{types:[]},account_data:{types:[]},room:{timeline:{limit:0},state:{types:['m.room.encryption','m.room.member','m.room.history_visibility'],lazy_load_members:true},ephemeral:{types:[]},account_data:{types:[]}}});
+   const filter=JSON.stringify({presence:{types:[]},account_data:{types:[]},room:{timeline:{limit:0},state:{types:['m.room.name','m.room.create','m.room.encryption','m.room.member','m.room.history_visibility'],lazy_load_members:true},ephemeral:{types:[]},account_data:{types:[]}}});
    const data=await client.doRequest('GET','/_matrix/client/v3/sync',{timeout:0,filter,...(storage.getSyncToken()?{since:storage.getSyncToken()}:{})});
    check(data,typeof data.next_batch==='string','matrix_chat_sync_incomplete');
-   await client.crypto.updateSyncData(data.to_device?.events||[],data.device_one_time_keys_count||{},data.device_unused_fallback_key_types||[],data.device_lists?.changed||[],data.device_lists?.left||[]);
+   await sharing.prepare();decryptedRequests.length=0;
+   const allowed=(data.to_device?.events||[]).filter(e=>!e.type?.startsWith('m.key.verification.')||e.sender===session.userId);
+   await client.crypto.updateSyncData(allowed,data.device_one_time_keys_count||{},data.device_unused_fallback_key_types||[],data.device_lists?.changed||[],data.device_lists?.left||[]);
+   await sharing.observe({to_device:{events:[...allowed,...decryptedRequests.splice(0)]}},false);
    for(const [roomId,room] of Object.entries(data.rooms?.join||{}))for(const event of room.state?.events||[])await client.crypto.onRoomEvent(roomId,event);
+   // Persist public pending-flow evidence as well as keys before acknowledgement.
+   // After restart it becomes an explicit interruption, never resumable SAS consent.
+   if(sharing.supported)await sharing.view();
    // Room keys are committed before their delivery cursor is acknowledged.
    storage.setSyncToken(data.next_batch);
+   return {rooms:{invite:data.rooms?.invite||{}},observedAt:new Date().toISOString()};
   },
   async decrypt(event,roomId){return (await client.crypto.decryptRoomEvent(new sdk.EncryptedRoomEvent(event),roomId)).raw;},
   async encrypt(roomId,body){

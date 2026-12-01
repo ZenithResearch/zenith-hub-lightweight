@@ -1,0 +1,478 @@
+{
+  "schema": "zenith.hub-release-input-updates.v1",
+  "previousLedgerSha256": "8d1d5a2092aaee307baa05c001ad70f3b47ce65b4f822c270ce7de8fcf1f1fd6",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/app/layout.tsx",
+        "previousSha256": "90de097d67c747122e7c39f7ef913278ea237ff263f492a14ea5a1ac987419e3",
+        "sha256": "9dc5a940c4c52a5e88c79424c7e081841895c95e992e7751bafb6fe9cde4937f",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/resource-controller.mjs",
+        "previousSha256": "555fce664b10360819f336f3b0cad9e2216124e3e415957db7aac772f6af242f",
+        "sha256": "f622ba1112fd66917ec3af6ff1e584807e1fd871c6b78aab4b6e5e94e0583637",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "c2214d15a215642fdc0a140bbe4ab31a7bb7fcbc54f4d1b87f0b65a75bb16d4a",
+        "sha256": "316579d5885a9a40bffee1c1f4961b77d42030f6c7f37429412e1c3f7912b20b",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/network.mjs",
+        "previousSha256": "e0e240200091b2d5cb11437ca1bd3429a89dfe5c0b81822e161b743c92be0b78",
+        "sha256": "9f9fb9099e19aca3394e9e0451b9cdb4d9d6ac135322787e52acf2bfeac24cfa",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/controller.mjs",
+        "previousSha256": "7688e3f26d42285466af977099524227d5a862086b2e2a9749d4ebc7c2b935ce",
+        "sha256": "93a460159df591ee56e777919fba5f36541214bc52ec931336488b148102f857",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "0211a40f10e0857645fd2db68bd89b12c98def65c800fccd9da7be95f0af17f8",
+        "sha256": "b0d05114c8d55e76ddbf311322baee50809b27ea3f35ed93684b09d599397736",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/application.mjs",
+        "previousSha256": "51996f6ae12cef0b69bdf3a2f21efa2ef6573a912a4b2b8f1e39b851b63299cd",
+        "sha256": "31afe0ea2ada5d36512419b4e9a4b55ee13e459dfb77166927ba49f9d08aa0f1",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/versions.mjs",
+        "previousSha256": "6ba3ed87e6ff9ca3863c48dcf0ddabf346d1fc97442e32c14791bf0947d81700",
+        "sha256": "ec1a83bc5eeb606aa64b8c59f8fee8385e8f694ab6e5d579630875e19bbdd7ac",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/codec.mjs",
+        "previousSha256": "f58fb2c1f7489b26e3c01c258bbe7a641d110c5ab9a9a30dad499f3f3fcfb496",
+        "sha256": "6a4045f6c60b5adb75bc22e9fb0e919be78c926a70934638070737c13e02a854",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/codec-worker.mjs",
+        "previousSha256": "6fb569a96507710339540b7838677c316ddc99708da07e5308e13d99098125c6",
+        "sha256": "90fd5860d82f6db6f7f8145b6bf93865612cca9bb552a2601e85292fde62e407",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/hub/resources.mjs",
+        "previousSha256": "d7c38b894e4996dc51d492a3da1b03e9be7bf0a867a27f08c4d10b5c4778431c",
+        "sha256": "c1855e2d0b11f53c68af53cec358e20f4d6bbd9a6900bcca62d1265c24d77edc",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/hub/controller.mjs",
+        "previousSha256": "4077e67cc3b484e767b8350d328e3202cdaf4296cb321d77c2094d7901072472",
+        "sha256": "75b5391a5f66834e0a4574f34bd5feacea47340459fce5b4b40be8760494b2fa",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "b4c4ba700ff6d31dbf5b5cdbd9154585315e72e726b495ac13e54a99b162ddf0",
+        "sha256": "ee1e02004e75ecce41cc03a64a48561cfe4858c8e2c24f532a7036980b06e8cb",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/GlobalHermesChat.tsx",
+        "previousSha256": "b2af09ad688751bff211e3e5ac116f6a56f0680539c7d7f75bc0ed584eaf39df",
+        "sha256": "75bc492a3658bb0d2be209f6c5e6eddb94cb78a3b21157e0090c956c4a721aa0",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "e8e6255a3badfff2110470759075b2ee6f57e7d17a08b1e0f557572e36f9f72b",
+        "sha256": "182861b64385f0e9a8da800c2c4735092a93eea297e5d3b4592b4006ef985233",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "tests/deployer/resources.test.mjs",
+        "previousSha256": "77c5eacd7c8ac413d2a4dc22ea8e90277dd6bab049650c85d4adde7444c6d172",
+        "sha256": "a7b717c28b03fd5410ca684855e3a2b4e378e2fa04f75c6a7b24640e282150f6",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "tests/hub/controller.test.mjs",
+        "previousSha256": "c90004f79edd0131f6373971b050fc9387f890cdb4b292b3f0eef3544d551cbb",
+        "sha256": "99b62843ecc6ca54b6241ebb6083094f9eb2eee2a3abcbc84010524e82e657c3",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "scripts/check-setup-api.mjs",
+        "previousSha256": "61d3252aeec28b6433c1254e40cbb31a9a464489480fa4c515ef51d8b74bec14",
+        "sha256": "923e27bbcf1d40f08849085ccf593df44012b6198d9b87a6db8ceeef63d0db6b",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "scripts/check-object-api.mjs",
+        "previousSha256": "d8b601e11b797028b8c54bdba4c57e5b99e68bc6a180852dd7e527efdc406c24",
+        "sha256": "44481f59aecd28dd862c7fabc99b79326b41d8fd9aa71458776b808166b82990",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "src/instrumentation.ts",
+        "previousSha256": "8bca53099a4d54d9edac83da4e21b70569013489356fbbcde3f7fdbb27b2d26c",
+        "sha256": "12357c01214ac06e09a0d12e0846043d83f36a66f7828411254a8c822e32b509",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/app/layout.tsx",
+        "previousSha256": "90de097d67c747122e7c39f7ef913278ea237ff263f492a14ea5a1ac987419e3",
+        "sha256": "9dc5a940c4c52a5e88c79424c7e081841895c95e992e7751bafb6fe9cde4937f",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/resource-controller.mjs",
+        "previousSha256": "555fce664b10360819f336f3b0cad9e2216124e3e415957db7aac772f6af242f",
+        "sha256": "f622ba1112fd66917ec3af6ff1e584807e1fd871c6b78aab4b6e5e94e0583637",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "c2214d15a215642fdc0a140bbe4ab31a7bb7fcbc54f4d1b87f0b65a75bb16d4a",
+        "sha256": "316579d5885a9a40bffee1c1f4961b77d42030f6c7f37429412e1c3f7912b20b",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/network.mjs",
+        "previousSha256": "e0e240200091b2d5cb11437ca1bd3429a89dfe5c0b81822e161b743c92be0b78",
+        "sha256": "9f9fb9099e19aca3394e9e0451b9cdb4d9d6ac135322787e52acf2bfeac24cfa",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/controller.mjs",
+        "previousSha256": "7688e3f26d42285466af977099524227d5a862086b2e2a9749d4ebc7c2b935ce",
+        "sha256": "93a460159df591ee56e777919fba5f36541214bc52ec931336488b148102f857",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "0211a40f10e0857645fd2db68bd89b12c98def65c800fccd9da7be95f0af17f8",
+        "sha256": "b0d05114c8d55e76ddbf311322baee50809b27ea3f35ed93684b09d599397736",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/application.mjs",
+        "previousSha256": "51996f6ae12cef0b69bdf3a2f21efa2ef6573a912a4b2b8f1e39b851b63299cd",
+        "sha256": "31afe0ea2ada5d36512419b4e9a4b55ee13e459dfb77166927ba49f9d08aa0f1",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/versions.mjs",
+        "previousSha256": "6ba3ed87e6ff9ca3863c48dcf0ddabf346d1fc97442e32c14791bf0947d81700",
+        "sha256": "ec1a83bc5eeb606aa64b8c59f8fee8385e8f694ab6e5d579630875e19bbdd7ac",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/codec.mjs",
+        "previousSha256": "f58fb2c1f7489b26e3c01c258bbe7a641d110c5ab9a9a30dad499f3f3fcfb496",
+        "sha256": "6a4045f6c60b5adb75bc22e9fb0e919be78c926a70934638070737c13e02a854",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/codec-worker.mjs",
+        "previousSha256": "6fb569a96507710339540b7838677c316ddc99708da07e5308e13d99098125c6",
+        "sha256": "90fd5860d82f6db6f7f8145b6bf93865612cca9bb552a2601e85292fde62e407",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/compiler.mjs",
+        "previousSha256": "0072e5933b563f5ad2681212e3af330a9225923acb049db2dbb21c783519b06d",
+        "sha256": "9f40a680291a6801af43e823da30ab7831e259f1dd07c6df87ac7d3ec6abecfb",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/database.mjs",
+        "previousSha256": "c9ee4923d8b96e2eb3fed46f56791ffef03f36f8f24a40ceda968cea7a2ae90d",
+        "sha256": "e0bb4df7282d7785b617367baf611f15e9852e777b3c50c40346139319144bab",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/hub/resources.mjs",
+        "previousSha256": "d7c38b894e4996dc51d492a3da1b03e9be7bf0a867a27f08c4d10b5c4778431c",
+        "sha256": "c1855e2d0b11f53c68af53cec358e20f4d6bbd9a6900bcca62d1265c24d77edc",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/hub/controller.mjs",
+        "previousSha256": "4077e67cc3b484e767b8350d328e3202cdaf4296cb321d77c2094d7901072472",
+        "sha256": "75b5391a5f66834e0a4574f34bd5feacea47340459fce5b4b40be8760494b2fa",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "b4c4ba700ff6d31dbf5b5cdbd9154585315e72e726b495ac13e54a99b162ddf0",
+        "sha256": "ee1e02004e75ecce41cc03a64a48561cfe4858c8e2c24f532a7036980b06e8cb",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/GlobalHermesChat.tsx",
+        "previousSha256": "b2af09ad688751bff211e3e5ac116f6a56f0680539c7d7f75bc0ed584eaf39df",
+        "sha256": "75bc492a3658bb0d2be209f6c5e6eddb94cb78a3b21157e0090c956c4a721aa0",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "e8e6255a3badfff2110470759075b2ee6f57e7d17a08b1e0f557572e36f9f72b",
+        "sha256": "182861b64385f0e9a8da800c2c4735092a93eea297e5d3b4592b4006ef985233",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "next.config.ts",
+        "previousSha256": "05bb6f123c83cfaccc9e388bc871956f4dadf3c904514fccb05032ae99b31f2b",
+        "sha256": "58ea56f841ea617e722e5086d89392dd126aa42dfccfaa66761e201d416545e8",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      },
+      {
+        "path": "package.json",
+        "previousSha256": "533db59a0a85f67bb8ecc44e7ed6f26d95a5f680e27e292bd66d758d27982daa",
+        "sha256": "953b4125db3618efa79a56bf432cdae0a2057101370855fe6ba0d33185b2959a",
+        "reason": "Qualify accumulated Requests intake, repository isolation fixes, exact-source room cards and persistent navigation. The release audit records reviewed scope, tests and remaining limits; published ontology definitions and live authority are unchanged.",
+        "evidence": [
+          "docs/hub-release-audit-2026-11-30.md",
+          "tests/requests/message-cards.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "tests/deployer/resources.test.mjs"
+        ]
+      }
+    ]
+  }
+}

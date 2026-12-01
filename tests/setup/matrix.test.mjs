@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {matrixFixture} from './matrix-fixture.mjs';
 import {matrixClient} from '../../src/lib/setup/matrix-client.mjs';
+import {matrixReviewArgs} from '../../src/lib/setup/matrix-contract.mjs';
+import {matrixActionFeedback} from '../../src/lib/setup/matrix-post.mjs';
 import {createMatrixController} from '../../src/lib/setup/matrix-controller.mjs';
 import {probe,endpoint,requestJSON} from '../../src/lib/setup/network.mjs';
 import {HubApplication} from '../../src/lib/application/database.mjs';
@@ -199,4 +201,45 @@ test('reviewed DMs survive restart and recover mapping failures without duplicat
  const recovery=await f.review('start-dm',next);assert.equal(recovery.plan.dmRecoveryRoomId,partial.result.result.roomId);
  const done=await f.post({operation:'apply',planId:recovery.plan.id});assert.equal(done.result.state,'complete');assert.equal(f.remote.state.creations,2);
  assert.deepEqual(f.remote.state.directMap['@keep:x'],['!keep:x']);assert.equal(f.remote.events.size,0);
+});
+
+test('login review canonicalizes full IDs without changing local names or the submitted arguments',()=>{
+ for(const [input,expected] of [['reviewer:fixture.invalid','@reviewer:fixture.invalid'],[' @reviewer:fixture.invalid ','@reviewer:fixture.invalid'],['reviewer','reviewer'],['reviewer:localhost:8008','@reviewer:localhost:8008']]){
+  const args=Object.freeze({method:'m.login.password',username:input});
+  assert.deepEqual(matrixReviewArgs('login',args),{method:'m.login.password',username:expected});assert.equal(args.username,input);
+ }
+ for(const username of ['reviewer@','@reviewer','reviewer name','reviewer:','   '])assert.throws(()=>matrixReviewArgs('login',{method:'m.login.password',username}),{code:'matrix_invalid_login_username'});
+ assert.deepEqual(matrixReviewArgs('login',{method:'access-token'}),{method:'access-token'});
+});
+test('canonical login identity survives stored review and controller reopen before Apply',async t=>{
+ const f=await fixture(t),args={method:'m.login.password',username:'reviewer:fixture.invalid'};
+ const {plan}=await f.review('login',args);assert.equal(plan.args.username,'@reviewer:fixture.invalid');assert.equal(args.username,'reviewer:fixture.invalid');
+ assert.equal((await f.app.getReview(plan.id)).args.username,'@reviewer:fixture.invalid');await f.reopenController();
+ const result=await f.post({operation:'apply',planId:plan.id,secret:f.remote.password});assert.equal(result.result.state,'complete');
+ assert.equal(result.instances[0].operations[0].args.username,'@reviewer:fixture.invalid');
+ assert.equal(result.instances[0].view.authentication,'authenticated');
+});
+test('rejected and uncertain sign-in outcomes are errors even inside a successful action response',async t=>{
+ const f=await fixture(t),result=await f.apply('login',{method:'m.login.password',username:'reviewer'},'wrong');
+ assert.equal(result.result.state,'failed');assert.equal(result.instances[0].account,null);
+ assert.match(matrixActionFeedback('login',result.result).error,/rejected by the homeserver/);
+ for(const state of ['unknown','partial','applying']){const feedback=matrixActionFeedback('login',{state});assert.match(feedback.error,/before trying again/);assert.equal(feedback.notice,undefined);}
+ assert.match(matrixActionFeedback('login',{state:'complete'}).notice,/Signed in/);
+ assert.match(matrixActionFeedback('login',{state:'failed',error:'matrix_login_method_unsupported'}).error,/method unsupported/);
+});
+
+
+test('independent Matrix controllers atomically reserve a shared create review before any remote POST',async t=>{
+ const f=await fixture(t);await f.login();
+ const {plan}=await f.review('create-room',{name:'One reviewed room',visibility:'private',joinRule:'invite',encryption:false});
+ const csrf=(await f.snapshot()).csrf;let reads=0,release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const store={read:async()=>{const state=await f.app.readSetup();if(++reads<=2){if(reads===2)release();await gate;}return state;},
+  write:fn=>f.app.writeSetup(fn),getReview:id=>f.app.getReview(id),retireReview:id=>f.app.deleteReview(id),saveReview:p=>f.app.saveReview(p)};
+ const env={ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin,ZENITH_HUB_SETUP_DIR:f.root};
+ const controllers=[createMatrixController({env,root:f.root,store}),createMatrixController({env,root:f.root,store})];
+ const request=()=>new Request(origin+'/api/matrix',{headers:{host:'127.0.0.1:4951',origin,'content-type':'application/json','x-zenith-csrf':csrf}});
+ const results=await Promise.all(controllers.map(c=>c.post(request(),{schema:'zenith.hub-matrix-action.v1',operation:'apply',planId:plan.id})));
+ assert.equal(f.remote.state.creations,1);assert.ok(results.some(r=>r.result.state==='complete'));
+ const setup=await f.app.readSetup();assert.equal(setup.instances[1].matrix.operations.filter(o=>o.id===plan.id).length,1);
 });

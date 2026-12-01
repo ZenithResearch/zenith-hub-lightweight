@@ -1,4 +1,6 @@
 "use client";
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import { useEffect, useState, useRef } from "react";
 import {
   HermesSetupLanding,
@@ -143,23 +145,22 @@ export function SetupPage() {
   }
   useEffect(() => {
     mounted.current = true;
-    void refresh();
-    const poll = setInterval(() => void refresh(), 5000),
-      tick = setInterval(() => setNow(Date.now()), 1000);
-    const focus = () => void refresh();
-    window.addEventListener("focus", focus);
+    const stop=visiblePoll(refresh,{interval:15000});
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const focus = () => {if(!document.hidden)void refresh();};
+
     window.addEventListener("zenith:hub-setup-refresh", focus);
-    document.addEventListener("visibilitychange", focus);
+
     return () => {
       mounted.current = false;
-      clearInterval(poll);
+      stop();
       clearInterval(tick);
       const cancelled = refreshInFlight.current;
       refreshInFlight.current = null;
       cancelled?.abort();
-      window.removeEventListener("focus", focus);
+
       window.removeEventListener("zenith:hub-setup-refresh", focus);
-      document.removeEventListener("visibilitychange", focus);
+
     };
   }, []);
   useEffect(() => {
@@ -182,6 +183,8 @@ export function SetupPage() {
       throw Error("Refresh the controller before continuing.");
     generation.current++;
     refreshInFlight.current?.abort();
+    hubStatusReader.invalidate();
+    try{
     const r = await fetch("/api/setup", {
       method: "POST",
       headers: {
@@ -207,6 +210,7 @@ export function SetupPage() {
       generation.current++;
     }
     return v;
+    }finally{hubStatusReader.invalidate();}
   }
   async function perform(fn: () => Promise<unknown>) {
     setBusy(true);

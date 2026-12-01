@@ -1,3 +1,8 @@
+import {checkWitness,metadataWitness} from './file-witness.mjs';
+import path from 'node:path';
+import {serialize,deserialize} from 'node:v8';
+import {deflateRawSync,inflateRawSync} from 'node:zlib';
+import {timeEntry,timeEntrySync,entryNow,entryDuration,entryMeasure} from '../application/entry-timing.mjs';
 /** Opt-in single durable writer. Existing v2 databases are read-only until a separately reviewed migration. */
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
@@ -13,15 +18,19 @@ import {readModel} from './read-model.mjs';
 import {ObjectStore} from './store.mjs';
 import {exportBundle,importBundle,validateBundle,stableJSON} from './bundle.mjs';
 import {processDataset} from './codec.mjs';
+import {validateRequestsDocuments} from '../requests/documents.mjs';
 import {sha256,reject,absoluteIRI,closed} from './registry.mjs';
 const APP_ID=0x5a484f42,key=(id,revision)=>id+'|'+revision;
 const normalize=kind=>kind==='HermesConfigurationProfile'?'ConfigurationProfile':kind;
 export class HubRepository {
-  #db;#definitions;#representations;#pins;#encodedDefinitions;#validate;#queue=Promise.resolve();#authority;#closed=false;#migrationPermit=null;#extensionPins=[];#extensionEncoded=[];
+  #db;#definitions;#representations;#pins;#encodedDefinitions;#validate;#queue=Promise.resolve();#authority;#closed=false;#migrationPermit=null;#extensionPins=[];#extensionEncoded=[];#inboxPins=[];#inboxEncoded=[];#entryLeases=new WeakMap();#databaseIdentity;#repositoryId;#definitionRefs=[];#readCache;#readPending;#readEpoch=0;#activeReads=new Set();#storageGuard;#storageUncertain=false;#closing;#cacheEnabled;#cacheLimit;#decodedLimit;#cacheStats={hits:0,misses:0,coalesced:0,invalidations:0,validations:0,bypasses:0,peakBytes:0};
   static async open(options){const definitions=await loadApplicationDefinitions(options);const repo=new HubRepository(options,definitions);try{await repo.#open(options);return repo;}catch(e){await repo.close();throw e;}}
-  constructor({dataDir,clock=Date.now,fault=()=>{}},definitions){this.dataDir=dataDir;this.clock=clock;this.fault=fault;this.#definitions=definitions;this.registry=definitions.registry;this.mode='foundation';}
+  constructor({dataDir,clock=Date.now,fault=()=>{},env=process.env,readCache=env.ZENITH_HUB_READ_CACHE!=='0',readCacheMaxBytes=32*1024**2,readCacheMaxDecodedBytes=256*1024**2},definitions){
+    if(typeof readCache!=='boolean'||!Number.isSafeInteger(readCacheMaxBytes)||readCacheMaxBytes<0||readCacheMaxBytes>512*1024**2||!Number.isSafeInteger(readCacheMaxDecodedBytes)||readCacheMaxDecodedBytes<0||readCacheMaxDecodedBytes>1024*1024**2)reject('invalid_read_cache_options',500);
+    this.#cacheEnabled=readCache;this.#cacheLimit=readCacheMaxBytes;this.#decodedLimit=readCacheMaxDecodedBytes;this.dataDir=dataDir;this.clock=clock;this.fault=fault;this.#definitions=definitions;this.registry=definitions.registry;this.mode='foundation';
+  }
   async #open({inspectSoftware,inspectionAdapterDigest,inspectionHostRef,monotonic,bootId}) {
-    const file=await privateDatabaseFile(this.dataDir);let db=new DatabaseSync(file,{timeout:2000,allowExtension:false,readOnly:true});this.#db=db;
+    const file=await privateDatabaseFile(this.dataDir);this.#databaseIdentity=await metadataWitness(file,{directory:true});let db=new DatabaseSync(file,{timeout:2000,allowExtension:false,readOnly:true});this.#db=db;
     const version=db.prepare('PRAGMA user_version').get().user_version,application=db.prepare('PRAGMA application_id').get().application_id,tables=db.prepare("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all();
     if(version===2&&application===APP_ID){db.close();this.#db=null;this.legacy=new ObjectStore({dataDir:this.dataDir,registry:this.registry,readOnly:true});this.mode='legacy-read-only';return;}
     if(application!==APP_ID&&(application!==0||tables.length)||![0,5].includes(version))reject('repository_migration_required',409);
@@ -41,16 +50,17 @@ export class HubRepository {
     }
     const actual=db.prepare('SELECT manifest_sha256 FROM hub_definition_sets WHERE id=?').get(this.definitionSetId);if(actual?.manifest_sha256!==manifest.ref.artifact.sha256)reject('definition_migration_required',503);
     for(const resource of this.#definitions.extensions?.resources.values()||[]){const e=this.#representations.encodeBytes(resource.bytes,'definitions',resource.kind==='ontology-module'?'jsonld':'json');this.#extensionEncoded.push(e);this.#extensionPins.push({kind:resource.kind,id:resource.id,file:e.ref});}
-    await this.#representations.read(manifest.ref);this.settingsId=db.prepare('SELECT repository_id FROM hub_store_state').get().repository_id+'/settings';this.#validate=createVersionValidator(this.#definitions,[...this.#pins,...this.#extensionPins]);
+    for(const resource of this.#definitions.requestInboxes.resources.values()){const e=this.#representations.encodeBytes(resource.bytes,'definitions','json');this.#inboxEncoded.push(e);this.#inboxPins.push({kind:resource.kind,id:resource.id,file:e.ref});}
+    this.#definitionRefs=[manifest.ref,...this.#pins.map(p=>p.file)];await this.#representations.read(manifest.ref);this.#repositoryId=db.prepare('SELECT repository_id FROM hub_store_state').get().repository_id;this.settingsId=this.#repositoryId+'/settings';this.#validate=createVersionValidator(this.#definitions,[...this.#pins,...this.#extensionPins,...this.#inboxPins]);
     this.configureInspection({inspectSoftware,inspectionAdapterDigest,inspectionHostRef,monotonic,bootId});
     await this.#read();
   }
   configureInspection({inspectSoftware,inspectionAdapterDigest,inspectionHostRef,monotonic,bootId}) {
-    this.#authority=inspectionAuthority({lookup:async(id,role,revision)=>{const {validation,snapshot}=await this.#read();const e=validation.entries.get(revision?key(id,revision):validation.selected.get(id)),v=e?.views.get(role);if(!v)reject('inspection_version_mismatch',422);return {version:{objectId:id,objectRevision:e.object.objectRevision},value:v.value,referenceBindings:snapshot.referenceBindings.filter(b=>b.ownerKind==='object'&&b.ownerRef===id&&b.ownerRevision===e.object.objectRevision)};},inspectSoftware,adapterDigest:inspectionAdapterDigest,localHostRef:inspectionHostRef,validateProof:this.#definitions.ajv.compile({$ref:this.#definitions.schema.$id+'#/$defs/InspectionProof'}),clock:this.clock,monotonic,bootId});this.inspections=this.#authority.facade;
+    this.#authority=inspectionAuthority({readSnapshot:()=>this.#read('application'),lookup:async(id,role,revision,context)=>{const {validation,snapshot}=context||await this.#read('application');const e=validation.entries.get(revision?key(id,revision):validation.selected.get(id)),v=e?.views.get(role);if(!v)reject('inspection_version_mismatch',422);return {version:{objectId:id,objectRevision:e.object.objectRevision},value:v.value,referenceBindings:snapshot.referenceBindings.filter(b=>b.ownerKind==='object'&&b.ownerRef===id&&b.ownerRevision===e.object.objectRevision)};},inspectSoftware,adapterDigest:inspectionAdapterDigest,localHostRef:inspectionHostRef,validateProof:this.#definitions.ajv.compile({$ref:this.#definitions.schema.$id+'#/$defs/InspectionProof'}),clock:this.clock,monotonic,bootId});this.inspections=this.#authority.facade;
   }
   #insertFiles(encoded){for(const e of encoded)this.#db.prepare('INSERT OR IGNORE INTO hub_files VALUES(?,?,?,?)').run(e.ref.artifact.sha256,e.ref.storageKey,e.ref.artifact.byteLength,e.ref.artifact.mediaType);}
-  #assertWrite(){if(this.#closed)reject('repository_closed',503);if(this.mode!=='foundation')reject('repository_migration_required',409);}
-  #state(){return captureState(this.#db,this.#pins);}
+  #assertWrite(){if(this.#closed)reject('repository_closed',503);if(this.#storageUncertain)reject('repository_storage_changed',503);if(this.mode!=='foundation')reject('repository_migration_required',409);}
+  #state(){return timeEntrySync('repository.sqliteCapture',()=>captureState(this.#db,this.#pins));}
   #trusted(state) {
     const objects=new Map(),units=new Map(),inspections=new Map(),references=new Map(),documents=new Map();
     for(const commit of state.commits){const manifest=commit.result.manifest;
@@ -64,23 +74,134 @@ export class HubRepository {
   }
   async #validateState(state,encoded=[]) {
     for(const o of state.objects)if(o.definitionSetId&&o.definitionSetId!==this.definitionSetId)reject('definition_migration_required',503);
-    const readCache=new Map(),pending=new Map(encoded.map(e=>[e.ref.storageKey,e])),trusted=this.#trusted(state),snapshot=snapshotFrom(state,this.#definitions,this.settingsId);
+    const representationWitness=[],readCache=new Map(),pending=new Map(encoded.map(e=>[e.ref.storageKey,e])),trusted=timeEntrySync('repository.commitHistory',()=>this.#trusted(state)),snapshot=snapshotFrom(state,this.#definitions,this.settingsId);
     if(trusted.objects.size!==state.objects.length||trusted.units.size!==state.units.length||trusted.inspections.size!==state.inspections.length)reject('repository_commit_incomplete',503);
     const ordered=(values,id)=>[...values].sort((a,b)=>a[id].localeCompare(b[id]));if(stableJSON(ordered(trusted.selection.objects,'objectId'))!==stableJSON(ordered(state.selectedObjects,'objectId'))||stableJSON(ordered(trusted.selection.units,'id'))!==stableJSON(ordered(state.selectedUnits,'id')))reject('selection_commit_mismatch',503);
     if(trusted.documents.size!==state.documents.length)reject('application_document_integrity',503);for(const d of state.documents){if(trusted.documents.get(d.key)!==sha256(stableJSON(d))||d.sha256!==sha256(stableJSON(d.value)))reject('application_document_integrity',503);}
     for(const r of state.inspections)if(trusted.inspections.get(r.proof.id)!==sha256(stableJSON(r)))reject('inspection_commit_mismatch',503);
     for(const r of state.referenceBindings)if(trusted.references.get(stableJSON([r.ownerKind,r.ownerRef,r.ownerRevision,r.field,r.targetRef]))!==stableJSON(r))reject('reference_commit_mismatch',503);
-    const readObject=async ref=>{const cacheKey=stableJSON(ref);if(!readCache.has(cacheKey))readCache.set(cacheKey,(async()=>{const p=pending.get(ref.storageKey);if(p){if(stableJSON(p.ref)!==stableJSON(ref))reject('representation_integrity_mismatch',422);return JSON.parse(p.bytes);}return this.#representations.read(ref);})());return readCache.get(cacheKey);};
-    const validation=await this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units});return {snapshot,validation};
+    const readObject=async ref=>{const cacheKey=stableJSON(ref);if(!readCache.has(cacheKey))readCache.set(cacheKey,(async()=>{const p=pending.get(ref.storageKey);if(p){if(stableJSON(p.ref)!==stableJSON(ref))reject('representation_integrity_mismatch',422);return JSON.parse(p.bytes);}return this.#representations.read(ref,{verified:files=>representationWitness.push(...files)});})());return readCache.get(cacheKey);};
+    await Promise.all(this.#definitionRefs.map(readObject));
+    const validation=await timeEntry('repository.graphValidation',()=>this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units}));timeEntrySync('repository.requestValidation',()=>validateRequestsDocuments(state,validation,this.#definitions));const documents=new Map(await Promise.all(state.objects.map(async o=>[o.jsonldFile.artifact.sha256,await readObject(o.jsonldFile)])));return {snapshot,validation,representationWitness,documents};
   }
-  async #read(){if(this.#closed)reject('repository_closed',503);const state=this.#state();return {...await this.#validateState(state),state};}
+  #invalidateReads(){this.#readEpoch++;this.#readCache=undefined;this.#readPending=undefined;this.#cacheStats.invalidations++;entryMeasure('repository.cacheInvalidated',entryNow());}
+  #assertReadable(){if(this.#closed)reject('repository_closed',503);if(this.#storageUncertain)reject('repository_storage_changed',503);}
+  #versionEqual(a,b){return stableJSON(a)===stableJSON(b);}
+  async #databaseWitness(){
+    try{await checkWitness({files:[this.#databaseIdentity]});}catch{this.#storageUncertain=true;this.#invalidateReads();reject('repository_storage_changed',503);}
+    const file=path.join(this.dataDir,'objects.sqlite');return Promise.all([metadataWitness(file),metadataWitness(file+'-wal',{optional:true})]);
+  }
+  async #storageFence(version,files){
+    this.#assertReadable();if(!this.#versionEqual(version,this.#entryVersion()))reject('repository_read_changed',409);
+    try{await checkWitness({files});}catch{
+      if(!this.#versionEqual(version,this.#entryVersion()))reject('repository_read_changed',409);
+      // Raw edits/replacement or a checkpoint outside this owner cannot be certified by its old SQLite page cache.
+      this.#storageUncertain=true;this.#invalidateReads();reject('repository_storage_changed',503);
+    }
+    this.#assertReadable();if(!this.#versionEqual(version,this.#entryVersion()))reject('repository_read_changed',409);
+  }
+  async #guardWrite(){
+    const version=this.#entryVersion(),files=await this.#databaseWitness();
+    if(this.#storageGuard&&this.#versionEqual(this.#storageGuard.version,version))await this.#storageFence(version,this.#storageGuard.files);
+    await this.#storageFence(version,files);return {version,files};
+  }
+  async #checkWriteFence(fence){try{await this.#storageFence(fence.version,fence.files);}catch(error){if(error.code==='repository_read_changed')reject('stale_generation',409);throw error;}}
+  #projectRead(read,kind){
+    if(kind==='complete')return read;
+    if(kind==='snapshot')return {generation:read.state.generation,snapshot:read.snapshot};
+    if(kind==='documents')return read.state.documents;
+    if(kind==='navigation')return {scope:'navigation',snapshot:Object.fromEntries(['hub','hosts','softwareDescriptors','sourceSnapshots','installations','profiles','services','connections','operations'].map(k=>[k,read.snapshot[k]])),state:{generation:read.state.generation,repositoryId:read.state.repositoryId,selectedObjects:read.state.selectedObjects,referenceBindings:read.state.referenceBindings,documents:read.state.documents.filter(d=>d.key==='setup')},objectVersions:new Set(read.validation.entries.keys())};
+    const {commits,...state}=read.state;
+    if(kind==='application')return {...read,state,scope:'application'};
+    if(kind==='objects')return {...read,state:{...state,commits:commits.map(c=>({committed_at:c.committed_at,result:{manifest:{objects:c.result.manifest.objects.map(o=>({id:o.id,objectRevision:o.objectRevision})),selection:c.result.manifest.selection}}}))}};
+    reject('invalid_read_scope',400);
+  }
+  async #buildRead(epoch){
+    return timeEntry('repository.validation',async()=>{
+      this.#cacheStats.validations++;const version=this.#entryVersion(),databaseWitness=await this.#databaseWitness();
+      if(this.#storageGuard&&this.#versionEqual(this.#storageGuard.version,version))await this.#storageFence(version,this.#storageGuard.files);
+      const state=this.#state();if(state.repositoryId!==this.#repositoryId)reject('repository_identity_changed',503);await this.fault('read-captured');
+      const read={...await this.#validateState(state),state};
+      read.representationWitness=[...new Map(read.representationWitness.map(w=>[w.path,w])).values()];
+      await this.fault('read-validated');
+      await checkWitness({files:read.representationWitness});await this.#storageFence(version,databaseWitness);
+      if(epoch!==this.#readEpoch)reject('repository_read_changed',409);
+      this.#storageGuard={version,files:databaseWitness};
+      if(this.#cacheEnabled){
+        const variants={};let decodedBytes=0;
+        for(const kind of ['complete','application','snapshot','documents','objects','navigation']){
+          const raw=timeEntrySync('repository.snapshotEncode',()=>serialize(this.#projectRead(read,kind)));decodedBytes+=raw.length;
+          if(decodedBytes>this.#decodedLimit)break;
+          variants[kind]={rawBytes:raw.length,bytes:raw.length>65536?timeEntrySync('repository.snapshotPack',()=>deflateRawSync(raw,{level:1})):raw,packed:raw.length>65536};
+        }
+        const metadataBytes=serialize({version,databaseWitness,witness:read.representationWitness}).length,bytes=Object.values(variants).reduce((n,v)=>n+v.bytes.length,metadataBytes);
+        if(bytes<=this.#cacheLimit&&decodedBytes<=this.#decodedLimit&&Object.keys(variants).length===6){
+          this.#readCache={variants,bytes,decodedBytes,version,databaseWitness,witness:read.representationWitness,epoch,identity:'validated-snapshot.v1|'+this.#repositoryId+'|'+this.definitionSetId};
+          this.#cacheStats.peakBytes=Math.max(this.#cacheStats.peakBytes,bytes);entryMeasure('repository.cacheStored',entryNow(),{bytes});
+          return {variants,version,epoch};
+        }
+        this.#cacheStats.bypasses++;entryMeasure('repository.cacheBypassed',entryNow(),{bytes});
+      }
+      return {read,version,epoch};
+    });
+  }
+  async #resolveRead(epoch){
+    this.#assertReadable();const cached=this.#cacheEnabled&&this.#readCache;
+    if(cached&&cached.identity==='validated-snapshot.v1|'+this.#repositoryId+'|'+this.definitionSetId&&this.#versionEqual(cached.version,this.#entryVersion())){
+      await this.#storageFence(cached.version,cached.databaseWitness);
+      try{await checkWitness({files:cached.witness});}catch{if(epoch===this.#readEpoch)this.#invalidateReads();reject('repository_read_changed',409);}
+      await this.#storageFence(cached.version,cached.databaseWitness);
+      if(epoch!==this.#readEpoch)reject('repository_read_changed',409);
+      this.#cacheStats.hits++;entryMeasure('repository.cacheHit',entryNow());return {variants:cached.variants,version:cached.version,epoch};
+    }
+    if(cached){if(epoch===this.#readEpoch)this.#invalidateReads();reject('repository_read_changed',409);}
+    this.#cacheStats.misses++;entryMeasure('repository.cacheMiss',entryNow());return this.#buildRead(epoch);
+  }
+  async #read(kind='complete'){return timeEntry('repository.read',async()=>{
+    if(!['complete','application','snapshot','documents','objects','navigation'].includes(kind))reject('invalid_read_scope',400);
+    for(let attempt=0;attempt<3;attempt++){
+      this.#assertReadable();let pending=this.#cacheEnabled&&this.#readPending;
+      if(pending){this.#cacheStats.coalesced++;entryMeasure('repository.cacheCoalesced',entryNow());}
+      else{
+        const epoch=this.#readEpoch,promise=this.#resolveRead(epoch);pending={epoch,promise};this.#activeReads.add(promise);if(this.#cacheEnabled)this.#readPending=pending;
+        const clean=()=>{this.#activeReads.delete(promise);if(this.#readPending===pending)this.#readPending=undefined;};promise.then(clean,clean);
+      }
+      try{
+        const result=await pending.promise;this.#assertReadable();
+        if(result.epoch!==this.#readEpoch||!this.#versionEqual(result.version,this.#entryVersion()))reject('repository_read_changed',409);
+        return timeEntrySync('repository.snapshotClone',()=>{if(!result.variants)return structuredClone(this.#projectRead(result.read,kind));const v=result.variants[kind];return deserialize(v.packed?inflateRawSync(v.bytes,{maxOutputLength:v.rawBytes}):v.bytes);});
+      }catch(error){
+        if(error.code!=='repository_read_changed')throw error;
+        if(pending.epoch===this.#readEpoch)this.#invalidateReads();entryMeasure('repository.cacheSuperseded',entryNow());
+      }
+    }
+    reject('repository_read_busy',409);
+  });}
+  readCacheStatus(){return {enabled:this.#cacheEnabled,entries:this.#readCache?1:0,bytes:this.#readCache?.bytes||0,maxBytes:this.#cacheLimit,decodedBytes:this.#readCache?.decodedBytes||0,maxDecodedBytes:this.#decodedLimit,...this.#cacheStats};}
+  /** Entry-only validated read lease. Ordinary repository readers never use this optimization. */
+  #entryVersion(){return {generation:this.generation(),dataVersion:this.#db.prepare('PRAGMA data_version').get().data_version,changes:this.#db.prepare('SELECT total_changes() AS n').get().n,schemaVersion:this.#db.prepare('PRAGMA schema_version').get().schema_version};}
+  #sameEntryVersion(expected){if(stableJSON(this.#entryVersion())!==stableJSON(expected))reject('entry_repository_changed',409);}
+  async prepareEntryLease(){
+    const version=this.#entryVersion(),file=path.join(this.dataDir,'objects.sqlite');
+    await checkWitness({files:[this.#databaseIdentity]});
+    const databaseWitness=await Promise.all([metadataWitness(file),metadataWitness(file+'-wal',{optional:true})]);
+    const read=await this.#read('application');this.#sameEntryVersion(version);await checkWitness({files:databaseWitness});this.#sameEntryVersion(version);
+    const lease={};this.#entryLeases.set(lease,{read,version,databaseWitness});return {lease,read};
+  }
+  async checkEntryLease(lease){return timeEntry('repository.entryFence',async()=>{
+    const saved=this.#entryLeases.get(lease);if(!saved)reject('entry_preparation_unknown',409);
+    this.#sameEntryVersion(saved.version);
+    await checkWitness({files:[...saved.databaseWitness,...saved.read.representationWitness]});
+    this.#sameEntryVersion(saved.version);return saved.read;
+  });}
   generation(){return this.legacy?null:this.#db.prepare('SELECT generation FROM hub_store_state').get().generation;}
-  async readSnapshot(){if(this.legacy)reject('repository_migration_required',409);const {snapshot,state}=await this.#read();return {generation:state.generation,snapshot};}
+  async readSnapshot(){if(this.legacy)reject('repository_migration_required',409);return this.#read('snapshot');}
   commitBatch(batch){return this.#serialize(()=>this.#execute(batch));}
-  #serialize(fn){const result=this.#queue.then(fn);this.#queue=result.catch(()=>{});return result;}
+  #serialize(fn){const at=entryNow();const result=this.#queue.then(()=>{entryDuration('queue.repository',at);return fn();});this.#queue=result.catch(()=>{});return result;}
   #replay(id,digest,operation=false){const old=this.#db.prepare('SELECT * FROM hub_commits WHERE idempotency_key=?').get(id);if(!old)return null;if(old.request_sha256!==digest)reject('idempotency_conflict',409);const saved=JSON.parse(old.result_json);return {...(operation?saved.operation:saved.result),replayed:true};}
   async #execute(input,{digest=sha256(stableJSON(input)),operation=null,migrationPermit=null}={}) {
     this.#assertWrite();if(!this.#definitions.validateBatch(input))reject('invalid_repository_batch',422,{errors:this.#definitions.validateBatch.errors.map(e=>({path:e.instancePath,keyword:e.keyword,message:e.message})).slice(-20)});if(Buffer.byteLength(stableJSON(input))>8*1024**2)reject('invalid_repository_batch',422);
+    const writeFence=await this.#guardWrite();
     const replay=this.#replay(input.idempotencyKey,digest,!!operation);if(replay)return replay;
     for(const write of input.inspectionWrites)this.#authority.authorize(write);
     const migrating=migrationPermit!==null&&migrationPermit===this.#migrationPermit;
@@ -96,7 +217,12 @@ export class HubRepository {
     const futureUnits=[...state.units,...preparedUnits.map(({canonical,...u})=>u)];
     for(const o of batch.objectWrites){if(objectWrites.has(o.id))reject('duplicate_object_write',422);const expected=oldSelected.get(o.id)||0;if(expected!==o.expectedRevision||o.objectRevision!==(migrating&&!expected?o.legacyOrigin?.sourceRevision:expected+1))reject('stale_object_revision',409);if(!expected&&state.objects.some(v=>v.id===o.id))reject('object_identity_exists',409);if(o.definitionSetId!==this.definitionSetId)reject('definition_untrusted',422);if(expected&&objectRecords.get(key(o.id,expected)).legacyReadOnly)reject('legacy_read_only',409);objectWrites.set(o.id,o);
       const unit=futureUnits.find(u=>u.id===o.atomicUnit.id&&u.revision===o.atomicUnit.revision);if(!unit||!unit.members.includes(o.id))reject('unit_incomplete',422);
-      const e=this.#representations.encode(o.bindings,'bindings');encoded.push(e);const ext=this.#definitions.extensions,extended=o.bindings.bindings.some(b=>ext?.ownership.extensionRoles.some(role=>ext.ownership.records[role].projection===b.profile)),owner=extended?ext.ownership:this.#definitions.ownership,refs=extended?[...this.#pins,...this.#extensionPins]:this.#pins,recognized=o.bindings.bindings.some(b=>Object.values(owner.records).some(m=>m.projection===b.profile)),mappingRef=o.mappingRef||(recognized?{id:owner.id,sha256:refs.find(p=>p.kind==='field-mapping'&&p.id===owner.id).file.artifact.sha256}:undefined);if(extended)for(const file of this.#extensionEncoded)if(!encoded.some(e=>e.ref.storageKey===file.ref.storageKey))encoded.push(file);
+      const e=this.#representations.encode(o.bindings,'bindings');encoded.push(e);const ext=this.#definitions.extensions,inbox=this.#definitions.requestInboxes;
+      const extended=o.bindings.bindings.some(b=>ext?.ownership.extensionRoles.some(role=>ext.ownership.records[role].projection===b.profile)),isInbox=o.bindings.bindings.some(b=>inbox.ownership.records.RequestInbox.projection===b.profile);
+      if(extended&&isInbox)reject('incompatible_profile_mappings',422);
+      const owner=isInbox?inbox.ownership:extended?ext.ownership:this.#definitions.ownership,extraPins=isInbox?this.#inboxPins:extended?this.#extensionPins:[],extraEncoded=isInbox?this.#inboxEncoded:extended?this.#extensionEncoded:[];
+      const refs=[...this.#pins,...extraPins],recognized=o.bindings.bindings.some(b=>Object.values(owner.records).some(m=>m.projection===b.profile)),mappingRef=o.mappingRef||(recognized?{id:owner.id,sha256:refs.find(p=>p.kind==='field-mapping'&&p.id===owner.id).file.artifact.sha256}:undefined);
+      for(const file of extraEncoded)if(!encoded.some(e=>e.ref.storageKey===file.ref.storageKey))encoded.push(file);
       preparedObjects.push({id:o.id,objectRevision:o.objectRevision,atomicUnit:o.atomicUnit,admission:o.admission,types:o.types,...(o.legacyReadOnly?{legacyReadOnly:true}:{}),...(o.legacyOrigin?{legacyOrigin:o.legacyOrigin}:{}),jsonldFile:unit.jsonldFile,bindingsFile:e.ref,definitions:refs,...(mappingRef?{mappingRef}:{}),definitionSetId:this.definitionSetId});
     }
     for(const u of preparedUnits)for(const id of u.members){const o=objectWrites.get(id);if(!o||o.atomicUnit.id!==u.id||o.atomicUnit.revision!==u.revision)reject('unit_incomplete',422);}
@@ -123,9 +249,9 @@ export class HubRepository {
     const liveAppOwners=new Set(next.rows.map(r=>r.value.id+'|'+r.value.revision));next.referenceBindings=next.referenceBindings.filter(b=>b.ownerKind==='object'||liveAppOwners.has(b.ownerRef+'|'+b.ownerRevision));next.referenceBindings.push(...batch.referenceBindings);
     const commitId='urn:zenith:hub:commit:'+randomUUID(),result={commitId,generation:state.generation+1,objectVersions:preparedObjects.map(o=>({objectId:o.id,objectRevision:o.objectRevision})),recordRevisions:appWrites.map(w=>({kind:w.kind,id:w.value.id,revision:w.value.revision})),replayed:false};
     const manifest={objects:preparedObjects,units:preparedUnits.map(({canonical,...u})=>u),inspections:batch.inspectionWrites,documents:documentWrites,referenceBindings:batch.referenceBindings,selection:{objects:next.selectedObjects,units:next.selectedUnits}},saved={result,operation,manifest};next.commits.push({result:saved});
-    await this.#validateState(next,encoded);await this.#representations.publish(encoded);await this.fault('before-database');
-    this.#db.exec('BEGIN IMMEDIATE');let committed=false;
-    try{const again=this.#replay(batch.idempotencyKey,digest,!!operation);if(again){this.#db.exec('ROLLBACK');return again;}if(this.generation()!==batch.expectedGeneration)reject('stale_generation',409);for(const write of input.inspectionWrites)this.#authority.authorize(write);
+    await timeEntry('repository.validateWrite',()=>this.#validateState(next,encoded));await timeEntry('persistence.representations',()=>this.#representations.publish(encoded));await this.fault('before-database');await this.#checkWriteFence(writeFence);
+    const persistenceAt=entryNow();this.#db.exec('BEGIN IMMEDIATE');let committed=false;
+    try{if(!this.#versionEqual(writeFence.version,this.#entryVersion()))reject('stale_generation',409);const again=this.#replay(batch.idempotencyKey,digest,!!operation);if(again){this.#db.exec('ROLLBACK');return again;}if(this.generation()!==batch.expectedGeneration)reject('stale_generation',409);for(const write of input.inspectionWrites)this.#authority.authorize(write);
       this.#db.prepare('INSERT INTO hub_commits VALUES(?,?,?,?,?,?)').run(commitId,batch.idempotencyKey,digest,result.generation,JSON.stringify(saved),new Date(this.clock()).toISOString());this.#insertFiles(encoded);
       for(const o of preparedObjects)this.#db.prepare('INSERT OR IGNORE INTO hub_object_identities VALUES(?)').run(o.id);
       for(const u of preparedUnits){this.#db.prepare('INSERT INTO hub_rdf_unit_versions VALUES(?,?,?,?,?,?)').run(u.id,u.revision,u.semanticSha256,u.jsonldFile.artifact.sha256,u.canonical,commitId);for(const id of u.members)this.#db.prepare('INSERT INTO hub_rdf_unit_members VALUES(?,?,?)').run(u.id,u.revision,id);this.#indexUnit(u,u.canonical);}
@@ -139,21 +265,21 @@ export class HubRepository {
       for(const row of appWrites)persistApplicationRow(this.#db,row,this.#definitions.ownership);
       for(const b of batch.referenceBindings)this.#db.prepare('INSERT INTO hub_reference_bindings VALUES(?,?,?,?,?,?,?)').run(b.ownerKind,b.ownerRef,b.ownerRevision,b.field,b.targetRef,b.mode,b.objectRevision??null);
       this.#db.exec('DELETE FROM hub_software_keys');for(const o of next.selectedObjects){const entry=next.objects.find(v=>v.id===o.objectId&&v.objectRevision===o.objectRevision),write=objectWrites.get(o.objectId);const bindings=write?.bindings.bindings||this.#db.prepare('SELECT value_json,profile_id FROM hub_profile_values WHERE object_id=? AND object_revision=?').all(o.objectId,o.objectRevision).map(r=>({profile:r.profile_id,value:JSON.parse(r.value_json)}));const descriptor=bindings.find(b=>b.profile===this.#definitions.ownership.records.SoftwareDescriptor.projection);if(descriptor)this.#db.prepare('INSERT INTO hub_software_keys VALUES(?,?)').run(descriptor.value.key,entry.id);}
-      this.#db.prepare('UPDATE hub_store_state SET generation=? WHERE singleton=1').run(result.generation);this.#trip('database-write');if(this.#db.prepare('PRAGMA foreign_key_check').all().length)reject('repository_integrity_failure',503);this.#db.exec('COMMIT');committed=true;
+      this.#db.prepare('UPDATE hub_store_state SET generation=? WHERE singleton=1').run(result.generation);this.#trip('database-write');if(this.#db.prepare('PRAGMA foreign_key_check').all().length)reject('repository_integrity_failure',503);this.#db.exec('COMMIT');committed=true;this.#invalidateReads();
       await this.fault('database-commit');await this.fault('acknowledgement');return operation||result;
-    }catch(e){if(!committed)this.#db.exec('ROLLBACK');throw e;}
+    }catch(e){if(!committed)this.#db.exec('ROLLBACK');throw e;}finally{if(!committed)this.#invalidateReads();entryDuration('persistence.sqlite',persistenceAt);}
   }
   #indexUnit(unit,canonical) {
     const scope='u'+sha256(unitKey(unit))+'_',spelling=t=>t.termType==='BlankNode'?'_:'+scope+t.value:t.value;
     for(const q of rdf.NQuads.parse(canonical))if(q.object.termType!=='Literal')this.#db.prepare('INSERT OR IGNORE INTO hub_rdf_links VALUES(?,?,?,?,?,?)').run(unit.id,unit.revision,spelling(q.subject),q.predicate.value,spelling(q.object),spelling(q.graph));
   }
   rebuildIndexes(){return this.#serialize(async()=>{
-    this.#assertWrite();const state=this.#state(),trusted=this.#trusted(state);
+    this.#assertWrite();const writeFence=await this.#guardWrite(),state=this.#state(),trusted=this.#trusted(state);
     // Reconstruct cache types from the committed manifest, then verify authoritative files independently.
     for(const o of state.objects){const original=trusted.objects.get(key(o.id,o.objectRevision));if(!original)reject('repository_integrity_failure',503);o.types=original.types;}
     const {validation}=await this.#validateState(state);
-    this.#db.exec('BEGIN IMMEDIATE');try{
-      if(this.generation()!==state.generation)reject('stale_generation',409);
+    await this.#checkWriteFence(writeFence);this.#db.exec('BEGIN IMMEDIATE');try{
+      if(!this.#versionEqual(writeFence.version,this.#entryVersion())||this.generation()!==state.generation)reject('stale_generation',409);
       this.#db.exec('DELETE FROM hub_projections; DELETE FROM hub_profile_values; DELETE FROM hub_object_type_history; DELETE FROM hub_rdf_links; DELETE FROM hub_software_keys;');
       for(const e of validation.entries.values()){
         for(const type of e.object.types)this.#db.prepare('INSERT INTO hub_object_type_history VALUES(?,?,?)').run(e.object.id,e.object.objectRevision,type);
@@ -164,7 +290,7 @@ export class HubRepository {
       for(const row of state.rows)persistApplicationRow(this.#db,row,this.#definitions.ownership);
       if(this.#db.prepare('PRAGMA foreign_key_check').all().length)reject('repository_integrity_failure',503);
       this.#db.exec('COMMIT');return {rebuilt:true,generation:state.generation};
-    }catch(e){this.#db.exec('ROLLBACK');throw e;}
+    }catch(e){this.#db.exec('ROLLBACK');throw e;}finally{this.#invalidateReads();}
   });}
   #trip(point){const result=this.fault(point);if(result?.then)reject('asynchronous_transaction_hook',500);}
   #persistInspections(records,commitId){for(const {proof:p,association}of records){const columns={id:p.id,software_id:p.softwareVersion.objectId,software_revision:p.softwareVersion.objectRevision,host_id:p.hostVersion.objectId,host_revision:p.hostVersion.objectRevision,source_id:p.sourceVersion?.objectId||null,source_revision:p.sourceVersion?.objectRevision||null,build_id:p.buildVersion?.objectId||null,build_revision:p.buildVersion?.objectRevision||null,subject_kind:p.subject.kind,candidate_id:p.subject.candidateId||null,copy_identity:p.subject.copyIdentity||null,inspected_installation_id:p.subject.installationVersion?.objectId||null,inspected_installation_revision:p.subject.installationVersion?.objectRevision||null,fingerprint_sha256:p.fingerprint.sha256||null,scope_key:p.scope.key,scope_complete:Number(p.scope.complete),observed_at:p.observedAt,valid_until:p.validUntil,boot_id:p.bootId,adapter_digest:p.adapterDigest,state:p.state,reasons_json:JSON.stringify(p.reasons),proof_json:JSON.stringify(p),proof_sha256:sha256(stableJSON(p)),commit_id:commitId};this.#db.prepare('INSERT OR IGNORE INTO hub_inspections('+Object.keys(columns).join(',')+') VALUES('+Object.keys(columns).map(()=>'?').join(',')+')').run(...Object.values(columns));if(association)this.#db.prepare('INSERT OR IGNORE INTO hub_inspection_associations VALUES(?,?,?,?)').run(p.id,association.objectId,association.objectRevision,commitId);}}
@@ -221,20 +347,21 @@ export class HubRepository {
   });}
 
   get definitions(){return this.#definitions;}
-  async applicationState(){return this.#read();}
-  async readApplicationDocument(id){const {state}=await this.#read();const d=state.documents.find(v=>v.key===id);return d?structuredClone(d):null;}
-  async applicationDocuments(){return structuredClone((await this.#read()).state.documents);}
-  async get(id){if(!absoluteIRI(id))reject('invalid_object_id',400);if(this.legacy)return this.legacy.get(id);const read=await this.#read(),revision=read.validation.selected.get(id);if(!revision)reject('object_not_found',404);return this.#view(read.validation.entries.get(revision),read);}
-  async getVersion(id,revision){if(!absoluteIRI(id)||!Number.isSafeInteger(revision)||revision<1)reject('invalid_object_revision',400);if(this.legacy){const current=await this.legacy.get(id);if(current.revision!==revision)reject('historical_revision_unavailable',404);return current;}const read=await this.#read(),entry=read.validation.entries.get(key(id,revision));if(!entry)reject('object_not_found',404);return this.#view(entry,read,true);}
-  async #view(entry,{state},historical=false){const o=entry.object,commit=state.commits.find(c=>c.result.manifest.objects.some(v=>v.id===o.id&&v.objectRevision===o.objectRevision)),selection=historical?commit.result.manifest.selection.objects:state.selectedObjects,selected=new Map(selection.map(v=>[v.objectId,v.objectRevision])),members=state.units.find(u=>u.id===o.atomicUnit.id&&u.revision===o.atomicUnit.revision).members;
-    return {id:o.id,revision:o.objectRevision,objectRevision:o.objectRevision,types:o.types,admission:o.admission,invocation:this.registry.contractStatus(o.id,entry.file.bindings),atomicUnitVersion:o.atomicUnit,atomicUnit:members.map(id=>({id,revision:selected.get(id)})),projections:entry.file.bindings,jsonldFile:o.jsonldFile,bindingsFile:o.bindingsFile,definitions:o.definitions,updatedAt:commit.committed_at,referenceBindings:state.referenceBindings.filter(b=>b.ownerKind==='object'&&b.ownerRef===o.id&&b.ownerRevision===o.objectRevision),document:await this.#representations.read(o.jsonldFile),provenance:{source:'hub-repository',generation:state.generation,...(o.legacyOrigin?{legacy:o.legacyOrigin}:{})},validation:{typeRecognition:o.types.length?'asserted-types':'untyped-description',types:o.types.map(type=>({type,recognized:this.registry.types.has(type),...this.registry.types.get(type)})),invocationConformance:'not-assessed'}};}
+  async applicationState({scope='complete'}={}){if(!['complete','application'].includes(scope))reject('invalid_read_scope',400);return this.#read(scope);}
+  async readNavigationState(){return this.#read('navigation');}
+  async readApplicationDocument(id){const documents=await this.#read('documents');const d=documents.find(v=>v.key===id);return d?structuredClone(d):null;}
+  async applicationDocuments(){return this.#read('documents');}
+  async get(id){if(!absoluteIRI(id))reject('invalid_object_id',400);if(this.legacy)return this.legacy.get(id);const read=await this.#read('objects'),revision=read.validation.selected.get(id);if(!revision)reject('object_not_found',404);return this.#view(read.validation.entries.get(revision),read);}
+  async getVersion(id,revision){if(!absoluteIRI(id)||!Number.isSafeInteger(revision)||revision<1)reject('invalid_object_revision',400);if(this.legacy){const current=await this.legacy.get(id);if(current.revision!==revision)reject('historical_revision_unavailable',404);return current;}const read=await this.#read('objects'),entry=read.validation.entries.get(key(id,revision));if(!entry)reject('object_not_found',404);return this.#view(entry,read,true);}
+  async #view(entry,{state,documents},historical=false){const o=entry.object,commit=state.commits.find(c=>c.result.manifest.objects.some(v=>v.id===o.id&&v.objectRevision===o.objectRevision)),selection=historical?commit.result.manifest.selection.objects:state.selectedObjects,selected=new Map(selection.map(v=>[v.objectId,v.objectRevision])),members=state.units.find(u=>u.id===o.atomicUnit.id&&u.revision===o.atomicUnit.revision).members;
+    return {id:o.id,revision:o.objectRevision,objectRevision:o.objectRevision,types:o.types,admission:o.admission,invocation:this.registry.contractStatus(o.id,entry.file.bindings),atomicUnitVersion:o.atomicUnit,atomicUnit:members.map(id=>({id,revision:selected.get(id)})),projections:entry.file.bindings,jsonldFile:o.jsonldFile,bindingsFile:o.bindingsFile,definitions:o.definitions,updatedAt:commit.committed_at,referenceBindings:state.referenceBindings.filter(b=>b.ownerKind==='object'&&b.ownerRef===o.id&&b.ownerRevision===o.objectRevision),document:documents.get(o.jsonldFile.artifact.sha256),provenance:{source:'hub-repository',generation:state.generation,...(o.legacyOrigin?{legacy:o.legacyOrigin}:{})},validation:{typeRecognition:o.types.length?'asserted-types':'untyped-description',types:o.types.map(type=>({type,recognized:this.registry.types.has(type),...this.registry.types.get(type)})),invocationConformance:'not-assessed'}};}
   list(options={}){if(this.legacy)return this.legacy.list(options);const {type,after='',limit=100,includeSubclasses=false}=options;if(!Number.isInteger(limit)||limit<1||limit>1000||typeof after!=='string'||typeof includeSubclasses!=='boolean'||type!==undefined&&!absoluteIRI(type))reject('invalid_list_query',400);const types=type?(includeSubclasses?this.registry.moduleGraph.descendants(type):[type]):null;const rows=types?.length?this.#db.prepare('SELECT DISTINCT o.object_id AS id,o.object_revision AS revision FROM hub_current_objects o JOIN hub_object_type_history t ON t.object_id=o.object_id AND t.object_revision=o.object_revision WHERE t.type_iri IN ('+types.map(()=>'?').join(',')+') AND o.object_id>? ORDER BY o.object_id LIMIT ?').all(...types,after,limit+1):types?[]:this.#db.prepare('SELECT object_id AS id,object_revision AS revision FROM hub_current_objects WHERE object_id>? ORDER BY object_id LIMIT ?').all(after,limit+1);return {items:rows.slice(0,limit),next:rows.length>limit?rows[limit-1].id:null,...(includeSubclasses?{typeExpansion:'bounded-rdfs-subClassOf'}:{})};}
-  async exportDocument(selection={}){if(this.legacy)return this.legacy.exportDocument(selection);const read=await this.#read(),model=readModel(read.snapshot,read.validation,this.registry);try{return await model.exportDocument(selection);}finally{model.close();}}
+  async exportDocument(selection={}){if(this.legacy)return this.legacy.exportDocument(selection);const read=await this.#read('objects'),model=readModel(read.snapshot,read.validation,this.registry);try{return await model.exportDocument(selection);}finally{model.close();}}
   row(id){if(this.legacy)return this.legacy.row(id);const row=this.#db.prepare('SELECT * FROM hub_current_objects WHERE object_id=?').get(id);if(!row)return undefined;return {id,revision:row.object_revision,profiles:JSON.stringify(this.#db.prepare('SELECT profile_id,value_json FROM hub_profile_values WHERE object_id=? AND object_revision=?').all(id,row.object_revision).map(r=>({profile:r.profile_id,value:JSON.parse(r.value_json)})))};}
   admission(id){return this.legacy?this.legacy.admission(id):this.#db.prepare('SELECT v.admission FROM hub_current_objects h JOIN hub_object_versions v ON v.object_id=h.object_id AND v.object_revision=h.object_revision WHERE h.object_id=?').get(id)?.admission||'observation';}
   async exportBundle(selection){return exportBundle(this,selection);}
   async importBundle(bundle,options){return importBundle(this,bundle,options);}
-  async relationships(options){if(this.legacy)return this.legacy.relationships(options);const r=await this.#read(),model=readModel(r.snapshot,r.validation,this.registry);try{return model.relationships(options);}finally{model.close();}}
-  async connected(options){if(this.legacy)return this.legacy.connected(options);const r=await this.#read(),model=readModel(r.snapshot,r.validation,this.registry);try{return model.connected(options);}finally{model.close();}}
-  async close(){if(this.#closed)return;this.#closed=true;await this.#queue;this.legacy?.close();this.#db?.close();this.#db=null;}
+  async relationships(options){if(this.legacy)return this.legacy.relationships(options);const r=await this.#read('objects'),model=readModel(r.snapshot,r.validation,this.registry);try{return model.relationships(options);}finally{model.close();}}
+  async connected(options){if(this.legacy)return this.legacy.connected(options);const r=await this.#read('objects'),model=readModel(r.snapshot,r.validation,this.registry);try{return model.connected(options);}finally{model.close();}}
+  close(){if(this.#closing)return this.#closing;this.#closed=true;this.#invalidateReads();this.#closing=(async()=>{await this.#queue;await Promise.allSettled([...this.#activeReads]);this.#storageGuard=undefined;this.#entryLeases=new WeakMap();await this.legacy?.close();this.#db?.close();this.#db=null;})();return this.#closing;}
 }

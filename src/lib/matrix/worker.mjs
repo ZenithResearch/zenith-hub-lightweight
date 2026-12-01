@@ -11,10 +11,13 @@ process.on('message',message=>{
    let value;if(message.operation==='init')engine=await createSdkEngine({...message.args,request});
    else if(message.operation==='close'){process.send({kind:'result',id:message.id,value:null},()=>process.exit(0));return;}
    else if(message.operation==='sync')value=await engine.sync();
+   else if(message.operation==='requestRoomKey')value=await engine.requestRoomKey(message.args);
+   else if(message.operation==='devices')value=await engine.devices();
+   else if(message.operation==='deviceAction')value=await engine.deviceAction(message.args);
    else if(message.operation==='decrypt')value=await engine.decrypt(message.args.event,message.args.roomId);
    else if(message.operation==='encrypt')value=await engine.encrypt(message.args.roomId,message.args.body);
    else throw Error('matrix_chat_invalid_operation');
    process.send({kind:'result',id:message.id,value:value??null});
-  }catch(e){process.send({kind:'result',id:message.id,error:e.code?.startsWith('matrix_chat_')?e.code:'matrix_chat_crypto_unavailable'},()=>{if(message.operation==='init')process.exit(1);});}
+  }catch(e){process.send({kind:'result',id:message.id,error:/^matrix_chat_[a-z_]+$/.test(e.code||e.message||'')?(e.code||e.message):'matrix_chat_crypto_unavailable'},()=>{if(message.operation==='init')process.exit(1);});}
  });
 });

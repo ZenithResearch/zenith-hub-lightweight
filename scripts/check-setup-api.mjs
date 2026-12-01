@@ -34,6 +34,7 @@ const child = spawn(
       ZENITH_LOCAL_OPERATOR: "1",
       ZENITH_GUIDED_SETUP: "1",
       ZENITH_HUB_SETUP_DIR: destination,
+      ZENITH_HUB_APPLICATION_DB: "0",
       ZENITH_SETUP_PYTHON: "/definitely-absent/setup-python",
       ZENITH_HUB_DATA_DIR: path.join(root, "objects"),
       ZENITH_PROCESS_PROFILE: "installation",

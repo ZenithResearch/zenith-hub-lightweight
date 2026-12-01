@@ -3,7 +3,7 @@ import {HubSettingsPage} from "@/components/hub/YourHubPage";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Settings & configuration | Zenith Hub",
+  title: "Configuration & settings | Zenith Hub",
   description: "Apps, service connections and Hub configuration.",
 };
 

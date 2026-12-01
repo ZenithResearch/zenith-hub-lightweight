@@ -1,0 +1,52 @@
+{
+  "schema": "zenith.matrix-messaging-qualification.v1",
+  "date": "2026-11-26",
+  "platform": "darwin-arm64",
+  "node": "26.8.2",
+  "bindingSourceCommit": "06dc09269e67ac3c059fb233f5d533b2c510f991",
+  "cryptoVersion": "0.19.1",
+  "candidate": {
+    "bytes": 58755328,
+    "sha256": "581141bf0f6bfdca35ab37187633b3d84174d1924c79341935f0ea63976b11f1",
+    "sourceInputs": {
+      "native/matrix-verification/extension.rs": "6ff85b092f92b8a54dd818ded3e394522a53697230872a1541e6f03347103701",
+      "scripts/build-matrix-verification.py": "c9f77b4ff1448f68e7cd267e80240b56ed554be6a12e7e4ab8b53b2f54ff55b1"
+    }
+  },
+  "checks": {
+    "matrixCandidate": {
+      "passed": 49,
+      "failed": 0,
+      "skipped": 0
+    },
+    "strengthenedNativeAssertions": {
+      "passed": 2,
+      "failed": 0
+    },
+    "setup": {
+      "passed": 115,
+      "failed": 0
+    },
+    "hub": {
+      "passed": 50,
+      "failed": 0,
+      "skipped": 1,
+      "skipReason": "offline macOS Runtime wheel closures unavailable"
+    },
+    "hubTypecheck": "passed",
+    "sharedUiBuild": "passed",
+    "sourceProvenance": "passed",
+    "productionWebpackBuild": "passed"
+  },
+  "liveAccountsUsed": false,
+  "liveKeyStoresOpenedWithCandidate": false,
+  "installedDefaultChanged": false,
+  "releaseQualified": false,
+  "remaining": [
+    "real Element/Hypha client qualification",
+    "reviewed live-store activation",
+    "other platforms and architectures",
+    "browser requester UI",
+    "QR and backup/recovery"
+  ]
+}

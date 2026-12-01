@@ -26,7 +26,7 @@ export class ApplicationCompiler {
   }
   async typed(role,value,{references=[],persistRow=true}={}) {
     value=JSON.parse(JSON.stringify(value));
-    const m=this.repository.definitions.ownership.records[role]||this.repository.definitions.extensions?.ownership.records[role];if(!m)reject('unknown_application_role',422);
+    const m=this.repository.definitions.ownership.records[role]||this.repository.definitions.extensions?.ownership.records[role]||this.repository.definitions.requestInboxes?.ownership.records[role];if(!m)reject('unknown_application_role',422);
     const selected=this.read.validation.selected.get(value.id),old=selected&&this.read.validation.entries.get(selected);
     if(old?.object.legacyReadOnly)reject('legacy_read_only',409);
     const types=old?.object.types||[m.appliesTo],projection={types};

@@ -1,4 +1,5 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appendPageContext } from "@/lib/setup/chat-message.mjs";
@@ -10,6 +11,8 @@ import {
   type HermesChatSnapshot,
 } from "@/lib/setup/hermes-chat-state.mjs";
 import { GlobalMatrixChat } from "./GlobalMatrixChat";
+import {matrixChatStorage,readMatrixChatCache,writeMatrixChatCache} from "@/lib/hub/matrix-chat-cache.mjs";
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
 const snapshotEvent = "zenith:hub-setup-snapshot";
 const refreshEvent = "zenith:hub-setup-refresh";
 export function GlobalHermesChat() {
@@ -23,8 +26,9 @@ export function GlobalHermesChat() {
     if(matrixLeaveTimer.current!==null){clearTimeout(matrixLeaveTimer.current);matrixLeaveTimer.current=null;}
   }
   function changeMatrixMode(mode:"closed"|"preview"|"pinned"){
-    matrixModeRef.current=mode;setMatrixMode(mode);
+    matrixModeRef.current=mode;setMatrixMode(mode);if(mode!=="preview")writeMatrixChatCache(matrixChatStorage(),{pinned:mode==="pinned"});
   }
+  useEffect(()=>{if(readMatrixChatCache(matrixChatStorage())?.pinned)changeMatrixMode("pinned");},[]);
   function previewMatrix(){
     cancelMatrixLeave();
     if(matrixModeRef.current==="closed")changeMatrixMode("preview");
@@ -58,6 +62,7 @@ export function GlobalHermesChat() {
     document.addEventListener("keydown",escape);
     return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",escape);cancelMatrixLeave();};
   },[]);
+  useEffect(()=>{const attention=()=>pinMatrix(false);window.addEventListener("zenith:matrix-device-attention",attention);return()=>window.removeEventListener("zenith:matrix-device-attention",attention);},[]);
   const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null);
   const [receivedAt, setReceivedAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -76,12 +81,7 @@ export function GlobalHermesChat() {
     const timeout = setTimeout(() => abort.abort(), 8000);
     const task = (async () => {
       try {
-        const response = await fetch("/api/setup", {
-          cache: "no-store",
-          signal: abort.signal,
-        });
-        if (!response.ok) throw Error("connection_unavailable");
-        const value = await response.json();
+        const value = await hubStatusReader.read("/api/setup", {signal: abort.signal});
         if (inFlight.current === abort) receive(value);
         return value as HermesChatSnapshot;
       } catch {
@@ -125,8 +125,7 @@ export function GlobalHermesChat() {
   }, []);
   useEffect(() => {
     mounted.current = true;
-    void refresh();
-    const poll = setInterval(() => void refresh(), 15000);
+    const stop=visiblePoll(refresh);
     const tick = setInterval(() => setNow(Date.now()), 2000);
     const focus = () => void refresh();
     const receiveEvent = (event: Event) => {
@@ -140,18 +139,18 @@ export function GlobalHermesChat() {
       void refresh();
     };
     window.addEventListener("zenith:hermes-chat-open", openChat);
-    window.addEventListener("focus", focus);
+    const unsubscribe=hubStatusReader.subscribe(({reason}: {reason:string})=>{inFlight.current?.abort();inFlight.current=null;pending.current=null;setReceivedAt(0);if(reason==="session")setSnapshot(null);void refresh();});
     window.addEventListener(snapshotEvent, receiveEvent);
     return () => {
       mounted.current = false;
-      clearInterval(poll);
+      stop();unsubscribe();
       clearInterval(tick);
       const cancelled = inFlight.current;
       inFlight.current = null;
       pending.current = null;
       cancelled?.abort();
       window.removeEventListener("zenith:hermes-chat-open", openChat);
-      window.removeEventListener("focus", focus);
+
       window.removeEventListener(snapshotEvent, receiveEvent);
     };
   }, []);

@@ -1,0 +1,120 @@
+{
+  "schema": "zenith.hub-read-cache-input-updates.v1",
+  "previousLedgerSha256": "ae95e42da6a96028cc173dd84867763c20c79f71311dd432c81de416fdb3c1ac",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/lib/objects/rdf-unit.mjs",
+        "previousSha256": "94e6c634b0ec5f5b712b8e54e6dcd4d32a610186a03f61aeff5d7755859602ae",
+        "sha256": "3de00e0c2bc1a1679cc0ad35f02bcc0c8461ab956d79d4b8601e4eff734f4301",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository-state.mjs",
+        "previousSha256": "d2a68c64195d0b20c9ea3327883ac52fe58a48872992301f915aa49da70762ed",
+        "sha256": "90fc239c94a809c86df9d3d8aaacbcad506820d4e0d18600ce894846464f877b",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "ae5ccfab44513d6e06e1e011a762aceffb3120412e4757d4f54820dc0addfeb5",
+        "sha256": "42f9c9ffe857f8d4c93d56f69e0d621e8ee5423f5385a1ed12a037bcc1178aea",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/representations.mjs",
+        "previousSha256": "81b069b0c6980de88f86a1598d62045cb064ce5efa02c93358f7e709d1c1ce8e",
+        "sha256": "7241b5f0efc6f0638df1b8cdaad0c7eb67332bb7a8c04d33e70493291adc79da",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "src/lib/application/database.mjs",
+        "previousSha256": "8b4df97d8bb272ab0df6d8519b49ca930319d93ea69abe8b3e29a3dcab1047fd",
+        "sha256": "95d4e86c7b59d969728279a3926101a0d174d5578455c5e9e318fb94c60b745e",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/inventory.mjs",
+        "previousSha256": "6144a70480a22508742256308b14b090770bd3ee8cac78d4774cc79f868fbc4a",
+        "sha256": "bd5b1cb707489f3cadee6a392c3f32afa080707c36dd11b4f153a3b88a96f1cb",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/rdf-unit.mjs",
+        "previousSha256": "94e6c634b0ec5f5b712b8e54e6dcd4d32a610186a03f61aeff5d7755859602ae",
+        "sha256": "3de00e0c2bc1a1679cc0ad35f02bcc0c8461ab956d79d4b8601e4eff734f4301",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository-state.mjs",
+        "previousSha256": "d2a68c64195d0b20c9ea3327883ac52fe58a48872992301f915aa49da70762ed",
+        "sha256": "90fc239c94a809c86df9d3d8aaacbcad506820d4e0d18600ce894846464f877b",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "ae5ccfab44513d6e06e1e011a762aceffb3120412e4757d4f54820dc0addfeb5",
+        "sha256": "42f9c9ffe857f8d4c93d56f69e0d621e8ee5423f5385a1ed12a037bcc1178aea",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/representations.mjs",
+        "previousSha256": "81b069b0c6980de88f86a1598d62045cb064ce5efa02c93358f7e709d1c1ce8e",
+        "sha256": "7241b5f0efc6f0638df1b8cdaad0c7eb67332bb7a8c04d33e70493291adc79da",
+        "reason": "Profile reads and reuse bounded, fully validated snapshots with storage/version fences, complete authority/history validation and independent scoped projections. No ontology, database or permission migration.",
+        "evidence": [
+          "docs/guided-setup/validated-read-cache.md",
+          "tests/objects/read-cache.test.mjs",
+          "tests/application/read-timing.test.mjs"
+        ]
+      }
+    ]
+  }
+}

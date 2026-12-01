@@ -42,3 +42,11 @@ test('the SDK transport cannot escape the selected Matrix origin or perform room
  assert.match(sdkRoute('/_matrix/client/v3/rooms/!r%3Ax/state',{}),/%21r%3Ax/);assert.equal(allowedSdkRequest('PUT','/_matrix/client/v3/rooms/!r:x/send/m.room.message/id'),false);
  assert.equal(allowedSdkRequest('POST','/_matrix/client/v3/keys/upload'),true);assert.equal(allowedSdkRequest('GET','https://foreign.invalid/_matrix/client/v3/sync'),false);assert.throws(()=>sdkRoute('https://foreign.invalid/x',{}));
 });
+
+test('decrypted messages reach only the read-only receipt projector; lookup failure preserves chat',async t=>{
+ let seen;const plaintext={type:'m.room.message',content:{msgtype:'m.text',body:'Synthetic request'}};
+ const engineFactory=async()=>({sync:async()=>{},decrypt:async e=>({...e,...plaintext}),close:async()=>{},closed:false});
+ const f=await fixture(t,{encrypted:true,engineFactory,requestCards:async input=>{seen=input;throw Error('Receipt reader unavailable');}});
+ f.state.events.push({event_id:'$encrypted',sender:f.userId,origin_server_ts:20,type:'m.room.encrypted',content:{ciphertext:'fixture-only'}});
+ const view=await f.timeline();assert.equal(seen.endpoint,f.base);assert.equal(seen.roomId,f.roomId);assert.equal(seen.events[0].content.body,'Synthetic request');assert.equal(view.messages[0].body,'Synthetic request');assert.equal(view.messages[0].requestCard,undefined);assert.equal(view.canSend,true);assert.equal(f.state.sends.length,0);
+});

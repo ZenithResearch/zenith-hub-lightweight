@@ -18,7 +18,7 @@ export type HermesModelOptions = {
   note?: string;
 };
 export type HermesSignIn = {
-  session_id: string; providerId: string; status?: string; user_code?: string; verification_url?: string;
+  session_id: string; providerId: string; status?: string; expires_at?:number; user_code?: string; verification_url?: string;
 };
 export function HermesModelPicker({
   options, value, disabled, stopped, loading, error, models, modelsLoaded = false, recommendedModel, signIn, progress,

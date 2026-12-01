@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zenith-research.ca/hub/schemas/matrix-intake.v1.json",
+  "$defs": {
+    "Receiver": {
+      "type": "object",
+      "required": [
+        "id",
+        "instanceId",
+        "roomId",
+        "binding",
+        "accountKey",
+        "userId",
+        "deviceId",
+        "software",
+        "cursor",
+        "enabled",
+        "enabledAt",
+        "roomName",
+        "includeOwnMessages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "instanceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "roomId": {
+          "type": "string",
+          "pattern": "^![^\\s:]+:.+$"
+        },
+        "roomName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accountKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^@[^\\s:]+:.+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "software": {
+          "type": "object",
+          "required": [
+            "root",
+            "python"
+          ],
+          "properties": {
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "python": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "enabledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "includeOwnMessages": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "required": [
+        "id",
+        "state",
+        "source",
+        "receivedAt",
+        "command"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^matrix-[a-f0-9]{20}-[a-f0-9]{40}$"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "received"
+          ]
+        },
+        "receivedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "instanceId",
+            "accountKey",
+            "roomId",
+            "eventId",
+            "sender",
+            "at",
+            "uri"
+          ],
+          "properties": {
+            "instanceId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "accountKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "roomId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "eventId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sender": {
+              "type": "string",
+              "minLength": 1
+            },
+            "at": {
+              "type": "number",
+              "minimum": 0
+            },
+            "uri": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "command": {
+          "type": "object",
+          "required": [
+            "schema",
+            "operation",
+            "request_id",
+            "resource",
+            "expected_version",
+            "payload"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "service.command.v1"
+            },
+            "operation": {
+              "const": "request.create"
+            },
+            "request_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "resource": {
+              "type": "object",
+              "required": [
+                "kind",
+                "id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "ServiceRequest"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "expected_version": {
+              "type": "null"
+            },
+            "payload": {
+              "type": "object",
+              "required": [
+                "summary",
+                "details"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "details": {
+                  "type": "string",
+                  "maxLength": 16384
+                }
+              }
+            }
+          }
+        },
+        "receipt": {
+          "type": "object"
+        },
+        "requestCore": {
+          "type": "object"
+        },
+        "objectVersion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "objectId",
+            "objectRevision"
+          ],
+          "properties": {
+            "objectId": {
+              "type": "string",
+              "format": "uri"
+            },
+            "objectRevision": {
+              "const": 1
+            }
+          }
+        },
+        "sourceChanged": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

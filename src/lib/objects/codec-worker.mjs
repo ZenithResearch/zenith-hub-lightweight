@@ -71,6 +71,7 @@ async function interpret() {
   if (fragments.reduce((n, f) => n + f.ids.length, 0) > 1000) fail('dataset_too_large');
   return {nquads: await canon(quads), fragments, contexts: [...used].sort()};
 }
+parentPort.postMessage({ready:true});
 try {
   let result;
   if (workerData.operation === 'interpret') result = await interpret();

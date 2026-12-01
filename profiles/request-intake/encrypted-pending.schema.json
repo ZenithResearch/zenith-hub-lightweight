@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zenith:hub:encrypted-intake:v2",
+  "title": "Private deferred encrypted intake observations",
+  "description": "Application-owned opaque ciphertext, pinned to its original operator and exact Inbox revision; no Service admission or key transfer.",
+  "$defs": {
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "homeserverId",
+        "roomId",
+        "eventId"
+      ],
+      "properties": {
+        "homeserverId": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+        },
+        "roomId": {
+          "type": "string",
+          "pattern": "^![^\\s:]+:[^\\s]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^\\$[^\\s]+$"
+        }
+      }
+    },
+    "Event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "sender",
+        "origin_server_ts",
+        "type",
+        "content"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^\\$[^\\s]+$",
+          "maxLength": 1024
+        },
+        "sender": {
+          "type": "string",
+          "pattern": "^@[^\\s:]+:[^\\s]+$",
+          "maxLength": 1024
+        },
+        "origin_server_ts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8640000000000000
+        },
+        "type": {
+          "const": "m.room.encrypted"
+        },
+        "content": {
+          "type": "object",
+          "required": [
+            "algorithm",
+            "ciphertext",
+            "session_id"
+          ],
+          "properties": {
+            "algorithm": {
+              "const": "m.megolm.v1.aes-sha2"
+            },
+            "ciphertext": {
+              "type": "string",
+              "minLength": 1
+            },
+            "session_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    "Pending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "source",
+        "sourceSha256",
+        "envelopeSha256",
+        "event",
+        "inboxRef",
+        "operator",
+        "observedAt",
+        "state"
+      ],
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-encrypted-intake.v2"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "envelopeSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "inboxRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "objectId",
+            "objectRevision",
+            "profileId"
+          ],
+          "properties": {
+            "objectId": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+            },
+            "objectRevision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "profileId": {
+              "const": "urn:zenith:hub:request-inboxes:v2#/$defs/InboxProjection"
+            }
+          }
+        },
+        "operator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "instanceId",
+            "binding",
+            "accountKey",
+            "userId",
+            "deviceId"
+          ],
+          "properties": {
+            "instanceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "binding": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "accountKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "userId": {
+              "type": "string",
+              "pattern": "^@[^\\s:]+:[^\\s]+$",
+              "maxLength": 1024
+            },
+            "deviceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "state": {
+          "enum": [
+            "waiting",
+            "handled"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "request",
+            "ignored",
+            "rejected"
+          ]
+        },
+        "recordId": {
+          "type": "string",
+          "pattern": "^matrix-[a-f0-9]{20}-[a-f0-9]{40}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "waiting"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "outcome": false,
+              "recordId": false
+            }
+          },
+          "else": {
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "const": "request"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "recordId"
+            ]
+          },
+          "else": {
+            "properties": {
+              "recordId": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

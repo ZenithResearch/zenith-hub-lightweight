@@ -1,4 +1,5 @@
 "use client";
+import {ProviderSignInPanel} from "./ProviderSignInPanel.tsx";
 import { useState, type ReactNode } from "react";
 import type {
   HermesBackendSelection,
@@ -332,6 +333,7 @@ export function HermesWelcomeModel({
   onSignIn,
   onPoll,
   onCancelSignIn,
+  onRegenerateSignIn,
   onLoadModels,
   onReview,
   onRefreshOptions,
@@ -349,6 +351,7 @@ export function HermesWelcomeModel({
   onSignIn: () => void;
   onPoll: () => void;
   onCancelSignIn: () => void;
+  onRegenerateSignIn?: () => void;
   onLoadModels: () => void;
   onReview: () => void;
   onRefreshOptions: () => void;
@@ -533,7 +536,7 @@ export function HermesWelcomeModel({
                         ? "Credentials saved. Verify the connection with your first chat."
                         : "Connect your provider to choose a model."}
                   </p>
-                  {provider.supportsSignIn && !provider.signedIn && (
+                  {provider.supportsSignIn && !provider.signedIn && !(onRegenerateSignIn&&signIn?.providerId===provider.id&&signIn.status!=="approved") && (
                     <button
                       type="button"
                       disabled={disabled || loading}
@@ -596,35 +599,7 @@ export function HermesWelcomeModel({
                   {signIn?.providerId === provider.id &&
                     signIn.status !== "approved" &&
                     !provider.signedIn && (
-                      <div className="zn-welcome__signin">
-                        <a
-                          href={signIn.verification_url}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Open provider sign-in ↗
-                        </a>
-                        {signIn.user_code && (
-                          <p>
-                            Enter code: <strong>{signIn.user_code}</strong>
-                          </p>
-                        )}
-                        <p>Sign-in: {signIn.status || "pending"}</p>
-                        <button
-                          type="button"
-                          disabled={disabled || loading}
-                          onClick={onPoll}
-                        >
-                          Check sign-in
-                        </button>
-                        <button
-                          type="button"
-                          disabled={disabled || loading}
-                          onClick={onCancelSignIn}
-                        >
-                          Cancel sign-in
-                        </button>
-                      </div>
+                      <ProviderSignInPanel signIn={signIn} disabled={disabled||loading} onPoll={onPoll} onCancel={onCancelSignIn} onRegenerate={onRegenerateSignIn}/>
                     )}
                   {provider.credentialConfigured && modelInput}
                 </>
@@ -824,4 +799,14 @@ export function HermesWelcomeProfiles({
       </button>
     </>
   );
+}
+
+/** Saved model configuration is distinct from the current service connection. */
+export function HermesConfigurationSummary({provider,model,connection,disabled=false,onChange,onDone}:{provider?:string;model?:string;connection:string;disabled?:boolean;onChange?:()=>void;onDone:()=>void}) {
+  return <div className="zn-welcome__configuration-summary">
+    <p role="status">Hermes is configured. No additional setup is required.</p>
+    <dl>{provider&&<><dt>Provider</dt><dd>{provider}</dd></>}{model&&<><dt>Model</dt><dd>{model}</dd></>}<dt>Connection</dt><dd>{connection}</dd></dl>
+    {onChange&&<button type="button" disabled={disabled} onClick={onChange}>Change model connection</button>}
+    <button type="button" onClick={onDone}>Done</button>
+  </div>;
 }

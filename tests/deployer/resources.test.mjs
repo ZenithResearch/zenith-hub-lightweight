@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp,writeFile,chmod,rm,readFile,symlink,rename} from "node:fs/promises";
+import {realpath,mkdtemp,writeFile,chmod,rm,readFile,symlink,rename} from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import {createResourceController} from "../../src/lib/resource-controller.mjs";
+import {createResourceController,resourceApplicationRequested} from "../../src/lib/resource-controller.mjs";
 import {changeRegistry,readRegistry,resourceOrigin} from "../../src/lib/resource-registry.mjs";
 const origin="http://127.0.0.1:4218";
 const token="dgread1_"+"a".repeat(43);
@@ -92,4 +92,29 @@ test("hosted mode never reads resource files and unsupported network origins are
  "http://127.0.0.1:0","http://2130706433:4220","http://127.0.0.1:4220#fragment"])
  assert.throws(()=>resourceOrigin(endpoint),/invalid_resource_endpoint/);
  assert.equal(resourceOrigin("http://127.0.0.1:8080"),"http://127.0.0.1:8080");
+});
+
+test("only an explicit application selection can override a standalone connection registry",()=>{
+ assert.equal(resourceApplicationRequested({ZENITH_HUB_RESOURCES_FILE:'/private/example/resources.json',ZENITH_LOCAL_OPERATOR:'1'}),false);
+ assert.equal(resourceApplicationRequested({ZENITH_HUB_APPLICATION_DB:'0'}),false);
+ assert.equal(resourceApplicationRequested({ZENITH_HUB_SETUP_DIR:'/private/example/hub'}),true);
+ assert.equal(resourceApplicationRequested({ZENITH_HUB_APPLICATION_DB:'1'}),true);
+});
+
+test("an activated application refuses a foreign explicit registry without changing either store",async t=>{
+ const {HubApplication}=await import('../../src/lib/application/database.mjs');
+ const {closeApplication}=await import('../../src/lib/application/owner.mjs');
+ const {emptySetup,emptyResources}=await import('../../src/lib/application/model.mjs');
+ const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'hub-resource-binding-'))),canonical=path.join(root,'resources.json'),foreign=path.join(root,'foreign.json'),dataDir=path.join(root,'objects');await chmod(root,0o700);
+ t.after(async()=>{await closeApplication(root);await rm(root,{recursive:true,force:true});});
+ const app=await HubApplication.open({dataDir,setupRoot:root,resourcesFile:canonical});let status;
+ try{status=await app.initialize({setup:emptySetup(),resources:emptyResources()});}finally{await app.close();}
+ await writeFile(path.join(root,'application.json'),JSON.stringify({schema:'zenith.hub-application-activation.v1',setupRoot:root,dataDir,resourcesFile:canonical,repositoryId:status.repositoryId,definitionSetId:status.definitionSetId}),{mode:0o600});
+ const contents=JSON.stringify(emptyResources());await writeFile(foreign,contents,{mode:0o600});
+ for(const extra of [{ZENITH_HUB_APPLICATION_DB:'1'},{}]){
+  const c=createResourceController({env:{ZENITH_LOCAL_OPERATOR:'1',ZENITH_HUB_SETUP_DIR:root,ZENITH_HUB_RESOURCES_FILE:foreign,...extra},fetcher:()=>{throw Error('No network permitted');}});
+  const view=await c.get(request());assert.equal(view.registryState,'configuration_unavailable');assert.deepEqual(view.resources,[]);
+  await assert.rejects(c.post(request(view.csrf),{schema:'zenith.hub-resource-action.v1',operation:'set-enabled',resourceId:'example-devgraph',enabled:true,expectedRevision:1}),{code:'resource_registry_identity_mismatch'});
+ }
+ assert.equal(await readFile(foreign,'utf8'),contents);
 });

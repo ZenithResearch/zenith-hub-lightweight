@@ -28,7 +28,7 @@
 .zn-matrix-chat__settings{align-self:flex-start;display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:3px;color:#7094af!important}
 .zn-matrix-chat__settings:hover{background:#d5e9f7}
 .zn-matrix-chat__settings svg{width:15px;height:15px}
-.zn-matrix-chat__body{display:flex;flex-direction:column;min-height:80px;height:min(310px,calc(100dvh - 290px));overflow:hidden;background:linear-gradient(#fffffffa,#f5fbfffa)}
+.zn-matrix-chat__body{display:flex;flex-direction:column;min-height:80px;height:min(260px,calc(100dvh - 390px));overflow:hidden;background:linear-gradient(#fffffffa,#f5fbfffa)}
 .zn-matrix-chat__spaces-carousel{flex:none;padding:8px 10px 7px;border-bottom:1px solid #d3e2ed;background:linear-gradient(#f7fcff,#e9f4fc)}
 .zn-matrix-chat__spaces-heading{display:flex;align-items:center;gap:7px;margin-bottom:5px}
 .zn-matrix-chat__spaces-heading h3{font-size:10px;font-weight:600;letter-spacing:.02em;color:#567c99;margin:0}
@@ -68,7 +68,7 @@
 @supports(bottom:env(safe-area-inset-bottom)){.zn-matrix-chat{bottom:calc(112px + env(safe-area-inset-bottom))}@media(max-width:600px){.zn-matrix-chat{bottom:calc(100px + env(safe-area-inset-bottom))}}}
 
 /* The selected room is a conversation inside this same floating window. */
-.zn-matrix-conversation{display:flex;flex-direction:column;min-height:0;height:min(450px,calc(100dvh - 200px));background:#fcfeff;overflow:hidden}
+.zn-matrix-conversation{display:flex;flex-direction:column;min-height:0;height:min(340px,calc(100dvh - 340px));background:#fcfeff;overflow:hidden}
 .zn-matrix-conversation__toolbar{display:flex;align-items:center;gap:7px;flex:none;padding:6px 8px;border-bottom:1px solid #c6ddea;background:linear-gradient(#f3fbff,#e1f0fa)}
 .zn-matrix-conversation__toolbar button{flex:none;border:1px solid #adcbe0;background:linear-gradient(#fff,#e1eff9);padding:3px 7px;font-size:10px}
 .zn-matrix-conversation__toolbar>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#355f7e}
@@ -118,3 +118,22 @@
 .zn-matrix-start dl{margin:10px 0;font-size:10px;overflow-wrap:anywhere}
 .zn-matrix-start dl>div{display:grid;grid-template-columns:65px 1fr;gap:5px;margin:5px 0}
 .zn-matrix-start dt{color:#7b95a7}.zn-matrix-start dd{margin:0;color:#355d79}
+
+/* Keep the recipient and message entry in the window through directory refreshes. */
+.zn-matrix-chat__body,.zn-matrix-conversation{flex:1 1 auto}
+.zn-matrix-chat__notice{flex:none}
+.zn-matrix-conversation__send-controls{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+.zn-matrix-conversation__room-picker{width:86px;max-width:110px;min-height:27px;padding:3px 5px;border:1px solid #9dbed5;border-radius:4px;background:linear-gradient(#fff,#e2f1fb);color:#315d80;font-size:10px!important}
+
+.zn-matrix-conversation__notice>button{margin:4px 0 0;padding:3px 6px;border:1px solid #cdbb80;background:#fffef4;font-size:9px;color:#786430}
+
+.zn-matrix-devices{flex:none;border-top:1px solid #c6dbea;color:#244967;background:#edf7ff;font-size:11px}
+.zn-matrix-devices__toggle{padding:5px 11px!important;font-size:11px!important;width:100%;text-align:left}
+.zn-matrix-devices__body{max-height:min(38dvh,310px);overflow:auto;padding:0 11px 10px}
+.zn-matrix-devices__flow{padding:8px 0;border-top:1px solid #c6dbea}
+.zn-matrix-devices__flow>strong,.zn-matrix-devices__flow>small,.zn-matrix-devices code{display:block;overflow-wrap:anywhere}
+.zn-matrix-devices p{margin:5px 0}.zn-matrix-devices details{font-size:10px;margin:5px 0}.zn-matrix-devices button{padding:4px 7px;border:1px solid #a8c7dc;border-radius:4px;background:linear-gradient(#fff,#dceffb);color:#24567e;font-size:11px}.zn-matrix-devices button+button{margin-left:6px}.zn-matrix-devices ul{list-style:none;padding:0;margin:6px 0}.zn-matrix-devices li{display:flex;gap:6px;align-items:center;padding:5px 0;flex-wrap:wrap}.zn-matrix-devices li small{flex:1;color:#58758d}.zn-matrix-devices__emoji{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.zn-matrix-devices__emoji>span{display:flex;flex-direction:column;align-items:center;min-width:35px}.zn-matrix-devices__emoji b{font-size:23px}.zn-matrix-devices__emoji small{font-size:8px}.zn-matrix-devices__numbers{font:600 18px monospace}
+
+/* Request summaries inherit chat scale and fit four per approximately 280px timeline. */
+.zn-matrix-conversation__message.has-request { margin-bottom:var(--space-1,4px); }
+.zn-matrix-conversation__message.has-request>div { margin-bottom:0; }

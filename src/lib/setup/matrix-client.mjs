@@ -1,6 +1,7 @@
 /** Matrix Client-Server adapter over the existing DNS-pinned, redirect-free transport.
  * Device keys and encrypted messages belong to the separate conversation client.
  */
+import {matrixSyncView} from '../matrix/sync-owner.mjs';
 import {unchecked} from '../hub/monitoring.mjs';
 import {createHmac} from 'node:crypto';
 import {requestJSON,endpoint} from './network.mjs';
@@ -11,7 +12,7 @@ const roomPath=id=>'/_matrix/client/v3/rooms/'+enc(id);
 export function matrixClient(base,{token,request=requestJSON,allowPrivateHosts=[],monitor=unchecked}={}) {
  base=endpoint(base).origin;
  async function call(route,{method='GET',body,auth=token,optional=false,timeout}={}){
-  const r=await request(base,route,{method,body,token:auth,allowPrivateHosts,timeout});
+  const r=await request(base,route,{method,body,token:auth,allowPrivateHosts,timeout,deadline:Math.min(timeout??15000,30000)});
   if(optional&&(Array.isArray(optional)?optional:[404,405]).includes(r.status))return null;
   const codes={401:'matrix_session_expired',403:'matrix_permission_denied',404:'matrix_not_found',429:'matrix_rate_limited'};
   check(r,r.status>=200&&r.status<300,codes[r.status]||(r.status>=500?'matrix_outcome_unknown':'matrix_request_rejected'),r.status===401?401:409);
@@ -90,7 +91,8 @@ export function matrixClient(base,{token,request=requestJSON,allowPrivateHosts=[
  }
  async function invitationsFor(userId){
   const filter=enc(JSON.stringify({presence:{types:[]},account_data:{types:[]},room:{timeline:{limit:0},state:{types:['m.room.name','m.room.create','m.room.member']},ephemeral:{types:[]},account_data:{types:[]}}}));
-  return invitationRows(await call('/_matrix/client/v3/sync?timeout=0&filter='+filter),userId);
+  const delivery=await matrixSyncView(base,token,()=>call('/_matrix/client/v3/sync?timeout=0&filter='+filter));
+  return invitationRows(delivery,userId);
  }
  async function rooms(userId){
   // Establish membership before an initial /sync competes for the homeserver.
@@ -120,12 +122,12 @@ export function matrixClient(base,{token,request=requestJSON,allowPrivateHosts=[
      if(eligible){result={roomId:id,reused:true};await checkpoint({completed:[...completed],result});if(recoveryRoomId)await step('direct-mapping-saved',()=>recordDirectRoom(call,userId,args.userId,id));return {state:'complete',completed:[...completed,'direct-chat-opened'],result};}
     }
     check(recoveryRoomId,!recoveryRoomId,'matrix_direct_recovery_changed');
-    const created=await step('created',()=>call('/_matrix/client/v3/createRoom',{method:'POST',body:{is_direct:true,invite:[args.userId],visibility:'private',preset:'private_chat',initial_state:[{type:'m.room.join_rules',state_key:'',content:{join_rule:'invite'}},{type:'m.room.encryption',state_key:'',content:{algorithm:'m.megolm.v1.aes-sha2'}},{type:'m.room.history_visibility',state_key:'',content:{history_visibility:'invited'}}]}}));
-    check(created,matrixRoom(created.room_id),'matrix_room_creation_unverified');result={roomId:created.room_id,reused:false};await checkpoint({completed:[...completed],result});
+    const created=await call('/_matrix/client/v3/createRoom',{method:'POST',body:{is_direct:true,invite:[args.userId],visibility:'private',preset:'private_chat',initial_state:[{type:'m.room.join_rules',state_key:'',content:{join_rule:'invite'}},{type:'m.room.encryption',state_key:'',content:{algorithm:'m.megolm.v1.aes-sha2'}},{type:'m.room.history_visibility',state_key:'',content:{history_visibility:'invited'}}]}});
+    check(created,matrixRoom(created.room_id),'matrix_room_creation_unverified');result={roomId:created.room_id,reused:false};completed.push('created');await checkpoint({completed:[...completed],result});
     await step('direct-mapping-saved',()=>recordDirectRoom(call,userId,args.userId,result.roomId));
    }else if(action==='create-room'||action==='create-space'){
-    const value=await step('created',()=>call('/_matrix/client/v3/createRoom',{method:'POST',body:{name:args.name,topic:args.topic||'',...(args.invite?.length?{invite:[...new Set(args.invite)].filter(id=>id!==userId)}:{}),visibility:args.visibility||'private',preset:args.joinRule==='public'?'public_chat':'private_chat',...(action==='create-space'?{creation_content:{type:'m.space'}}:{}),initial_state:[{type:'m.room.join_rules',state_key:'',content:{join_rule:args.joinRule||'invite'}},...(args.encryption?[{type:'m.room.encryption',state_key:'',content:{algorithm:'m.megolm.v1.aes-sha2'}}]:[])]}}));
-    result.roomId=value.room_id;check(value,typeof value.room_id==='string','matrix_room_creation_unverified');await checkpoint({completed:[...completed],result});
+    const value=await call('/_matrix/client/v3/createRoom',{method:'POST',body:{name:args.name,topic:args.topic||'',...(args.invite?.length?{invite:[...new Set(args.invite)].filter(id=>id!==userId)}:{}),visibility:args.visibility||'private',preset:args.joinRule==='public'?'public_chat':'private_chat',...(action==='create-space'?{creation_content:{type:'m.space'}}:{}),initial_state:[{type:'m.room.join_rules',state_key:'',content:{join_rule:args.joinRule||'invite'}},...(args.encryption?[{type:'m.room.encryption',state_key:'',content:{algorithm:'m.megolm.v1.aes-sha2'}}]:[])]}});
+    check(value,matrixRoom(value.room_id),'matrix_room_creation_unverified');result.roomId=value.room_id;completed.push('created');await checkpoint({completed:[...completed],result});
    }else if(action==='join-room'){
     let directInvite=null;if(args.roomId.startsWith('!'))try{directInvite=(await invitationsFor(userId)).find(i=>i.roomId===args.roomId&&i.directWith?.length===1);}catch{}
     const value=await step('joined',()=>call('/_matrix/client/v3/join/'+enc(args.roomId),{method:'POST',body:{}}));result.roomId=value.room_id;check(value,matrixRoom(result.roomId),'matrix_room_join_unverified');await checkpoint({completed:[...completed],result});

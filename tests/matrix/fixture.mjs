@@ -7,7 +7,7 @@ import {saveMatrixSession} from '../../src/lib/setup/matrix-session.mjs';
 import {digest} from '../../src/lib/setup/catalog.mjs';
 import {createConversationController} from '../../src/lib/matrix/conversations.mjs';
 import {operatorCsrf} from '../../src/lib/operator-session.mjs';
-export async function fixture(t,{encrypted=false,engineFactory}={}){
+export async function fixture(t,{encrypted=false,engineFactory,requestCards}={}){
  const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-chat-'))),userId='@alice:fixture.invalid',deviceId='HUBCHAT',roomId='!room:fixture.invalid',token='fixture-chat-token';
  const state={encrypted,member:true,canSend:true,whoUser:userId,deviceId,deny:false,dropAfterCommit:false,sends:[],events:[],deviceKeys:null,syncs:0,uploads:0,queries:0};
  const event=(type,content,state_key='')=>({type,content,state_key,sender:userId,event_id:'$state-'+type,origin_server_ts:1});
@@ -41,7 +41,7 @@ export async function fixture(t,{encrypted=false,engineFactory}={}){
  await privateDirectory(root);const session={token,userId,deviceId,endpoint:base},ref=await saveMatrixSession(root,session);
  await atomic(path.join(root,'setup.json'),{schema:'zenith.hub-setup-state.v1',revision:0,instances:[{instanceId:'matrix-test',componentId:'matrix',mode:'connect',config:{endpoint:base},enabled:true,matrix:{account:{...session,token:undefined,credentialRef:ref,credentialDigest:digest(session),externalSession:false}}}],selection:[],operations:{}});
  const env={ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:'http://127.0.0.1:4951',ZENITH_HUB_SETUP_DIR:root},store=stateStore(root);
- const controller=createConversationController({root,env,store,...(engineFactory?{engineFactory}:{})});
+ const controller=createConversationController({root,env,store,...(engineFactory?{engineFactory}:{}),...(requestCards?{requestCards}:{})});
  const req=(overrides={})=>new Request(env.ZENITH_OPERATOR_ORIGIN+'/api/matrix/conversation',{headers:{host:'127.0.0.1:4951',origin:env.ZENITH_OPERATOR_ORIGIN,'content-type':'application/json','x-zenith-csrf':operatorCsrf('matrix',env),...overrides}});
  const action=body=>controller.post(req(),{schema:'zenith.hub-matrix-conversation-action.v1',instanceId:'matrix-test',roomId,...body});
  t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await fs.rm(root,{recursive:true,force:true});});

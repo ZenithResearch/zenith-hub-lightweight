@@ -84,7 +84,7 @@ keys and prove an idle crypto worker does not keep its owning Hub alive. Product
 route, native worker, encrypted send/read and key continuity across restart.
 Other pinned operating-system binaries have not been locally qualified.
 
-Live Mac arm64 qualification: the existing Gabriel Hub session and encrypted
+Earlier live Mac arm64 qualification, before the authorized send below: the existing Gabriel Hub session and encrypted
 room opened in the floating window, native device keys initialized, and Send
 became available for an unsent draft. Three older encrypted events remained
 undecryptable because their room keys are not on this device. The existing
@@ -137,3 +137,81 @@ last-write-wins protocol; the immediate fresh merge cannot provide a server-side
 compare-and-swap guarantee against another client writing at the same instant.
 
 Independent discovery/account-data reads run concurrently. Slow refreshes recheck the account before publication, retain original per-room timestamps, and omit expired room, DM-map or invitation evidence. The UI permits a bounded longer refresh instead of reporting a premature timeout; stale evidence does not authorize new chat actions.
+
+## Stable directory and message bar
+
+The floating messenger always keeps one message bar visible. When no chat is open, a compact room dropdown beside **Send** selects the
+message recipient without changing the displayed directory. Clicking a directory
+room remains the explicit way to open its chat. Send remains
+disabled until the selected conversation passes the existing fresh account,
+room-membership, permission and encryption checks. Text typed before choosing a
+room moves into that room's draft; existing room drafts are kept during refreshes.
+
+Background refreshes retain the last directory and open conversation. A stale
+list is labelled as saved while revalidation runs; it is not proof of current
+membership or permission. Failed transport reads retain the UI, while an explicit
+sign-out, disabled connection, changed endpoint/account/device or mismatched
+verification removes the corresponding cached directory. New room creation and
+invitation actions still require live verified discovery.
+
+A bounded, versioned `sessionStorage` presentation cache restores the pinned
+window, room/space selection, separate message recipient and directory on a browser reload in the same tab.
+It expires directory data after 24 hours, tolerates blocked browser storage and
+never stores credentials, CSRF tokens, messages, encryption keys, send attempts or
+permission bindings. Draft text stays in component memory, not browser storage.
+The cache is a convenience view, not part of the application database's authority;
+no stored connection, ontology or database-schema migration is introduced.
+
+## Authorized live follow-up, 2026-11-26
+
+A labeled test message was sent once to the existing **hello world** room from
+the floating directory's message bar. Choosing its recipient did not open the
+chat. The homeserver retained an `m.room.encrypted` Megolm event with no plaintext
+body, and the existing Hub device decrypted the exact test text. Refreshing the
+directory and reloading the whole page retained the pinned window and selected
+recipient, with the directory still open. The test message was left in the room;
+no test room, replacement account or encryption identity was created.
+
+Three older messages remain undecryptable. Their encrypted envelopes identify
+two other sending devices; the current device's own new messages are readable.
+The existing current crypto store is ready. A read-only backup discovery returned
+404 `M_NOT_FOUND`, and no cross-signing master identity was returned. The current
+Hub integration does not yet implement verified-device historical key requests
+or backup recovery. A password reset or successful login does not itself supply
+those historical room keys. See the Matrix specifications for
+[key requests](https://spec.matrix.org/latest/client-server-api/#key-requests) and
+[encrypted key backups](https://spec.matrix.org/latest/client-server-api/#server-side-key-backups).
+
+An older Hub crypto store is preserved separately. The current pinned reader
+rejected a private offline copy during initialization with a missing `user_id`
+field. Its contents have not been qualified for historical recovery. Original
+database and WAL hashes remained unchanged, and the temporary copies were removed.
+No keys were exported, imported, replaced or published by that inspection.
+Further recovery requires a compatible reader for preserved keys or a surviving
+original client with the necessary room keys, followed by a reviewed import or
+verified-device flow. Creating a new empty backup would not recover old keys.
+
+These checks used the existing account and room. Existing sessions, service
+processes, connection bindings and data were retained. No runtime code change was
+needed for the successful send and refresh test.
+
+## Clearing irrelevant unavailable history
+
+The warning offers **Clear unavailable history** when the current encrypted
+conversation works. This dismisses only the unavailable event IDs currently in
+view, scoped to the endpoint/account/device/room in the existing per-tab UI cache.
+No event is redacted and no keys or server history are removed. Refreshes retain
+the choice. A newly unavailable message still appears; an old dismissed event
+becomes visible if its keys later arrive and it can be decrypted. Current crypto,
+authentication and delivery errors remain visible and cannot be dismissed through
+this action.
+
+Matrix supports room-key sharing among verified devices in either direction.
+The Hub needs an explicit verified-device/history-recovery flow, and compatible
+crypto bindings, before offering that control. Each device retains its own
+identity. This presentation cleanup does not prevent later recovery or sharing.
+
+Live cleanup qualification: the three unavailable entries were dismissed in the
+existing Hub tab. The three readable messages remained, and both a conversation
+refresh and a complete page reload retained the cleaned view. No Matrix redaction,
+message deletion or key-store operation was used.

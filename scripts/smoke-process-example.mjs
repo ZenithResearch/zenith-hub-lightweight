@@ -28,7 +28,10 @@ export async function exerciseExample({evaluate,navigate,until,root,restart,capt
       if(error)throw Error(error);
     },ownerTimeout);
   }
-  await click('Set up local process example');
+  await until('local process demo navigation',()=>evaluate(`(() => {
+    const link=document.querySelector('a[href="/settings/process-example"]');
+    if(!link)return false;link.click();return true;
+  })()`),120000);
   await click('Review setup');
   await waitFor('Review local installation');
   evidence.review=await body();

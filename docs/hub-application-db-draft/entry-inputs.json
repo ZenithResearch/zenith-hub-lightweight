@@ -1,0 +1,153 @@
+{
+  "schema": "zenith.hub-entry-input-updates.v1",
+  "previousLedgerSha256": "1883d6ea3ff3e6e9f1d6738495325094dd87eab296dc9f8e396afcee5e5eb58f",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/components/hub/HermesWelcomePage.tsx",
+        "previousSha256": "1bd5f0acbbe039f241f6d9eb354efc82fd759e5130efa005ed799f6555c8ca25",
+        "sha256": "799b032c24453571fe4eb0377deb06feeed15bb5672344b1d7d78f1495c713ec",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/inspections.mjs",
+        "previousSha256": "7a77bee54997b69336e6cb8428afed43cd44b8d06f58ea7f2a56d026f5d7e760",
+        "sha256": "8dc3c5a89a5aac2567929dfa41de0635cdca6afa0bbe84ccbef2fe677957901a",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "b0d05114c8d55e76ddbf311322baee50809b27ea3f35ed93684b09d599397736",
+        "sha256": "ae5ccfab44513d6e06e1e011a762aceffb3120412e4757d4f54820dc0addfeb5",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/representations.mjs",
+        "previousSha256": "3d3d3563d992331507bf7733f0b1d028d80637fa4d098a9e0b417a446e230899",
+        "sha256": "81b069b0c6980de88f86a1598d62045cb064ce5efa02c93358f7e709d1c1ce8e",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/controller.mjs",
+        "previousSha256": "93a460159df591ee56e777919fba5f36541214bc52ec931336488b148102f857",
+        "sha256": "b7b0a0e878453aecb99b5e69441594ecb8b8a98c0327d9904c95441a508220d4",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "src/components/hub/HermesWelcomePage.tsx",
+        "previousSha256": "1bd5f0acbbe039f241f6d9eb354efc82fd759e5130efa005ed799f6555c8ca25",
+        "sha256": "799b032c24453571fe4eb0377deb06feeed15bb5672344b1d7d78f1495c713ec",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/database.mjs",
+        "previousSha256": "e0bb4df7282d7785b617367baf611f15e9852e777b3c50c40346139319144bab",
+        "sha256": "8b4df97d8bb272ab0df6d8519b49ca930319d93ea69abe8b3e29a3dcab1047fd",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/inventory.mjs",
+        "previousSha256": "17e0bbcf292788559297b05c747c722e315c48f9f806f8851ccfb20917139c9d",
+        "sha256": "6144a70480a22508742256308b14b090770bd3ee8cac78d4774cc79f868fbc4a",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/native-inspection.mjs",
+        "previousSha256": "33b1a08fbb1cc75cf07f46c055105e13c834c45dc7a35a8ee0e779a6130862e0",
+        "sha256": "f828fd438e89e799297a2513c2bfa6d25c9a6e5257e3949540b472e56ef757f0",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/inspections.mjs",
+        "previousSha256": "7a77bee54997b69336e6cb8428afed43cd44b8d06f58ea7f2a56d026f5d7e760",
+        "sha256": "8dc3c5a89a5aac2567929dfa41de0635cdca6afa0bbe84ccbef2fe677957901a",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "b0d05114c8d55e76ddbf311322baee50809b27ea3f35ed93684b09d599397736",
+        "sha256": "ae5ccfab44513d6e06e1e011a762aceffb3120412e4757d4f54820dc0addfeb5",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/representations.mjs",
+        "previousSha256": "3d3d3563d992331507bf7733f0b1d028d80637fa4d098a9e0b417a446e230899",
+        "sha256": "81b069b0c6980de88f86a1598d62045cb064ce5efa02c93358f7e709d1c1ce8e",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/controller.mjs",
+        "previousSha256": "93a460159df591ee56e777919fba5f36541214bc52ec931336488b148102f857",
+        "sha256": "b7b0a0e878453aecb99b5e69441594ecb8b8a98c0327d9904c95441a508220d4",
+        "reason": "Prepare welcome entry read-only before enabling Continue; retain exact object versions and native file identities while replacing repeated validation on click with bounded, expiring fences. No storage, ontology or authority migration.",
+        "evidence": [
+          "docs/guided-setup/entry-preparation.md",
+          "tests/application/inspection.test.mjs",
+          "tests/setup/entry-preparation.test.mjs"
+        ]
+      }
+    ]
+  }
+}

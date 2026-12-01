@@ -1,8 +1,16 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
+import {createEntryPreparation} from "@/lib/setup/entry-preparation.mjs";
+import {entryTargetKey} from "@/lib/setup/entry-target.mjs";
+import {beginEntryNavigation,entryConsumed} from "@/lib/setup/entry-navigation.mjs";
+import {regenerateProviderSignIn} from "@/lib/setup/sign-in-recovery.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {ResourceCanvas,ResourceFlow} from "@/vendor/zenith-ui/YourHub/YourHub";
 import { HermesSetupLanding } from "@/vendor/zenith-ui/HubSetup/HubSetup";
 import {
+  HermesConfigurationSummary,
   HermesWelcomeFrame,
   HermesWelcomeReview,
   HermesWelcomeProgress,
@@ -23,16 +31,16 @@ import {
   modelChoiceKey,
 } from "@/lib/setup/model-choice.mjs";
 
-export function HermesWelcomePage() {
+export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{configurationOnly?:boolean;initialInstanceId?:string}={}) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<any>(null),
     [error, setError] = useState(""),
     [connectionError, setConnectionError] = useState(""),
     [busy, setBusy] = useState(false);
-  const [targetId, setTargetId] = useState<string>(),
+  const [targetId, setTargetId] = useState<string|undefined>(initialInstanceId),
     [plan, setPlan] = useState<any>(null),
     [editing, setEditing] = useState(false),
-    [expanded, setExpanded] = useState(false);
+    [expanded, setExpanded] = useState(configurationOnly);
   const [instanceName, setInstanceName] = useState("hermes-local"),
     [port, setPort] = useState<number>();
   const [installationId, setInstallationId] = useState("");
@@ -41,12 +49,14 @@ export function HermesWelcomePage() {
   const [options, setOptions] = useState<HermesModelOptions>(),
     [modelLoading, setModelLoading] = useState(false),
     [catalogs, setCatalogs] = useState<Record<string, any>>({});
+  const [entry,setEntry]=useState<{phase:string;message:string;key?:string;preparationMs?:number}>({phase:"preparing",message:"Checking the installed software…"});
+  const entryController=useRef<ReturnType<typeof createEntryPreparation>|null>(null);
   const [freshAt, setFreshAt] = useState(0),
     [now, setNow] = useState(Date.now());
   const mounted = useRef(false),
     latest = useRef<any>(null),
     currentRead = useRef<AbortController | null>(null),
-    expandedRef = useRef(false),
+    expandedRef = useRef(configurationOnly),
     applied = useRef<{ id: string; action: string } | null>(null);
   const draft = useRef(value),
     loaded = useRef(""),
@@ -82,16 +92,8 @@ export function HermesWelcomePage() {
     currentRead.current = abort;
     const timer = setTimeout(() => abort.abort(), 15000);
     try {
-      const response = await fetch("/api/setup", {
-        cache: "no-store",
-        signal: abort.signal,
-      });
-      const next = await response.json();
-      if (!response.ok || next.mode !== "local")
-        throw Error(
-          "Setup check failed: " +
-            (next.error || "guided setup disabled").replaceAll("_", " "),
-        );
+      const next=await hubStatusReader.read(expandedRef.current?"/api/setup":"/api/setup?view=welcome",{signal:abort.signal});
+      if(next.mode!=="local")throw Error("Guided setup is disabled.");
       if (currentRead.current === abort) {
         receive(next);
         setConnectionError("");
@@ -110,23 +112,23 @@ export function HermesWelcomePage() {
   }
   useEffect(() => {
     mounted.current = true;
-    void refresh();
-    const poll = setInterval(() => void refresh(), 4000),
-      tick = setInterval(() => setNow(Date.now()), 1000);
-    const focus = () => void refresh();
-    window.addEventListener("focus", focus);
+    const stop=visiblePoll(refresh,{interval:15000});
+    const unsubscribe=hubStatusReader.subscribe(({reason,urls}: {reason:string;urls:string[]})=>{if(!urls.some(u=>u.startsWith('/api/setup')))return;setFreshAt(0);currentRead.current?.abort();currentRead.current=null;if(reason==='session'){latest.current=null;setSnapshot(null);}if(!document.hidden)void refresh();});
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const focus = () => {if(!document.hidden)void refresh();};
+
     window.addEventListener("zenith:hub-setup-refresh", focus);
-    document.addEventListener("visibilitychange", focus);
+
     return () => {
       mounted.current = false;
-      clearInterval(poll);
+      stop();unsubscribe();
       clearInterval(tick);
       const pending = currentRead.current;
       currentRead.current = null;
       pending?.abort();
-      window.removeEventListener("focus", focus);
+
       window.removeEventListener("zenith:hub-setup-refresh", focus);
-      document.removeEventListener("visibilitychange", focus);
+
     };
   }, []);
   const state = welcomeState(snapshot, targetId || snapshot?.welcomeTargetId),
@@ -136,6 +138,7 @@ export function HermesWelcomePage() {
   async function action(
     operation: string,
     fields: Record<string, unknown> = {},
+    timeout = 120000,
   ) {
     const current = latest.current;
     if (!current?.csrf)
@@ -151,7 +154,7 @@ export function HermesWelcomePage() {
         operation,
         ...fields,
       }),
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(timeout),
     });
     const next = await response.json();
     if (!response.ok)
@@ -160,6 +163,7 @@ export function HermesWelcomePage() {
           ? next.error.replaceAll("_", " ")
           : "The action could not be completed. Check retained progress before retrying.",
       );
+    if(!["prepare-entry","entry-status","consume-entry"].includes(operation))hubStatusReader.invalidate();
     receive(next);
     return next;
   }
@@ -355,6 +359,13 @@ export function HermesWelcomePage() {
     setPlan(null);
     if (reviewPlan)
       void action("cancel", { planId: reviewPlan.id }).catch(() => {});
+    if(configurationOnly)router.push("/settings");
+  }
+  function keepCurrentConfiguration() {
+    if(!configurationOnly){closeExpanded();return;}
+    const saved={...instance.config};draft.current=saved;setValue(saved);
+    setMode(saved.providerId==="llamacpp"?"local":saved.providerId==="custom"||!saved.providerId?"server":"provider");
+    setError("");setEditing(false);
   }
   function openExpanded(configure = false) {
     expandedRef.current = true;
@@ -373,11 +384,11 @@ export function HermesWelcomePage() {
     if (pending.action === "create-guide-profile") {
       if (expandedRef.current) setEditing(true);
     } else {
-      expandedRef.current = false;
-      setExpanded(false);
+      expandedRef.current = configurationOnly;
+      setExpanded(configurationOnly);
       setEditing(false);
     }
-  }, [snapshot, plan]);
+  }, [snapshot, plan, configurationOnly]);
   const phase = plan
     ? "review"
     : editing &&
@@ -401,14 +412,54 @@ export function HermesWelcomePage() {
       ? "Installing Hermes"
       : "Setting up Hermes",
     reconcile: "Check retained progress",
-    model: "How should Hermes answer?",
+    model: instance?.backendConfigured ? "Model connection" : "How should Hermes answer?",
     start: "Start your Hermes",
     connecting: "Check the Hermes connection",
-    ready: instance?.welcomeEnteredAt
+    ready: configurationOnly ? "Hermes" : instance?.welcomeEnteredAt
       ? "Welcome to your Hub"
       : "Hermes is ready",
   };
   const landing = welcomeLandingState(snapshot, state);
+  const targetKey=entryTargetKey(snapshot,instance?.instanceId);
+  const preparationKey=(snapshot?.csrf||"")+targetKey;
+  const mayPrepare=!configurationOnly&&landing.installed&&state.phase!=="choose-instance"&&!busy&&!expanded&&!snapshot?.busy;
+  useEffect(()=>{
+    if(!mayPrepare)return;
+    const selected=instance?.instanceId,key=preparationKey;
+    const controller=createEntryPreparation({
+      prepare:async({fresh=false}={})=>{
+        const result=await action("prepare-entry",{entryVersion:3,...(fresh?{freshInspection:true}:{}),...(selected?{instanceId:selected}:{})});
+        if(result.ready){
+          const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(targetKey)))).map(v=>v.toString(16).padStart(2,"0")).join("");
+          if(result.targetBinding!==digest)throw Error("The installation changed. Refresh its configuration.");
+        }
+        return result;
+      },
+      check:(entryTicket:string,consume:boolean)=>action(consume?"consume-entry":"entry-status",{entryTicket},8000),
+      warm:async()=>{
+        // Next's public prefetch returns void. Await the UI module, HTML and inbox read as well.
+        router.prefetch("/hub/requests");
+        const [page,response]=await Promise.all([import("./RequestsPage"),fetch("/hub/requests",{cache:"no-store",signal:AbortSignal.timeout(15000)})]);
+        if(!response.ok)throw Error("Requests could not be prepared.");
+        await response.text();await page.warmRequests();
+      },
+      register:async(prepared:any)=>{
+        await action("finish-welcome",{entryOnly:true,expectedRevision:latest.current.revision,...(selected?{instanceId:selected}:{}),...(prepared.inspectionHandle?{inspectionHandle:prepared.inspectionHandle}:{})});
+        await refresh();
+      },
+      navigate:()=>{entryConsumed();router.push("/hub/requests");},
+      publish:(next:any)=>setEntry({...next,key}),
+      visible:()=>!document.hidden,
+    });
+    entryController.current=controller;void controller.start();
+    const focus=()=>{if(!document.hidden)controller.recheck();};
+    window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);
+    return()=>{controller.dispose();if(entryController.current===controller)entryController.current=null;window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
+    // The key includes controller session and saved target bindings, excluding transient observations.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[mayPrepare,preparationKey,router]);
+  const entryPhase=entry.key===preparationKey?entry.phase:"preparing";
+  const entryMessage=entry.key===preparationKey?entry.message:"Checking the installed software…";
   const content = (
     <HermesWelcomeFrame
       embedded
@@ -417,7 +468,7 @@ export function HermesWelcomePage() {
         phase === "install"
           ? "Hermes helps you set up and use your Hub. First, install it on this Mac."
           : phase === "model"
-            ? "Hermes needs a model to answer you. Choose a connection to get started."
+            ? instance?.backendConfigured ? "Your model connection is saved. Review changes only when you want to update it." : "Hermes needs a model to answer you. Choose a connection to get started."
             : undefined
       }
       error={
@@ -616,6 +667,14 @@ export function HermesWelcomePage() {
           }
         />
       )}
+      {configurationOnly && phase === "ready" && <HermesConfigurationSummary
+        provider={options?.providers.find(p=>p.id===instance.config?.providerId)?.name||instance.config?.providerId}
+        model={instance.config?.modelName}
+        connection={stale?"Needs a fresh connection check":instance.running===false&&instance.mode!=="connect"?"Stopped":instance.observation?.reachable&&instance.observation?.chatAvailable?"Connected":"Needs a fresh connection check"}
+        disabled={disabled}
+        onChange={instance.mode!=="connect"?()=>setEditing(true):undefined}
+        onDone={closeExpanded}
+      />}
       {phase === "model" && (
         <>
           <HermesWelcomeModel
@@ -684,6 +743,7 @@ export function HermesWelcomePage() {
                 }
               })
             }
+            onRegenerateSignIn={()=>void run(()=>regenerateProviderSignIn(modelRequest,value.providerId,instance?.providerSignIn))}
             onCancelSignIn={() =>
               void run(() =>
                 modelRequest({
@@ -695,7 +755,7 @@ export function HermesWelcomePage() {
             onReview={() => void review("setup-hermes")}
           />
           {editing && (
-            <button type="button" disabled={disabled} onClick={closeExpanded}>
+            <button type="button" disabled={disabled} onClick={keepCurrentConfiguration}>
               Keep current configuration
             </button>
           )}
@@ -750,15 +810,14 @@ export function HermesWelcomePage() {
         )}
     </HermesWelcomeFrame>
   );
+  if(configurationOnly)return <ResourceCanvas paused><main id="hub-main"><ResourceFlow title={titles[phase]||"Hermes"} eyebrow="SETTINGS & CONFIGURATION" onClose={closeExpanded}>
+    {initialInstanceId&&snapshot&&!instance?<p role="alert">That Hermes installation is not available. Return to Settings and select an existing installation.</p>:content}
+  </ResourceFlow></main></ResourceCanvas>;
   return (
     <HermesSetupLanding
       state={connectionError ? "unavailable" : landing.state}
-      primaryLabel={landing.label}
-      continueDisabled={
-        busy ||
-        stale ||
-        (snapshot?.busy === true && landing.state !== "recover")
-      }
+      primaryLabel={landing.state!=="configure"||state.phase==="choose-instance"?landing.label:entryPhase==="registration-required"?"Register verified installation":entryPhase==="registering"?"Registering installation…":["ready","entering"].includes(entryPhase)?"Continue":entryPhase==="error"?"Retry preparation":entryPhase==="warming"?"Preparing Requests…":"Checking installation…"}
+      continueDisabled={landing.state==="configure"&&state.phase!=="choose-instance"?(!mayPrepare||!["ready","registration-required","error"].includes(entryPhase)||stale):(busy||stale||snapshot?.busy===true)}
       onContinue={() => {
         if (
           landing.state !== "configure" ||
@@ -767,24 +826,20 @@ export function HermesWelcomePage() {
           openExpanded(state.phase === "choose-instance");
           return;
         }
-        void run(async () => {
-          await action("finish-welcome", {
-            expectedRevision: latest.current.revision,
-            ...(instance ? { instanceId: instance.instanceId } : {}),
-          });
-          router.push("/hub");
-        });
+        if(entryPhase==="error"){entryController.current?.recheck();return;}
+        if(entryPhase==="ready")beginEntryNavigation();
+        void entryController.current?.continue();
       }}
       onConfigure={
         landing.installed && instance?.mode !== "connect"
           ? () => openExpanded(true)
           : undefined
       }
-      statusMessage={error || landing.status}
+      statusMessage={error || (landing.state==="configure"&&state.phase!=="choose-instance"?entryMessage:landing.status)}
       unavailableReason={connectionError}
       onRetry={() => {
         setError("");
-        void refresh();
+        entryController.current?.recheck({fresh:true});void refresh();
       }}
       expanded={expanded}
       configuration={expanded ? content : undefined}

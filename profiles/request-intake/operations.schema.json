@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zenith:hub:request-inbox-operations:v2",
+  "title": "Hub room-backed Inbox operational bindings",
+  "description": "Application-owned operational documents; these shapes do not introduce ontology classes or predicates.",
+  "$defs": {
+    "IRI": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "String": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "Room": {
+      "type": "string",
+      "pattern": "^![^\\s:]+:[^\\s]+$",
+      "maxLength": 1024
+    },
+    "Namespace": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{20}$"
+    },
+    "InboxReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objectId",
+        "objectRevision",
+        "profileId"
+      ],
+      "properties": {
+        "objectId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "objectRevision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "profileId": {
+          "const": "urn:zenith:hub:request-inboxes:v2#/$defs/InboxProjection"
+        }
+      }
+    },
+    "AdmissionBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namespace",
+        "subject",
+        "storeId",
+        "keyId",
+        "policyId",
+        "requestIriBase"
+      ],
+      "properties": {
+        "namespace": {
+          "$ref": "#/$defs/Namespace"
+        },
+        "subject": {
+          "type": "string",
+          "pattern": "^hub-matrix-[a-f0-9]{20}$"
+        },
+        "storeId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "keyId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policyId": {
+          "$ref": "#/$defs/String"
+        },
+        "requestIriBase": {
+          "$ref": "#/$defs/IRI"
+        }
+      }
+    },
+    "RoomBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "inboxRef",
+        "homeserverId",
+        "roomId",
+        "roomName",
+        "encrypted",
+        "endpoint",
+        "instanceId",
+        "provisionOperationId"
+      ],
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-inbox-room.v2"
+        },
+        "inboxRef": {
+          "$ref": "#/$defs/InboxReference"
+        },
+        "homeserverId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "roomId": {
+          "$ref": "#/$defs/Room"
+        },
+        "roomName": {
+          "$ref": "#/$defs/String"
+        },
+        "encrypted": {
+          "type": "boolean"
+        },
+        "endpoint": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "instanceId": {
+          "$ref": "#/$defs/String"
+        },
+        "provisionOperationId": {
+          "$ref": "#/$defs/String"
+        }
+      }
+    },
+    "Receiver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "policyVersion",
+        "id",
+        "inboxId",
+        "homeserverId",
+        "roomId",
+        "roomName",
+        "instanceId",
+        "binding",
+        "accountKey",
+        "userId",
+        "deviceId",
+        "includeOwnMessages",
+        "software",
+        "cursor",
+        "enabled",
+        "activationId",
+        "admission",
+        "enabledAt"
+      ],
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-inbox-receiver.v2"
+        },
+        "policyVersion": {
+          "const": 2
+        },
+        "id": {
+          "$ref": "#/$defs/Namespace"
+        },
+        "inboxId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "homeserverId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "roomId": {
+          "$ref": "#/$defs/Room"
+        },
+        "roomName": {
+          "$ref": "#/$defs/String"
+        },
+        "instanceId": {
+          "$ref": "#/$defs/String"
+        },
+        "binding": {
+          "$ref": "#/$defs/String"
+        },
+        "accountKey": {
+          "$ref": "#/$defs/String"
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^@[^\\s:]+:[^\\s]+$",
+          "maxLength": 1024
+        },
+        "deviceId": {
+          "$ref": "#/$defs/String"
+        },
+        "includeOwnMessages": {
+          "type": "boolean"
+        },
+        "software": {
+          "type": "object",
+          "required": [
+            "root",
+            "python"
+          ],
+          "properties": {
+            "root": {
+              "$ref": "#/$defs/String"
+            },
+            "python": {
+              "$ref": "#/$defs/String"
+            }
+          },
+          "additionalProperties": true
+        },
+        "cursor": {
+          "$ref": "#/$defs/String"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "activationId": {
+          "$ref": "#/$defs/String"
+        },
+        "admission": {
+          "$ref": "#/$defs/AdmissionBinding"
+        },
+        "enabledAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "ProvisionOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "id",
+        "kind",
+        "state",
+        "inboxId",
+        "instanceId",
+        "label",
+        "reviewId",
+        "createdAt"
+      ],
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-inbox-operation.v2"
+        },
+        "id": {
+          "$ref": "#/$defs/String"
+        },
+        "kind": {
+          "enum": [
+            "room",
+            "enable",
+            "migration"
+          ]
+        },
+        "state": {
+          "enum": [
+            "applying",
+            "complete",
+            "unknown",
+            "failed"
+          ]
+        },
+        "inboxId": {
+          "$ref": "#/$defs/IRI"
+        },
+        "instanceId": {
+          "$ref": "#/$defs/String"
+        },
+        "label": {
+          "$ref": "#/$defs/String"
+        },
+        "reviewId": {
+          "$ref": "#/$defs/String"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "roomId": {
+          "$ref": "#/$defs/Room"
+        },
+        "error": {
+          "$ref": "#/$defs/String"
+        },
+        "matrixPlanId": {
+          "$ref": "#/$defs/String"
+        },
+        "matrixBinding": {
+          "$ref": "#/$defs/String"
+        },
+        "matrixArgs": {
+          "type": "object"
+        },
+        "activationId": {
+          "$ref": "#/$defs/String"
+        },
+        "recoveryOperationId": {
+          "$ref": "#/$defs/String"
+        }
+      }
+    }
+  }
+}

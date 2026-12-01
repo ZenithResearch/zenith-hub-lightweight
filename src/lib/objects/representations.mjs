@@ -1,3 +1,5 @@
+import {entryMeasure,entryNow} from '../application/entry-timing.mjs';
+import {statIdentity} from './file-witness.mjs';
 /** Private immutable representations, staged and synced before any SQLite pointer is published. */
 import fs from 'node:fs/promises';
 import {constants} from 'node:fs';
@@ -41,12 +43,12 @@ export class Representations {
     if(!['objects','bindings','definitions'].includes(folder)||!['json','jsonld'].includes(extension)||bytes.length>5*1024**2)reject('invalid_representation',422);
     const digest=sha256(bytes);return {bytes,ref:{storageKey:folder+'/'+digest+'.'+extension,artifact:{id:'urn:sha256:'+digest,sha256:digest,byteLength:bytes.length,mediaType:extension==='jsonld'?'application/ld+json':'application/json'}}};
   }
-  async readBytes(ref){
+  async readBytes(ref,{verified}={}){
     if(!/^(objects|bindings|definitions)\/[a-f0-9]{64}\.(json|jsonld)$/.test(ref.storageKey)||ref.artifact.id!=='urn:sha256:'+ref.artifact.sha256||ref.storageKey.split('/')[1].split('.')[0]!==ref.artifact.sha256)reject('invalid_representation_reference',503);
-    const file=path.join(this.root,ref.storageKey);for(const dir of [this.dataDir,this.root,path.dirname(file)]){const s=await fs.lstat(dir);if(s.isSymbolicLink()||!s.isDirectory()||s.uid!==process.getuid()||s.mode&0o077)reject('unsafe_representation_path',503);}
-    const f=await fs.open(file,constants.O_RDONLY|constants.O_NOFOLLOW);try{const s=await f.stat();if(!s.isFile()||s.nlink!==1||s.uid!==process.getuid()||s.mode&0o077||s.size>5*1024**2)reject('unsafe_representation',503);const b=await f.readFile();if(b.length!==ref.artifact.byteLength||sha256(b)!==ref.artifact.sha256)reject('repository_integrity_failure',503);return b;}finally{await f.close();}
+    const file=path.join(this.root,ref.storageKey),witness=[];for(const dir of [this.dataDir,this.root,path.dirname(file)]){const s=await fs.lstat(dir,{bigint:true});if(s.isSymbolicLink()||!s.isDirectory()||s.uid!==BigInt(process.getuid())||s.mode&0o077n)reject('unsafe_representation_path',503);if(verified)witness.push({path:dir,directory:true,identity:statIdentity(s,true)});}
+    const f=await fs.open(file,constants.O_RDONLY|constants.O_NOFOLLOW);try{const before=await f.stat({bigint:true});if(!before.isFile()||before.nlink!==1n||before.uid!==BigInt(process.getuid())||before.mode&0o077n||before.size>BigInt(5*1024**2))reject('unsafe_representation',503);const at=entryNow(),b=await f.readFile(),digest=sha256(b);entryMeasure('repository.fileHash',at,{bytes:b.length});if(b.length!==ref.artifact.byteLength||digest!==ref.artifact.sha256)reject('repository_integrity_failure',503);const after=await f.stat({bigint:true});if(statIdentity(before)!==statIdentity(after))reject('repository_integrity_failure',503);if(verified)verified([...witness,{path:file,identity:statIdentity(after)}]);return b;}finally{await f.close();}
   }
-  async read(ref){return JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(await this.readBytes(ref)));}
+  async read(ref,options){return JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(await this.readBytes(ref,options)));}
   async publish(encoded){
     const items=[...new Map(encoded.map(v=>[v.ref.storageKey,v])).values()],stage=path.join(this.root,'.staging',randomUUID());await privateDirectory(stage);
     for(let i=0;i<items.length;i++){

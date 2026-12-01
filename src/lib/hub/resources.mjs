@@ -4,23 +4,23 @@ import {serviceEndpoint} from '../setup/connections.mjs';
 export function resourceStatus(item,now=Date.now()) {
   if(item.enabled===false)return 'Disconnected';
   if(item.partial || item.mode==='install' && item.installed===false)return 'Setup incomplete';
-  if(item.mode==='install' && item.installed===true && item.configured===false)return 'Needs configuration';
+  if(item.configured===false)return 'Needs configuration';
   if(item.componentId==='frank')return item.installed===true?'Installed':'Installation not verified';
   if(item.mode==='install' && item.running===false)return 'Stopped';
-  const o=item.observation,age=now-Date.parse(o?.observedAt);
-  if(!o || !Number.isFinite(age) || age>30000 || age< -5000)return 'Status needs refresh';
-  if(item.componentId==='matrix'){if(!o.reachable)return 'Connection saved · unavailable';if(o.permission==='authenticated'&&o.applicationReady===true)return 'Account authenticated';if(o.permission==='session-expired')return 'Session expired · sign in';return o.permission==='access_denied'?'Access denied':'API available · sign in required';}
+  const o=item.observation,age=now-Date.parse(o?.observedAt||item.observedAt);
+  if(item.stale || !o || !Number.isFinite(age) || age>30000 || age< -5000)return 'Status needs refresh';
+  if(o.error)return 'Connection not verified';
+  if(item.componentId==='matrix'){if(o.reachable===false)return 'Connection saved · unavailable';if(o.reachable!==true)return 'Connection not verified';if(o.permission==='authenticated'&&o.applicationReady===true)return 'Account authenticated';if(o.permission==='session-expired')return 'Session expired · sign in';return o.permission==='access_denied'?'Access denied':'API available · sign in required';}
   if(['credential-required','authentication_failed','access_denied'].includes(o.permission))return 'Credentials required';
-  if(!o.reachable)return 'Connection saved · unavailable';
-  if(item.componentId==='hermes')return o.chatAvailable===true?'Ready':'Needs configuration';
+  if(o.reachable===false)return 'Connection saved · unavailable';
+  if(o.reachable!==true)return 'Connection not verified';
+  if(item.componentId==='hermes')return o.chatAvailable===true?(item.replyTest?.valid===true?'API available · reply tested':'API available · reply not tested'):item.configured===true?'Configured · chat unavailable':'Needs configuration';
   if(o.applicationReady===true)return 'Ready';
+  if(['process-runtime','service-management'].includes(item.componentId))return o.applicationReady===false?'Running · execution not ready':'Running · readiness not checked';
   return 'API reachable';
 }
-// A display alias for the former default only; persisted objects and custom names retain their identity.
-export function instanceLabel(item,descriptor) {
-  const label=item.config?.label || descriptor?.label || item.componentId || item.instanceId;
-  return item.componentId==='hermes' && label==='Hermes guide'?'Hermes':label;
-}
+export {instanceLabel} from '../setup/display-label.mjs';
+import {instanceLabel} from '../setup/display-label.mjs';
 function configView(config={}) {
   return Object.fromEntries(['endpoint','port','label','serverName','providerId','modelName','modelEndpoint','contextLength'].filter(k=>['string','number'].includes(typeof config[k])).map(k=>[k,config[k]]));
 }
@@ -40,16 +40,18 @@ export function setupResources(snapshot,now=Date.now()) {
       label,purpose:descriptor?.description || 'Configured app or service instance',
       mode:item.mode,managed,local,daemon,enabled:item.enabled!==false,partial:item.partial===true,
       installed:item.installed??null,configured:item.configured??null,running:item.running??null,
+      backendConfigured:item.backendConfigured===true,
+      replyTest:item.componentId==='hermes'&&item.setupCompletion?{valid:item.setupCompletion.valid===true,observedAt:item.setupCompletion.completedAt}:null,
       endpoint:serviceEndpoint(item),config:configView({...item.config,...(item.config?.label?{label}:{})}),targetId:item.targetId || null,
       dataPath:local && item.root ? path.join(item.root,'data'):null,
-      status:resourceStatus(item,now),observedAt:item.observation?.observedAt || null,
-      observation:item.observation ? Object.fromEntries(['observedAt','reachable','applicationReady','permission','contract','chatAvailable'].filter(k=>['string','boolean'].includes(typeof item.observation[k])).map(k=>[k,item.observation[k]])):null,
+      status:resourceStatus({...item,replyTest:item.componentId==='hermes'&&item.setupCompletion?{valid:item.setupCompletion.valid===true}:null},now),observedAt:item.observation?.observedAt || null,
+      observation:item.observation ? Object.fromEntries(['observedAt','reachable','applicationReady','permission','contract','chatAvailable','readinessReason','lastSuccessfulChat','error'].filter(k=>['string','boolean'].includes(typeof item.observation[k])).map(k=>[k,item.observation[k]])):null,
       actions,sourceRevision:snapshot.revision};
   });
 }
 export function connectionResources(snapshot) {
   return (snapshot.resources||[]).map(r=>({key:'connections:'+r.id,source:'connections',instanceId:r.id,componentId:r.kind,
-    label:r.label,purpose:'Independently managed work graph',mode:'connect',managed:false,local:false,daemon:true,
+    label:instanceLabel({componentId:r.kind,instanceId:r.id,config:{label:r.label}}),purpose:'Independently managed work graph',mode:'connect',managed:false,local:false,daemon:true,
     enabled:r.enabled,endpoint:r.endpoint,config:{endpoint:r.endpoint},status:r.connected?'Ready to read':r.enabled?'Connection saved · '+r.state.replaceAll('_',' '):'Disconnected',
     observedAt:r.observedAt,observation:{observedAt:r.observedAt,reachable:r.ready===true,applicationReady:r.connected===true},
     actions:[],sourceRevision:snapshot.revision}));

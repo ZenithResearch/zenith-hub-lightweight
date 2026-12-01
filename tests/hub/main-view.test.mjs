@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectMainHub,settingsIntent} from '../../src/lib/hub/main-view.mjs';
+import {projectMainHub,settingsIntent,hermesConfigurationHref} from '../../src/lib/hub/main-view.mjs';
 import {resourceStatus} from '../../src/lib/hub/resources.mjs';
 const now=Date.parse('2026-11-24T20:00:00Z'),at=new Date(now).toISOString();
 function fixture(){
@@ -98,4 +98,52 @@ test('Frank installation never implies worker readiness or a service link',()=>{
 
 test('installed components awaiting configuration are not presented as merely stopped',()=>{
  for(const componentId of ['process-runtime','service-management','frank'])assert.equal(resourceStatus({componentId,mode:'install',installed:true,configured:false,running:false}),'Needs configuration');
+});
+
+test('verified reused software is discoverable in Work without pretending Frank is a daemon',()=>{
+ const hub={schema:'zenith.hub-overview.v1',resources:[]};
+ const processExample={software:{components:{'service-management':{version:'0.1.0'},frank:{version:'0.1.0'}}}};
+ const result=projectMainHub({hub,processExample,includeConversations:false});
+ for(const name of ['Service Management','Frank']){
+  const item=result.work.find(r=>r.name===name);
+  assert.equal(item.status,'Installed · reused');assert.equal(item.settingsHref,'/settings?component='+({"Service Management":'service-management',Frank:'frank'}[name]));assert.equal(item.openHref,null);
+ }
+ const failed=projectMainHub({hub,processExample:{...processExample,installationError:'changed'},includeConversations:false});
+ assert.ok(failed.work.every(r=>r.status!=='Installed · reused'));
+});
+
+test('Hermes configuration has its own Settings destination and never targets the welcome page',()=>{
+ assert.equal(hermesConfigurationHref('hermes-local'),'/settings/hermes?instance=hermes-local');
+ assert.equal(hermesConfigurationHref(),'/settings/hermes');
+ for(const invalid of ['../outside','https://elsewhere','a?token=secret',''])assert.equal(hermesConfigurationHref(invalid),'/settings/hermes');
+});
+test('configured Hermes reports connection trouble separately from missing configuration',()=>{
+ const r={componentId:'hermes',mode:'install',installed:true,configured:true,running:true,observation:{observedAt:at,reachable:true,chatAvailable:false}};
+ assert.equal(resourceStatus(r,now),'Configured · chat unavailable');
+ assert.equal(resourceStatus({...r,configured:false},now),'Needs configuration');
+ assert.equal(resourceStatus({...r,observation:{...r.observation,chatAvailable:true}},now),'API available · reply not tested');
+});
+
+test('pending or failed optional inspection never presents unverified installed software as absent',()=>{
+ const hub={schema:'zenith.hub-overview.v1',resources:[],warnings:[]};
+ for(const inspectionState of ['pending','unavailable']){
+  const result=projectMainHub({hub,inspectionState,includeConversations:false});
+  for(const name of ['Service Management','Process Runtime','Frank']){
+   const row=result.work.find(r=>r.name===name);assert.notEqual(row.status,'Not configured');
+   assert.equal(row.openHref,null);assert.equal(row.settingsHref,'/settings?component='+({'Service Management':'service-management','Process Runtime':'process-runtime',Frank:'frank'}[name]));
+  }
+ }
+ const complete=projectMainHub({hub,inspectionState:'complete',processExample:{installed:false},includeConversations:false});
+ assert.equal(complete.work.find(r=>r.name==='Frank').status,'Not configured');
+ const changed=projectMainHub({hub,processExample:{software:{components:{frank:{}}},installationError:'changed'},includeConversations:false});
+ assert.equal(changed.work.find(r=>r.name==='Frank').status,'Installation not verified');
+});
+
+const {instanceLabel}=await import('../../src/lib/hub/resources.mjs');
+test('known reuse defaults have canonical display names while custom labels and stored setup are preserved',()=>{
+ for(const [componentId,label,canonical] of [['devgraph','Existing Devgraph','Devgraph'],['matrix','Existing Matrix homeserver','Matrix homeserver'],['process-runtime','Existing Process Runtime','Process Runtime'],['service-management','Existing Service Management','Service Management'],['hermes','Hermes guide','Hermes']]){
+  const item={componentId,config:{label}},before=structuredClone(item);
+  assert.equal(instanceLabel(item,{label:canonical}),canonical);assert.deepEqual(item,before);
+  assert.equal(instanceLabel({...item,config:{label:'Existing custom team server'}},{label:canonical}),'Existing custom team server');
+ }
 });
