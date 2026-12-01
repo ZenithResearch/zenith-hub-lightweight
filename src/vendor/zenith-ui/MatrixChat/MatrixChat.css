@@ -133,3 +133,7 @@
 .zn-matrix-devices__flow{padding:8px 0;border-top:1px solid #c6dbea}
 .zn-matrix-devices__flow>strong,.zn-matrix-devices__flow>small,.zn-matrix-devices code{display:block;overflow-wrap:anywhere}
 .zn-matrix-devices p{margin:5px 0}.zn-matrix-devices details{font-size:10px;margin:5px 0}.zn-matrix-devices button{padding:4px 7px;border:1px solid #a8c7dc;border-radius:4px;background:linear-gradient(#fff,#dceffb);color:#24567e;font-size:11px}.zn-matrix-devices button+button{margin-left:6px}.zn-matrix-devices ul{list-style:none;padding:0;margin:6px 0}.zn-matrix-devices li{display:flex;gap:6px;align-items:center;padding:5px 0;flex-wrap:wrap}.zn-matrix-devices li small{flex:1;color:#58758d}.zn-matrix-devices__emoji{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.zn-matrix-devices__emoji>span{display:flex;flex-direction:column;align-items:center;min-width:35px}.zn-matrix-devices__emoji b{font-size:23px}.zn-matrix-devices__emoji small{font-size:8px}.zn-matrix-devices__numbers{font:600 18px monospace}
+
+/* Request summaries inherit chat scale and fit four per approximately 280px timeline. */
+.zn-matrix-conversation__message.has-request { margin-bottom:var(--space-1,4px); }
+.zn-matrix-conversation__message.has-request>div { margin-bottom:0; }

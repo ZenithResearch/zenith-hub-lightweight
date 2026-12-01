@@ -176,7 +176,7 @@ opens a separate floating panel with the saved account's actual rooms and spaces
 the dot remains visible to minimize it. Hermes keeps its original quick input
 and fading reply. Neither view requires the other service to be running.
 
-A responsive sidebar links Work, Requests and Settings. The floating Matrix panel
+A responsive sidebar links Work, Requests, Settings and Help. Help opens the searchable in-app user manual. The floating Matrix panel
 supports room and direct-message timelines, sending, device verification and
 individually reviewed room-key sharing using the Hub's retained device. Room,
 recipient and window preferences survive refresh; plaintext history and drafts
@@ -184,11 +184,13 @@ are not added to the directory cache. Unsent drafts survive client navigation
 and a reload warning protects memory-only drafts.
 
 Work → Requests is the unified view over configured room inboxes. Received
-Requests use one compact card in Work and their Matrix room, bound to the exact
+Requests use dense expandable summaries with separate organization, contact, scheduling, submission and request sections in Work and their Matrix room, bound to the exact
 validated local receipt and stored object revision. Unmatched or changed messages
-remain normal chat; message JSON cannot claim local status or approval. Matrix
+can display submitted data, but carry no local receipt status or action. Message
+JSON cannot claim local status or approval. Matrix
 setup and account/room controls remain in Settings. Runtime and Frank are optional
 for receiving Requests; live execution readiness is separate from installation.
+See [Request presentation and density checks](docs/guided-setup/request-presentation.md).
 See the [release audit and merge order](docs/hub-release-audit-2026-11-30.md).
 
 Settings & configuration lives at /settings. Configuration prompts open the

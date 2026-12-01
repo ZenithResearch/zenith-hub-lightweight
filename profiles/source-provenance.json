@@ -405,17 +405,6 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "58128017ed176020ecb38e27ecd43e01c7a89c8d",
-    "files": [
-      {
-        "path": "src/vendor/zenith-ui/MainHub/MainHub.css",
-        "upstream_path": "src/MainHub/MainHub.css",
-        "sha256": "fd337c3ee0ac853a5be138c99e07ab29e0c18c9165035a8a1774eba78f37260f"
-      }
-    ]
-  },
-  {
-    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "a0168f6301020f39cb1483af304c41b11aec855c",
     "files": [
       {
@@ -440,11 +429,6 @@
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "680b3dcb978f0e7b27cc7a9ff93a4a7008685931",
     "files": [
-      {
-        "path": "src/vendor/zenith-ui/HubSetup/HermesModeDial.tsx",
-        "upstream_path": "src/HubSetup/HermesModeDial.tsx",
-        "sha256": "e727c33bf6c99f166953085ad8a243fd449f054eb3db178fe7f439330090e9db"
-      },
       {
         "path": "src/vendor/zenith-ui/HubSetup/HubSetup.css",
         "upstream_path": "src/HubSetup/HubSetup.css",
@@ -471,11 +455,6 @@
         "path": "src/vendor/zenith-ui/YourHub/MonitoringHistory.tsx",
         "upstream_path": "src/YourHub/MonitoringHistory.tsx",
         "sha256": "c3b019911d7794051739deaa0bf1ce36a432a19504da2f3b4e55bf944d001fe0"
-      },
-      {
-        "path": "src/vendor/zenith-ui/YourHub/YourHub.css",
-        "upstream_path": "src/YourHub/YourHub.css",
-        "sha256": "a8635c1dd0d8926e5d9c02bc8fabd2003cbfc3b4199d91a5ddeb9d8c59567a0b"
       }
     ]
   },
@@ -498,17 +477,6 @@
         "path": "src/vendor/zenith-ui/ProcessExample/ProcessExample.tsx",
         "upstream_path": "src/ProcessExample/ProcessExample.tsx",
         "sha256": "73d6936517e914d66f5f41d905120dc0b78f471e882b385d99ab50adf89814ba"
-      }
-    ]
-  },
-  {
-    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "619e473f87f4767bcdbc750e3c49460632e5b6f9",
-    "files": [
-      {
-        "path": "src/vendor/zenith-ui/YourHub/SetupDependencies.css",
-        "upstream_path": "src/YourHub/SetupDependencies.css",
-        "sha256": "88e937a38c247c45b46c59c3d64d3530dc6fce88eae5bf6af8013d42632de435"
       }
     ]
   },
@@ -562,17 +530,6 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "d3a7bff5331b6e30a65b8054818e6a20f9f53c26",
-    "files": [
-      {
-        "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.css",
-        "upstream_path": "src/MatrixChat/MatrixChat.css",
-        "sha256": "fd37c04a58c8f989e735041d2299db023032ec486c61d519494c2f65d0723c49"
-      }
-    ]
-  },
-  {
-    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "66b337c998885b761ba2e3e9bcabfd42f3794f4d",
     "files": [
       {
@@ -600,43 +557,12 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "3902f5722fead29aeb4e682ff82f45aa22e8a8b7",
-    "files": [
-      {
-        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
-        "upstream_path": "src/YourHub/YourHub.tsx",
-        "sha256": "316579d5885a9a40bffee1c1f4961b77d42030f6c7f37429412e1c3f7912b20b"
-      }
-    ]
-  },
-  {
-    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "db852041cdfbaf43e580660afd182330d5d56fd3",
     "files": [
-      {
-        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
-        "upstream_path": "src/MainHub/HubSidebar.tsx",
-        "sha256": "4c2fa52604b041848f1d7695efe885a267ddb3cdb8c2adbe5feb58096f79f67c"
-      },
-      {
-        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.css",
-        "upstream_path": "src/MainHub/HubSidebar.css",
-        "sha256": "a81cfb0046cd86049e280ccd37ea3b0af2ca825b2ef1f89f0f21aa2db088dfeb"
-      },
-      {
-        "path": "src/vendor/zenith-ui/Requests/RequestCard.tsx",
-        "upstream_path": "src/Requests/RequestCard.tsx",
-        "sha256": "f07237fb773d23f475abdef771318b7ccd0e182e2cfb5610c61f0a11aeee5ebf"
-      },
       {
         "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.tsx",
         "upstream_path": "src/MatrixChat/MatrixChat.tsx",
         "sha256": "510dc6a9c6b0b78ceedb8ca3e2ea2f31f829cd39bdf10f43a751e49f9765ab51"
-      },
-      {
-        "path": "src/vendor/zenith-ui/MatrixChat/MatrixConversation.tsx",
-        "upstream_path": "src/MatrixChat/MatrixConversation.tsx",
-        "sha256": "e46571eb09297281100f185b8d4e662a99e2dacfe0065645559b2c241cb2b33a"
       }
     ]
   },
@@ -658,22 +584,103 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "54e550ca9a636b1e65c26704ba22724b1d2c6b17",
+    "commit": "ef8cb0d3ed2850f044c4e243d3fc79846f48f168",
     "files": [
       {
-        "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.css",
-        "upstream_path": "src/Requests/RequestsWorkbench.css",
-        "sha256": "c610d1e2377d3c9fab4829394ada1aaf733d510ec53aa5ba6766c1810db19488"
+        "path": "src/vendor/zenith-ui/Help/HubUserManual.css",
+        "upstream_path": "src/Help/HubUserManual.css",
+        "sha256": "f568c6b2e41a4f1043b2f17d29a26917dfeee99c74b7635330eca38d9540c38c"
       },
       {
-        "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.tsx",
-        "upstream_path": "src/Requests/RequestsWorkbench.tsx",
-        "sha256": "ec7b8469e633901cf3d47dbcea6684c696abd344b87f38ce6af0e58e87777e51"
+        "path": "src/vendor/zenith-ui/Help/HubUserManual.tsx",
+        "upstream_path": "src/Help/HubUserManual.tsx",
+        "sha256": "d99a86373cfc30e5dba15c9e6842e2dc5f6bb944d55ccbfb7658cd890ebf7480"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Help/hub-manual.ts",
+        "upstream_path": "src/Help/hub-manual.ts",
+        "sha256": "183310a9fa497dd9117b7aa808272204ca02199b9ca9ef23df897f8d5b7c3a34"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.css",
+        "upstream_path": "src/MainHub/HubSidebar.css",
+        "sha256": "e8fda2f3acfbbee4f31000baa1d2bfa0e208766c1c535bbae7e692f092bc4411"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
+        "upstream_path": "src/MainHub/HubSidebar.tsx",
+        "sha256": "df47a903b6317a60fc40e6ec95c2605aa1333d646abbbcb2c27d30771beb2497"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MainHub/MainHub.css",
+        "upstream_path": "src/MainHub/MainHub.css",
+        "sha256": "af81ca5e9e41f3a90b04aef049834a946642fb9249a6508801eacb616e56d482"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MatrixChat/MatrixChat.css",
+        "upstream_path": "src/MatrixChat/MatrixChat.css",
+        "sha256": "0cc3f0e4472a5a6a4f7daa4fe69d7c5af4d850469fa9342755b6a1d765c99ba9"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MatrixChat/MatrixConversation.tsx",
+        "upstream_path": "src/MatrixChat/MatrixConversation.tsx",
+        "sha256": "291b5e0d498813a8dba3e2a67e54b2af49bfd0aa7ca0edb22eaf6779bbf62f92"
       },
       {
         "path": "src/vendor/zenith-ui/Requests/RequestCard.css",
         "upstream_path": "src/Requests/RequestCard.css",
-        "sha256": "247cc7adef969b3df216b6d006f3afa56c059366ba2f29166d1221479ead1d12"
+        "sha256": "7eacc7d8b8e1b1509e14eef1c9c41bdb9f438dd291eb69501665a568a1967d47"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Requests/RequestCard.tsx",
+        "upstream_path": "src/Requests/RequestCard.tsx",
+        "sha256": "3e53e54fa6b1b5c1360c73d220af8e4992503b76d3fd788539e000a0542f1cba"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Requests/RequestSections.tsx",
+        "upstream_path": "src/Requests/RequestSections.tsx",
+        "sha256": "c450d1467ba1fefeb258299160c8abaedda6f59e31e7591a559050c08a347d60"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.css",
+        "upstream_path": "src/Requests/RequestsWorkbench.css",
+        "sha256": "302f75a6888c0df59b4c493e90492483ddbbc2596c17f26dfaecb3d51131d8bd"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.tsx",
+        "upstream_path": "src/Requests/RequestsWorkbench.tsx",
+        "sha256": "aa6b5b930159d353f445e14ecd9f542d2d9a5e06516f4994c77513f760f42da4"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Requests/request-presentation.ts",
+        "upstream_path": "src/Requests/request-presentation.ts",
+        "sha256": "aaaa922b23f4c5d85235ac02f3bee7d8f9ab75d2e1555b0fb1b1bbefdec0599e"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/SetupDependencies.css",
+        "upstream_path": "src/YourHub/SetupDependencies.css",
+        "sha256": "eee731e9d5beab789d82a4c43593d273961c5a6ee2052b39a3df57bcde0c31df"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.css",
+        "upstream_path": "src/YourHub/YourHub.css",
+        "sha256": "6f8b72f7d0afac2927c09841a3a58df4e47a922b062173ce1a49507852efc15a"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "upstream_path": "src/YourHub/YourHub.tsx",
+        "sha256": "05f7084581736175458e7c4be1a014f1e25260b21cdfe4f80b79c0a91d3841c9"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "92fdbcdc1cb7a4bfc5b168e83f33a4984f68983d",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/HubSetup/HermesModeDial.tsx",
+        "upstream_path": "src/HubSetup/HermesModeDial.tsx",
+        "sha256": "2a370c1a40aaa44ea2bafe96658fede3bb2d2f85b0b87f91979f2b4df06e1286"
       }
     ]
   }

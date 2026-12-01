@@ -141,3 +141,25 @@
 
 .zn-your-hub__toolbar-actions{display:flex;align-items:center;gap:14px}
 .zn-your-hub .zn-your-hub__back{color:#fff;font:700 12px/1.4 ui-monospace,Menlo,Consolas,monospace;text-underline-offset:4px}
+
+/* Compact application surfaces use the shared Zenith scales; welcome artwork is retained. */
+.zn-your-hub { --hub-ink:var(--color-base-content,#183b55); --hub-muted:var(--color-base-muted,#5d7282); --hub-line:var(--color-base-border,#cfdae2); font-family:var(--font-corporate,system-ui,sans-serif); }
+.zn-your-hub main { padding:var(--space-6,24px) var(--space-6,24px) 0; }
+.zn-your-hub button { border-width:1px; border-radius:var(--radius-sm,4px); padding:6px var(--space-3,12px); font:500 var(--text-label,12px)/1.4 var(--font-corporate,system-ui,sans-serif); }
+.zn-your-hub__toolbar { gap:var(--space-3,12px); padding-bottom:var(--space-4,16px); }
+.zn-your-hub__count { padding:6px var(--space-2,8px); border-width:1px; border-radius:var(--radius-sm,4px); box-shadow:none; font:500 var(--text-label,12px)/1.4 var(--font-technical,ui-monospace,monospace); }
+.zn-your-hub .zn-your-hub__refresh { width:32px; height:32px; padding:7px; border-width:1px; border-radius:var(--radius-sm,4px); }
+.zn-your-hub__groups { gap:var(--space-5,20px); }
+.zn-your-hub__cards { gap:var(--space-3,12px); }
+.zn-your-hub .zn-your-hub__card { min-height:112px; padding:var(--space-3,12px); border-width:1px; border-radius:var(--radius-sm,4px); box-shadow:none; background:var(--color-base,#fff); }
+.zn-your-hub__card h3 { margin-bottom:var(--space-1,4px); font:500 var(--text-body-sm,14px)/1.35 var(--font-corporate,system-ui,sans-serif); letter-spacing:0; }
+.zn-your-hub__card p { margin-bottom:var(--space-2,8px); min-height:0; }
+.zn-your-hub__card.is-selected { outline-width:1px; outline-offset:2px; }
+.zn-your-hub__card-action { font-family:var(--font-corporate,system-ui,sans-serif); font-weight:500; }
+.zn-your-hub__detail,.zn-resource-dialog { border-width:1px; border-radius:var(--radius-sm,4px); box-shadow:none; padding:var(--space-4,16px); }
+.zn-your-hub__detail-heading h2,.zn-resource-dialog h2 { font:500 var(--text-body-lg,18px)/1.4 var(--font-corporate,system-ui,sans-serif); letter-spacing:0; }
+.zn-resource-flow { padding:var(--space-4,16px); margin-bottom:var(--space-4,16px); }
+.zn-your-hub__footer { margin-top:var(--space-6,24px); }
+
+.zn-your-hub .zn-your-hub__card { text-decoration:none; }
+.zn-your-hub__section-context { font-family:var(--font-corporate,system-ui,sans-serif); font-weight:400; font-size:var(--text-label,12px); margin-bottom:var(--space-2,8px); }

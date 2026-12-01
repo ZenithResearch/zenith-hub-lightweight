@@ -26,8 +26,9 @@ export function HubSettings({installedSoftware=[],resources,onSelect,onRefresh,b
    <div className={selectedKey?'zn-your-hub__workspace has-detail':'zn-your-hub__workspace'}>
     <div className="zn-your-hub__groups">
      <section aria-labelledby={configuredId}>
-      <h2 className="zn-your-hub__section-title" id={configuredId}>Configured instances <span>{entries.length}</span></h2>
-      {entries.length?<div className="zn-your-hub__cards">{entries.map(r=><ResourceCard key={r.key} resource={r} selected={r.key===selectedKey} onSelect={()=>onSelect(r.key)}/>)}</div>:<p className="zn-your-hub__section-empty">No configured instances yet. Choose an available app below to get started.</p>}
+      <h2 className="zn-your-hub__section-title" id={configuredId}>Saved instances <span>{entries.length}</span></h2>
+      <p className="zn-your-hub__section-context">Saved connections and configurations; readiness is checked separately.</p>
+      {entries.length?<div className="zn-your-hub__cards">{entries.map(r=><ResourceCard key={r.key} resource={r} selected={r.key===selectedKey} onSelect={()=>onSelect(r.key)}/>)}</div>:<p className="zn-your-hub__section-empty">No saved instances yet. Choose an available app below to get started.</p>}
      </section>
      {installedSoftware.length>0&&<section aria-labelledby={installedId}>
       <h2 className="zn-your-hub__section-title" id={installedId}>Installed software <span>{installedSoftware.length}</span></h2>

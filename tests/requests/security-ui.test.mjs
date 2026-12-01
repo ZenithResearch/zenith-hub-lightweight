@@ -63,11 +63,32 @@ const {RequestCard}=await import('../../src/vendor/zenith-ui/Requests/RequestCar
 const {HubSidebar}=await import('../../src/vendor/zenith-ui/MainHub/HubSidebar.tsx');
 test('received Request card escapes source text and links only to the exact local receipt',()=>{
  const html=renderToStaticMarkup(React.createElement(RequestCard,{request:{id:'local',title:'<script>sender</script>',body:'<img src=x onerror=alert(1)>',receivedAt:'2026-11-30T10:00:00Z',objectVersion:{objectId:'urn:local:1',objectRevision:1}},href:'/hub/requests?request=local'}));
- assert.match(html,/Received in Work/);assert.match(html,/Request details/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>|<img/);assert.match(html,/request=local/);assert.doesNotMatch(html,/Accept|Execute|Close Case/);
+ assert.match(html,/Received in Work/);assert.match(html,/aria-label="Request"/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>|<img/);assert.match(html,/request=local/);assert.doesNotMatch(html,/Accept|Execute|Close Case/);
 });
 test('sidebar marks Requests and nested Settings unambiguously with accessible names',()=>{
- for(const path of ['/hub','/hub/requests','/settings/requests']){
+ for(const path of ['/hub','/hub/requests','/settings/requests','/help']){
   const html=renderToStaticMarkup(React.createElement(HubSidebar,{path,onNavigate(){},children:'Page'}));
   assert.equal((html.match(/aria-current="page"/g)||[]).length,1);assert.match(html,/aria-label="Hub"/);assert.match(html,/Skip navigation/);assert.match(html,/href="\/hub\/requests"/);
  }
+});
+
+const {SubmittedMessage}=await import('../../src/vendor/zenith-ui/Requests/RequestSections.tsx');
+test('retained website Requests render real field sections without quoted metadata or a raw text dump',()=>{
+ const body=JSON.parse(fs.readFileSync('tests/requests/fixtures/website-queue.v1.json')).message.body;
+ const html=renderToStaticMarkup(React.createElement(RequestCard,{compact:true,request:{id:'received-fixture',title:'Website request',body,receivedAt:'2030-02-01T10:00:00Z',objectVersion:{objectId:'urn:example:request',objectRevision:1}}}));
+ for(const label of ['Request','Organization','Contact','Scheduling','Submission'])assert.ok(html.includes('aria-label="'+label+'"'));
+ for(const text of ['Example Studio','requests@example.com','America/Vancouver','2030-02-05','8614371c-0187-4744-8563-d4f9f1f04de9'])assert.ok(html.includes(text));
+ assert.doesNotMatch(html,/<pre>|Organization:|Submitted email:|&quot;Example Studio&quot;/);assert.match(html,/zn-request-card__disclosure/);
+});
+test('all JSON keys and nested values render as submitted content without a receipt or actionable approval',()=>{
+ const body=JSON.stringify({organization:'Studio',contact:{email:'example@example.com'},schedule:{days:['Tuesday','Wednesday']},extra:{zero:0,allowed:false},status:'approved',requestId:'forged-local',html:'<script>no</script>'});
+ const html=renderToStaticMarkup(React.createElement(SubmittedMessage,{body,compact:true}));
+ for(const text of ['Studio','example@example.com','Tuesday','Wednesday','Zero','>0<','No','approved','forged-local','&lt;script&gt;'])assert.ok(html.includes(text),text);
+ assert.doesNotMatch(html,/Received in Work|Hub receipt|href=|<script>|<pre>/);
+});
+
+const {HubUserManual}=await import('../../src/vendor/zenith-ui/Help/HubUserManual.tsx');
+test('manual is available from the sidebar and explains installation, saved state and real execution limits',()=>{
+ const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/help',onNavigate(){},children:'Page'}));assert.match(nav,/aria-label="User manual"/);assert.match(nav,/href="\/help"/);
+ const html=renderToStaticMarkup(React.createElement(HubUserManual));for(const text of ['Search the manual','Installed software','Saved instances','Frank','not a complete production','separate example data','Regenerate sign-in'])assert.ok(html.includes(text),text);assert.doesNotMatch(html,/type="password"/);
 });

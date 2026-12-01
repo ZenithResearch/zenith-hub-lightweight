@@ -56,7 +56,7 @@ export function HermesModeDial({onPreviewMatrix,matrixHover,quickTargets,activeQ
     onPointerLeave={event=>{if(event.pointerType!=="touch")leave();}}
     onPointerDown={()=>setKeyboard(false)}
     onFocusCapture={event=>{if(event.target.matches(":focus-visible")&&!suppressed)setKeyboard(true);}}
-    onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null)){setKeyboard(false);matrixHover?.onLeave();}}}
+    onBlur={event=>{if(!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))){setKeyboard(false);matrixHover?.onLeave();}}}
     onKeyDown={event=>{
       if(event.key==="Escape"){event.preventDefault();event.stopPropagation();dismiss();matrixHover?.onLeave();requestAnimationFrame(()=>anchor.current?.focus());}
       else if(onMatrix&&["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();moveFocus(event.key);}
@@ -76,9 +76,9 @@ export function HermesModeDial({onPreviewMatrix,matrixHover,quickTargets,activeQ
       <button ref={inbox} type="button" tabIndex={open?0:-1} className="zn-hermes-dial__choice zn-hermes-dial__inbox" style={{left:inboxPoint[0],top:inboxPoint[1]}}
         aria-label="Open Matrix inbox" aria-expanded={matrixOpen} aria-controls="zenith-matrix-chat" title="Inbox"
         onPointerEnter={event=>{if(event.pointerType!=="touch")previewInbox();}}
-        onPointerLeave={event=>{cancelPreview();if(!root.current?.contains(event.relatedTarget as Node|null))matrixHover?.onLeave();}}
+        onPointerLeave={event=>{cancelPreview();if(!(event.relatedTarget instanceof Node && root.current?.contains(event.relatedTarget)))matrixHover?.onLeave();}}
         onFocus={()=>{cancelPreview();preview.current?.();}}
-        onBlur={event=>{cancelPreview();if(!root.current?.contains(event.relatedTarget as Node|null))matrixHover?.onLeave();}}
+        onBlur={event=>{cancelPreview();if(!(event.relatedTarget instanceof Node && root.current?.contains(event.relatedTarget)))matrixHover?.onLeave();}}
         onClick={()=>{dismiss();onMatrix();}}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12l2 7v4H2v-4l2-7Zm-2 7h5l1.5 2h3l1.5-2h5"/></svg>
       </button>

@@ -14,3 +14,8 @@
 
 .zn-setup-dependencies__independent { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font-size: .9rem; }
 .zn-setup-dependencies__independent button { padding: 6px 10px; font-size: .8rem; }
+
+.zn-setup-dependencies { padding:var(--space-3,12px); border-width:1px; border-radius:var(--radius-sm,4px); font-family:var(--font-corporate,system-ui,sans-serif); }
+.zn-setup-dependencies summary { font-size:var(--text-label,12px); font-weight:500; }
+.zn-setup-dependencies__edges { gap:var(--space-2,8px); }
+.zn-setup-dependencies__edges>li { padding:var(--space-3,12px); border-width:1px; border-radius:var(--radius-sm,4px); }

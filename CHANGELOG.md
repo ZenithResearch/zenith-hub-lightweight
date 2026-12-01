@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add a searchable sidebar user manual and clarify Saved instances — explain why inspected Frank software differs from retained connections and why installation, running and execution readiness are separate.
+
+
 - Add persistent Work, Requests and Settings navigation and shared received Request cards — users can find intake and inspect the same validated receipt from Work or a Matrix room without losing the floating chat.
 
 
@@ -168,6 +171,10 @@
 
 ### Changed
 
+- Replace oversized Request cards and raw metadata with dense expandable summaries and styled JSON sections — four Requests now fit in a 280px chat timeline while all submitted fields remain available.
+- Apply Zenith spacing, typography and surface tokens across Work, Settings and Requests — reduce visual bulk while preserving the welcome theme and existing chat text scale.
+
+
 - Let users clear exact unavailable historical entries from the Matrix view and retain the choice per account/device/room — old history should not look like a current encryption failure, while new failures and future key recovery stay visible.
 
 
@@ -231,6 +238,8 @@
 - Prepare the pinned normalized Mac installer only after reviewed install apply — opening the released Hub now starts genuine onboarding without an external stack bootstrap or stale component pins.
 
 ### Fixed
+
+- Guard window pointer transitions in the Hermes dial — moving between the chat and navigation must not throw on a non-Node event target.
 
 - Keep generated route-type imports aligned with the running preview output — the local launcher uses a separate build directory and otherwise recreates an uncommitted type-file change after every restart.
 
