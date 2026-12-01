@@ -232,6 +232,8 @@
 
 ### Fixed
 
+- Keep generated route-type imports aligned with the running preview output — the local launcher uses a separate build directory and otherwise recreates an uncommitted type-file change after every restart.
+
 - Keep an explicit standalone connection registry isolated from the default application database and reject mismatched application bindings — opening one workspace must not silently read or act on another.
 
 - Display canonical app names for known legacy default labels and separate local demo links from live setup — reuse provenance must not become a permanent app name or imply production execution readiness.
