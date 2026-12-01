@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Add numeric repository read profiling and a fixture-first benchmark — repeated database/history checks, file hashing and cloning can be measured independently without logging private data.
+
 
 - Add a searchable sidebar user manual and clarify Saved instances — explain why inspected Frank software differs from retained connections and why installation, running and execution readiness are separate.
 
@@ -240,6 +242,8 @@
 - Prepare the pinned normalized Mac installer only after reviewed install apply — opening the released Hub now starts genuine onboarding without an external stack bootstrap or stale component pins.
 
 ### Fixed
+
+- Reuse bounded, fully validated repository snapshots with file/database fences and independent scoped return values — unchanged Hub reads avoid repeated history validation and large ledger copies while preserving provenance, write checks and recovery.
 - Prepare validated welcome entry and Requests before enabling Continue, with explicit first registration and expiring file/object fences — returning users can enter without repeating expensive repository scans or silently changing setup.
 - Retain a short-lived, one-use Requests snapshot during navigation and expose numeric entry timings — page continuity and actual click latency can be checked separately from preparation time.
 

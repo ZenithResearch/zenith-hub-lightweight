@@ -1,0 +1,67 @@
+{
+  "schema": "zenith.hub-read-cache-qualification.v1",
+  "date": "2026-12-01",
+  "mode": "existing-activation",
+  "baseline": {
+    "samples": 3,
+    "medianMs": 638.7380839999996,
+    "upperSampleMs": 653.2434579999999,
+    "concurrentSamples": 3,
+    "concurrentUpperSampleMs": 1920.137541,
+    "generationChanged": false
+  },
+  "candidate": {
+    "samples": 30,
+    "medianMs": 5.193500000000313,
+    "upperSampleMs": 8.30358299999989,
+    "concurrentSamples": 20,
+    "concurrentUpperSampleMs": 87.24341700000059,
+    "generationChanged": false
+  },
+  "candidateCache": {
+    "enabled": true,
+    "entries": 1,
+    "bytes": 14186491,
+    "maxBytes": 33554432,
+    "decodedBytes": 124164569,
+    "maxDecodedBytes": 268435456,
+    "hits": 35,
+    "misses": 1,
+    "coalesced": 19,
+    "invalidations": 0,
+    "validations": 1,
+    "bypasses": 0,
+    "peakBytes": 14186491
+  },
+  "candidateProjections": {
+    "setupAndCatalog": 12.798082999999679,
+    "resources": 6.244666999999936,
+    "status": 6.4201249999996435
+  },
+  "candidateWarmStages": [
+    "repository.metadataCheck",
+    "repository.cacheHit",
+    "repository.snapshotClone",
+    "repository.read"
+  ],
+  "limits": [
+    "Baseline has three sequential samples; its upper sample is not a robust p95 estimate.",
+    "Candidate has 30 sequential samples and a 20-read burst.",
+    "Backend profiles only; no browser navigation percentile claim.",
+    "No live semantic writes or native operations by the profiler."
+  ],
+  "liveHttp": {
+    "warmupSamplesPerRoute": 1,
+    "samplesPerRoute": 10,
+    "routes": {
+      "/api/database": {
+        "p50Ms": 13.33116600000001,
+        "p95Ms": 21.458709
+      },
+      "/api/setup?view=welcome": {
+        "p50Ms": 20.20783399999999,
+        "p95Ms": 35.54833400000001
+      }
+    }
+  }
+}

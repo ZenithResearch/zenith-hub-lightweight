@@ -169,9 +169,11 @@ test('entry repository lease rejects representation tampering independently of d
 test('entry lease rejects external SQL changes without a generation bump and raw database edits',async t=>{
  const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});
  let prepared=await f.app.inventory.prepareWelcome({instanceId:f.instanceId});
- const {DatabaseSync}=await import('node:sqlite'),file=path.join(f.root,'objects/objects.sqlite'),db=new DatabaseSync(file);
+ const {DatabaseSync}=await import('node:sqlite'),file=path.join(f.root,'objects/objects.sqlite'),db=new DatabaseSync(file),originalId=db.prepare('SELECT repository_id AS id FROM hub_store_state').get().id;
  try{db.prepare("UPDATE hub_store_state SET repository_id=repository_id||'/external-change'").run();}finally{db.close();}
  await assert.rejects(f.app.inventory.checkWelcome(prepared.entryTicket),{code:'entry_repository_changed'});
+ await assert.rejects(f.app.repository.applicationState(),{code:'repository_identity_changed'});
+ const restored=new DatabaseSync(file);restored.prepare('UPDATE hub_store_state SET repository_id=?').run(originalId);restored.close();
  // A raw edit bypasses SQLite's data_version: kernel ctime/inode witnesses remain mandatory.
  const {lease}=await f.app.repository.prepareEntryLease();const stat=await fs.stat(file),bytes=await fs.readFile(file);await fs.writeFile(file,bytes);await fs.utimes(file,stat.atime,stat.mtime);
  await assert.rejects(f.app.repository.checkEntryLease(lease),{code:'entry_files_changed'});

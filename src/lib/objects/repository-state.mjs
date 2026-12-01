@@ -1,3 +1,4 @@
+import {timeEntrySync} from '../application/entry-timing.mjs';
 /** Snapshot assembly uses a single SQLite read transaction; files remain immutable after pointers are captured. */
 import {readApplicationRows,recordGroups} from './application-rows.mjs';
 import {reject} from './registry.mjs';
@@ -20,7 +21,7 @@ export function captureState(db,pins) {
     const associations=new Map(db.prepare('SELECT * FROM hub_inspection_associations').all().map(r=>[r.inspection_id,{objectId:r.installation_id,objectRevision:r.object_revision}]));
     const inspections=db.prepare('SELECT * FROM hub_inspections ORDER BY observed_at,id').all().map(r=>({proof:JSON.parse(r.proof_json),...(associations.has(r.id)?{association:associations.get(r.id)}:{})}));
     const commits=db.prepare('SELECT * FROM hub_commits ORDER BY generation').all().map(r=>({...r,result:JSON.parse(r.result_json)}));
-    for(const o of objects){const original=commits.flatMap(c=>c.result.manifest.objects).find(v=>v.id===o.id&&v.objectRevision===o.objectRevision);if(original?.legacyOrigin)o.legacyOrigin=original.legacyOrigin;if(original?.definitions)o.definitions=original.definitions;}
+    timeEntrySync('repository.historyIndex',()=>{for(const o of objects){const original=commits.flatMap(c=>c.result.manifest.objects).find(v=>v.id===o.id&&v.objectRevision===o.objectRevision);if(original?.legacyOrigin)o.legacyOrigin=original.legacyOrigin;if(original?.definitions)o.definitions=original.definitions;}});
     const result={generation:state.generation,repositoryId:state.repository_id,objects,units,selectedObjects:db.prepare('SELECT object_id AS objectId,object_revision AS objectRevision FROM hub_current_objects ORDER BY object_id').all(),selectedUnits:db.prepare('SELECT unit_id AS id,unit_revision AS revision FROM hub_current_units ORDER BY unit_id').all(),rows,referenceBindings,inspections,commits,documents};
     db.exec('COMMIT');return result;
   }catch(e){db.exec('ROLLBACK');throw e;}

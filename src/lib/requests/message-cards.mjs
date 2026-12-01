@@ -29,7 +29,7 @@ export function cardsForMessages({records,documents,endpoint,accountKey,roomId,e
  return cards;
 }
 export async function receivedMessageCards({root,endpoint,accountKey,roomId,events}) {
- const app=await applicationForRoot(root),read=await app.repository.applicationState();
+ const app=await applicationForRoot(root),read=await app.repository.applicationState({scope:'application'});
  const wanted=new Set(events.map(e=>e?.event_id));
  const records=read.state.documents.filter(d=>d.key.startsWith('requests:record:')&&d.kind==='application'&&wanted.has(d.value?.source?.eventId)).map(d=>{
   const record=validateIntake('receipt',d.value);

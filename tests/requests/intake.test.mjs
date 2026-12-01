@@ -28,7 +28,9 @@ async function fixture(t){
  const request=(csrf,write=true)=>new Request(env.ZENITH_OPERATOR_ORIGIN+'/api/requests',{headers:{host:'127.0.0.1:4318',...(write?{origin:env.ZENITH_OPERATOR_ORIGIN,'content-type':'application/json','x-zenith-csrf':csrf}:{})}});
  const snapshot=await controller.get(request('',false)),csrf=snapshot.csrf;
  const post=(operation,fields={})=>controller.post(request(csrf),{schema:'zenith.hub-request-action.v1',operation,...fields});
- const enable=async()=>{const {review}=await post('review',{instanceId:'matrix-existing',roomId:'!requests:example.test',includeOwnMessages:false});await post('apply',{reviewId:review.id});};
+ const enable=async()=>{const {review}=await post('review',{instanceId:'matrix-existing',roomId:'!requests:example.test',includeOwnMessages:false});await post('apply',{reviewId:review.id});
+ // Setup starts a baseline poll. Await it before test messages arrive; read latency is not synchronization.
+ await controller.poll();};
  t.after(async()=>{await controller.close();await app.close();await fs.rm(root,{recursive:true,force:true});});
  return {root,get app(){return app;},get db(){return db;},get controller(){return controller;},post,enable,results,advance:ms=>{now+=ms;},reopen:async()=>{await controller.close();await app.close();app=await HubApplication.open({dataDir:path.join(root,"objects"),setupRoot:root});db=new RequestsStore(app);controller=createRequestsController(options());},setEvents:v=>{events=v;},setHead:v=>{head=v;},fault:v=>{fault=v;},changeAccount:()=>account='other',calls:()=>calls,reads:()=>reads};
 }

@@ -1,3 +1,4 @@
+import {entryMeasure,entryNow} from '../application/entry-timing.mjs';
 /** Bounded RDF unit interpretation and projection reconstruction. */
 import {createHash} from 'node:crypto';
 import {processDataset} from './codec.mjs';
@@ -6,8 +7,8 @@ export const unitKey = unit => JSON.stringify([unit.id,unit.revision]);
 export const stable = value => JSON.stringify(value && typeof value==='object' ? Array.isArray(value) ? value.map(v=>JSON.parse(stable(v))) : Object.fromEntries(Object.keys(value).sort().map(k=>[k,JSON.parse(stable(value[k]))])) : value);
 const cache=new WeakMap();
 export async function inspectUnit(document,registry) {
- const identity=digest(stable(document));let entries=cache.get(registry);if(!entries){entries=new Map();cache.set(registry,entries);}if(entries.has(identity))return structuredClone(entries.get(identity));
- const result=await processDataset('interpret',{document},registry);
+ const at=entryNow(),identity=digest(stable(document));let entries=cache.get(registry);if(!entries){entries=new Map();cache.set(registry,entries);}if(entries.has(identity)){entryMeasure('repository.rdfMemoHit',at);return structuredClone(entries.get(identity));}
+ const result=await processDataset('interpret',{document},registry);entryMeasure('repository.rdfInterpret',at);
  if(result.fragments.length!==1)throw Error('rdf_unit_not_atomic');
  const fragment=result.fragments[0];
  const value={canonical:fragment.nquads,semanticSha256:digest(fragment.nquads),members:fragment.ids,nodes:fragment.recordNodes};entries.set(identity,value);return structuredClone(value);

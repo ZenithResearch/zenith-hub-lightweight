@@ -24,7 +24,7 @@ Tickets are not persistent credentials or write admissions. They are bounded to 
 
 ## Evidence and integrity
 
-Preparation validates the entire committed repository and captures the exact selected Software, Host and Installation object versions. Inspection lookups share a validated initial snapshot and a validated final snapshot rather than revalidating the entire repository for every field. Normal repository reads still fully validate; they do not use entry leases.
+Preparation validates the entire committed repository and captures the exact selected Software, Host and Installation object versions. Inspection lookups share a validated initial snapshot and a validated final snapshot rather than revalidating the entire repository for every field. Repository cache misses fully validate; subsequent reads fence the validated snapshot as described in validated-read-cache.md. Entry leases remain separate from the general read cache and keep their original inspection expiry.
 
 The private entry lease binds the completely validated captured SQLite state through unchanged database versions/file identities, generation, and every byte-verified representation's filesystem identity. Each check verifies representation metadata, fencing generation, SQLite `data_version`, `total_changes` and `schema_version` across asynchronous filesystem work. Database and WAL file identities/timestamps are captured before validation and rechecked afterwards and at entry, catching raw file edits that bypass SQLite counters; the database inode is also bound to the one opened by the repository. No database state is reconstructed on click. It then verifies the inspected installation and receipt/configuration metadata and repeats the repository fence.
 
