@@ -81,7 +81,7 @@ The bundled `cms/` software/recipe package synchronizes through the same databas
 
 ## Receive requests without execution services
 
-Open **Settings & configuration → Request intake** to create the default Requests room or reuse a joined room, then separately review receiving. Open **Work → Requests** for received requests. Runtime, Frank and Hermes are optional for receipt. Existing verified Service software is reused; a fresh macOS Apple silicon install uses the pinned Service-only closure. See the [setup, authority, recovery and ontology mapping](docs/guided-setup/request-intake.md). Nothing is enabled just by launching or opening the inbox.
+Open **Configuration & settings → Request intake** to create the default Requests room or reuse a joined room, then separately review receiving. Open **Requests** for received requests. Runtime, Frank and Hermes are optional for receipt. Existing verified Service software is reused; a fresh macOS Apple silicon install uses the pinned Service-only closure. See the [setup, authority, recovery and ontology mapping](docs/guided-setup/request-intake.md). Nothing is enabled just by launching or opening the inbox.
 
 ## What works now
 
@@ -170,21 +170,21 @@ The local launcher validates the integrated application database before starting
 
 ## Main Hub and Settings
 
-Continue opens /hub with Work, a settings gear and the persistent HUD dot.
+Continue opens /hub/requests directly; /hub redirects older bookmarks. The persistent HUD dot remains available.
 Hover or keyboard-focus the dot to choose Hermes input or Matrix chat. Matrix
 opens a separate floating panel with the saved account's actual rooms and spaces;
 the dot remains visible to minimize it. Hermes keeps its original quick input
 and fading reply. Neither view requires the other service to be running.
 
-A responsive sidebar links Work, Requests, Settings and Help. Help opens the searchable in-app user manual. The floating Matrix panel
+A responsive sidebar links Requests, Configuration & settings and Help. Apps & services, Request intake and Monitoring history are grouped under Configuration & settings. Help opens the searchable in-app user manual. The floating Matrix panel
 supports room and direct-message timelines, sending, device verification and
 individually reviewed room-key sharing using the Hub's retained device. Room,
 recipient and window preferences survive refresh; plaintext history and drafts
 are not added to the directory cache. Unsent drafts survive client navigation
 and a reload warning protects memory-only drafts.
 
-Work → Requests is the unified view over configured room inboxes. Received
-Requests use dense expandable summaries with separate organization, contact, scheduling, submission and request sections in Work and their Matrix room, bound to the exact
+Requests is the unified view over configured room inboxes. Received
+Requests use dense expandable summaries with separate organization, contact, scheduling, submission and request sections in the inbox and their Matrix room, bound to the exact
 validated local receipt and stored object revision. Unmatched or changed messages
 can display submitted data, but carry no local receipt status or action. Message
 JSON cannot claim local status or approval. Matrix
@@ -193,7 +193,7 @@ for receiving Requests; live execution readiness is separate from installation.
 See [Request presentation and density checks](docs/guided-setup/request-presentation.md).
 See the [release audit and merge order](docs/hub-release-audit-2026-11-30.md).
 
-Settings & configuration lives at /settings. Configuration prompts open the
+Configuration & settings lives at /settings. Its compact app overview retains every exact saved instance and inspected software copy, with a selected-entry inspector for app-specific observations and supported controls. See [the configuration redesign contract](docs/guided-setup/configuration-redesign.md). Configuration prompts open the
 matching saved instance, or the app's blank setup form when none is configured.
 Old /hub?matrix=INSTANCE bookmarks forward to the corresponding Settings panel.
 Client-side navigation retains the Hermes draft and floating Matrix selection.

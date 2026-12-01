@@ -597,21 +597,6 @@
         "sha256": "d99a86373cfc30e5dba15c9e6842e2dc5f6bb944d55ccbfb7658cd890ebf7480"
       },
       {
-        "path": "src/vendor/zenith-ui/Help/hub-manual.ts",
-        "upstream_path": "src/Help/hub-manual.ts",
-        "sha256": "183310a9fa497dd9117b7aa808272204ca02199b9ca9ef23df897f8d5b7c3a34"
-      },
-      {
-        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.css",
-        "upstream_path": "src/MainHub/HubSidebar.css",
-        "sha256": "e8fda2f3acfbbee4f31000baa1d2bfa0e208766c1c535bbae7e692f092bc4411"
-      },
-      {
-        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
-        "upstream_path": "src/MainHub/HubSidebar.tsx",
-        "sha256": "df47a903b6317a60fc40e6ec95c2605aa1333d646abbbcb2c27d30771beb2497"
-      },
-      {
         "path": "src/vendor/zenith-ui/MainHub/MainHub.css",
         "upstream_path": "src/MainHub/MainHub.css",
         "sha256": "af81ca5e9e41f3a90b04aef049834a946642fb9249a6508801eacb616e56d482"
@@ -647,11 +632,6 @@
         "sha256": "302f75a6888c0df59b4c493e90492483ddbbc2596c17f26dfaecb3d51131d8bd"
       },
       {
-        "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.tsx",
-        "upstream_path": "src/Requests/RequestsWorkbench.tsx",
-        "sha256": "aa6b5b930159d353f445e14ecd9f542d2d9a5e06516f4994c77513f760f42da4"
-      },
-      {
         "path": "src/vendor/zenith-ui/Requests/request-presentation.ts",
         "upstream_path": "src/Requests/request-presentation.ts",
         "sha256": "aaaa922b23f4c5d85235ac02f3bee7d8f9ab75d2e1555b0fb1b1bbefdec0599e"
@@ -665,11 +645,6 @@
         "path": "src/vendor/zenith-ui/YourHub/YourHub.css",
         "upstream_path": "src/YourHub/YourHub.css",
         "sha256": "6f8b72f7d0afac2927c09841a3a58df4e47a922b062173ce1a49507852efc15a"
-      },
-      {
-        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
-        "upstream_path": "src/YourHub/YourHub.tsx",
-        "sha256": "05f7084581736175458e7c4be1a014f1e25260b21cdfe4f80b79c0a91d3841c9"
       }
     ]
   },
@@ -681,6 +656,47 @@
         "path": "src/vendor/zenith-ui/HubSetup/HermesModeDial.tsx",
         "upstream_path": "src/HubSetup/HermesModeDial.tsx",
         "sha256": "2a370c1a40aaa44ea2bafe96658fede3bb2d2f85b0b87f91979f2b4df06e1286"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "0027bfa7aacaed05fe03d46b5b694c77cf973fa0",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "upstream_path": "src/YourHub/YourHub.tsx",
+        "sha256": "cb660ecb32f3db321bed3971266c26b8052ba7749bdef3f4498019f56fd7d9d9"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx",
+        "upstream_path": "src/YourHub/ConfigurationOverview.tsx",
+        "sha256": "6246d1a50624e3cc279dfb62116b8420ec86c31fc78c260d3945168e69cf0afa"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.css",
+        "upstream_path": "src/YourHub/ConfigurationOverview.css",
+        "sha256": "d55358a3737b81babccfbca7ddbb29449cf1c81fb45136ebd5992583e163705e"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
+        "upstream_path": "src/MainHub/HubSidebar.tsx",
+        "sha256": "0cca5a734e806bcefb9e949d76a64627b16436cf86ffe880787ca3e616a328b9"
+      },
+      {
+        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.css",
+        "upstream_path": "src/MainHub/HubSidebar.css",
+        "sha256": "4018403b2845e5c71541b4b9939ae4910ad4fbce725a298adeef9f0012ff0b07"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.tsx",
+        "upstream_path": "src/Requests/RequestsWorkbench.tsx",
+        "sha256": "d248718ba8bcab12f02b4bf9e14d95a5400a3f48c9fd81d034ae55e2ecce7c2b"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Help/hub-manual.ts",
+        "upstream_path": "src/Help/hub-manual.ts",
+        "sha256": "67a31b08cc0116d094b01503c54e03981508eddc5619f796739505d4d699d0ca"
       }
     ]
   }

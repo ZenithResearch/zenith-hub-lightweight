@@ -78,7 +78,7 @@ export function RequestsWorkbench(p: Props) {
   const encryptedPending = model?.encryptedPending?.filter(r => p.setup || !p.filter || r.inboxId === p.filter) || [];
   const rejected = model?.rejections?.filter(r => p.setup || !p.filter || r.inboxId === p.filter) || [];
   return <ResourceCanvas paused><main id="hub-main" className="zn-requests">
-    <header><h1>{p.setup ? "Request intake" : "Requests"}</h1><HubNavigationLink href="/hub" onNavigate={p.onNavigate}>← Work</HubNavigationLink></header>
+    <header><h1>{p.setup ? "Request intake" : "Requests"}</h1>{p.setup&&<HubNavigationLink href="/settings" onNavigate={p.onNavigate}>← Configuration &amp; settings</HubNavigationLink>}</header>
     <nav aria-label="Requests"><HubNavigationLink href={p.setup ? "/hub/requests" : "/settings/requests"} onNavigate={p.onNavigate}>
       {p.setup ? "Open Requests" : "Configure intake"}</HubNavigationLink></nav>
     {p.error && <div className="zn-requests__error" role="alert">{p.error} <button type="button" onClick={p.onReload}>Refresh status</button></div>}

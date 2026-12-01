@@ -121,7 +121,7 @@ test('configured Hermes reports connection trouble separately from missing confi
  const r={componentId:'hermes',mode:'install',installed:true,configured:true,running:true,observation:{observedAt:at,reachable:true,chatAvailable:false}};
  assert.equal(resourceStatus(r,now),'Configured · chat unavailable');
  assert.equal(resourceStatus({...r,configured:false},now),'Needs configuration');
- assert.equal(resourceStatus({...r,observation:{...r.observation,chatAvailable:true}},now),'Ready');
+ assert.equal(resourceStatus({...r,observation:{...r.observation,chatAvailable:true}},now),'API available · reply not tested');
 });
 
 test('pending or failed optional inspection never presents unverified installed software as absent',()=>{

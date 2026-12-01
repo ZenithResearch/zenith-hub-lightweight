@@ -1,4 +1,6 @@
 "use client";
+import {ConfigurationOverview,type ConfigurationApp} from "./ConfigurationOverview.tsx";
+export type {ConfigurationApp} from "./ConfigurationOverview.tsx";
 import {SetupDependencies,type SetupDependencyGraph} from "./SetupDependencies.tsx";
 export type {SetupDependencyGraph} from "./SetupDependencies.tsx";
 import React,{useEffect,useId,useRef,type ReactNode} from 'react';
@@ -7,16 +9,17 @@ import './YourHub.css';
 import {HubNavigationLink,type HubNavigate} from '../MainHub/HubNavigation.tsx';
 export type HubResource = {key:string;label:string;purpose:string;componentId:string;status:string;managed:boolean;mode:string;observedAt?:string|null;endpoint?:string|null;actions:string[];enabled:boolean;stale?:boolean};
 export type HubInstalledSoftware = {key:string;componentId:string;label:string;purpose:string;version:string;settingsHref:string};
-export function HubSettings({installedSoftware=[],resources,onSelect,onRefresh,busy=false,refreshing=false,selectedKey,children,notices,catalog=[],onChoose,flowContent,onNavigate,historyHref,intakeHref,dependencies,onConfigureDependency}: {
- installedSoftware?:HubInstalledSoftware[];
+export function HubSettings({configuration,installedSoftware=[],resources,onSelect,onRefresh,busy=false,refreshing=false,selectedKey,children,notices,catalog=[],onChoose,flowContent,onNavigate,historyHref,intakeHref,dependencies,onConfigureDependency}: {
+ configuration?:ConfigurationApp[];installedSoftware?:HubInstalledSoftware[];
  dependencies?:SetupDependencyGraph;onConfigureDependency?:(id:string)=>void;
  resources:HubResource[];onSelect:(key:string)=>void;onRefresh:()=>void;busy?:boolean;refreshing?:boolean;
  catalog?:{id:string;label:string;description:string}[];onChoose?:(id:string)=>void;flowContent?:ReactNode;
  selectedKey?:string;children?:ReactNode;notices?:ReactNode;onNavigate?:HubNavigate;historyHref?:string;intakeHref?:string;
 }) {
+ const configuredId=useId(),availableId=useId(),installedId=useId();
+ if(configuration)return <ResourceCanvas paused={Boolean(flowContent)}><ConfigurationOverview apps={configuration} selectedKey={selectedKey} onSelect={onSelect} onChoose={onChoose} onRefresh={onRefresh} refreshing={refreshing} busy={busy} onNavigate={onNavigate} notices={notices} flowContent={flowContent}>{children}</ConfigurationOverview></ResourceCanvas>;
  const entries=resources;
  const available=catalog.filter(c=>!resources.some(r=>r.componentId===c.id)&&!installedSoftware.some(r=>r.componentId===c.id));
- const configuredId=useId(),availableId=useId(),installedId=useId();
  return <ResourceCanvas paused={Boolean(flowContent)||Boolean(selectedKey)}>
   <main id="hub-main">
    {notices}{flowContent}
@@ -52,8 +55,8 @@ function ResourceCard({resource:r,selected,onSelect}:{resource:HubResource;selec
  const ready=['Ready','Ready to read','Guide available','API reachable','Installed'].includes(r.status);
  return <button className={'zn-your-hub__card'+(selected?' is-selected':'')} onClick={onSelect} aria-pressed={selected}><h3>{r.label}</h3><p>{r.purpose}</p><span className="zn-your-hub__card-foot"><span className="zn-your-hub__card-status"><span className={'zn-your-hub__dot'+(ready?' is-ready':'')}/>{r.status}</span><span className="zn-your-hub__card-action">Details <span aria-hidden="true">→</span></span></span></button>;
 }
-export function ResourceDetail({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}) {
- return <aside className="zn-your-hub__detail" aria-label={title+' details'}><div className="zn-your-hub__detail-heading"><h2>{title}</h2><button onClick={onClose} aria-label="Close instance details">×</button></div>{children}</aside>;
+export function ResourceDetail({title,onClose,children}:{title:string;onClose?:()=>void;children:ReactNode}) {
+ return <aside className="zn-your-hub__detail" aria-label={title+' details'}><div className="zn-your-hub__detail-heading"><h2>{title}</h2>{onClose&&<button onClick={onClose} aria-label="Close instance details">×</button>}</div>{children}</aside>;
 }
 export function ResourceDialog({title,eyebrow,onClose,onGuideHost,children}:{title:string;eyebrow?:string;onClose:()=>void;onGuideHost?:(host:HTMLDivElement|null)=>void;children:ReactNode}) {
  const dialog=useRef<HTMLDialogElement>(null),host=useRef<HTMLDivElement>(null),close=useRef<HTMLButtonElement>(null),titleId=useId(),guide=useRef(onGuideHost);guide.current=onGuideHost;

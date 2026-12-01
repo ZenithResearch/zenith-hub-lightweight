@@ -11,6 +11,8 @@ const root=process.cwd(),navigation='data:text/javascript,export function useRou
 registerHooks({
  resolve(specifier,context,next){
   if(specifier==='next/navigation')return {url:navigation,shortCircuit:true};
+  if(specifier==='next/link')return {url:'data:text/javascript,export default function Link(){return null;}',shortCircuit:true};
+  if(specifier.startsWith('.')&&context.parentURL?.startsWith('file:')&&!path.extname(specifier)){const base=fileURLToPath(new URL(specifier,context.parentURL)),file=[base+'.tsx',base+'.ts',base+'.mjs'].find(file=>fs.existsSync(file));if(file)return next(pathToFileURL(file).href,context);}
   if(specifier.startsWith('@/')){const base=path.join(root,'src',specifier.slice(2)),file=[base,base+'.tsx',base+'.ts',base+'.mjs'].find(file=>fs.existsSync(file));return next(pathToFileURL(file||base).href,context);}
   return next(specifier,context);
  },
@@ -66,7 +68,7 @@ test('received Request card escapes source text and links only to the exact loca
  assert.match(html,/Received in Work/);assert.match(html,/aria-label="Request"/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>|<img/);assert.match(html,/request=local/);assert.doesNotMatch(html,/Accept|Execute|Close Case/);
 });
 test('sidebar marks Requests and nested Settings unambiguously with accessible names',()=>{
- for(const path of ['/hub','/hub/requests','/settings/requests','/help']){
+ for(const path of ['/hub/requests','/settings','/settings/requests','/help']){
   const html=renderToStaticMarkup(React.createElement(HubSidebar,{path,onNavigate(){},children:'Page'}));
   assert.equal((html.match(/aria-current="page"/g)||[]).length,1);assert.match(html,/aria-label="Hub"/);assert.match(html,/Skip navigation/);assert.match(html,/href="\/hub\/requests"/);
  }
@@ -91,4 +93,21 @@ const {HubUserManual}=await import('../../src/vendor/zenith-ui/Help/HubUserManua
 test('manual is available from the sidebar and explains installation, saved state and real execution limits',()=>{
  const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/help',onNavigate(){},children:'Page'}));assert.match(nav,/aria-label="User manual"/);assert.match(nav,/href="\/help"/);
  const html=renderToStaticMarkup(React.createElement(HubUserManual));for(const text of ['Search the manual','Installed software','Saved instances','Frank','not a complete production','separate example data','Regenerate sign-in'])assert.ok(html.includes(text),text);assert.doesNotMatch(html,/type="password"/);
+});
+
+const {ConfigurationOverview}=await import('../../src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx');
+const {configurationOverview}=await import('../../src/lib/hub/configuration-view.mjs');
+test('configuration inspector preserves exact identities, has no task selector or fake worker controls',()=>{
+ const at=new Date().toISOString(),data={catalog:[{id:'frank',label:'Frank',description:'Worker'},{id:'process-runtime',label:'Runtime',description:'Runs'}],softwareInspection:'complete',installedSoftware:[{key:'copy:f',copyId:'copy-f',componentId:'frank',label:'Frank',version:'1'}],resources:[{key:'r1',instanceId:'runtime-one',label:'Team Runtime',componentId:'process-runtime',mode:'connect',observedAt:at,observation:{reachable:true,applicationReady:false}},{key:'r2',instanceId:'runtime-two',label:'Another Runtime',componentId:'process-runtime',mode:'connect',observedAt:at,observation:{reachable:true,applicationReady:true}}]};
+ const apps=configurationOverview(data);let calls=0;const html=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,selectedKey:'r1',onSelect(){calls++;},onRefresh(){calls++;},onChoose(){calls++;}}));
+ for(const text of ['Configuration &amp; settings','Instance or software copy','Team Runtime','Another Runtime','runtime-one','runtime-two','Not ready','No specific admission reason'])assert.ok(html.includes(text),text);
+ assert.equal(calls,0);assert.doesNotMatch(html,/Ready for this task|Receive Requests|Request receipt is ready|admission closed/);
+ const frank=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,selectedKey:'copy:f',onSelect(){},onRefresh(){}}));assert.match(frank,/not a configured instance/);assert.doesNotMatch(frank,/>Review worker binding<|>Check worker<|>Set up Frank</);
+ const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/settings',onNavigate(){},children:'page'}));assert.doesNotMatch(nav,/href="\/hub"|>Work</);assert.match(nav,/Configuration &amp; settings/);assert.match(nav,/Monitoring history/);
+});
+
+test('the actual configuration page exposes the exact Matrix configuration entry point without dispatching during render',async()=>{
+ const original=globalThis.fetch;let calls=0;const at=new Date().toISOString();const fixture={schema:'zenith.hub-overview.v1',csrf:'fixture-only',revision:'fixture',setupRevision:1,resources:[{key:'setup:matrix-existing',source:'setup',instanceId:'matrix-existing',componentId:'matrix',label:'Existing account server',purpose:'Matrix',mode:'connect',managed:false,enabled:true,configured:true,actions:[],config:{endpoint:'http://127.0.0.1:8008'},endpoint:'http://127.0.0.1:8008',observedAt:at,observation:{observedAt:at,reachable:true,permission:'authenticated',applicationReady:true}}],catalog:[{id:'matrix',label:'Matrix',description:'Messages',modes:['connect'],serviceRequirements:[],source:{}}],installedSoftware:[],busy:false,operations:[],warnings:[]};
+ globalThis.fetch=async(url)=>{calls++;assert.equal(url,'/api/hub');return {ok:true,json:async()=>structuredClone(fixture)};};
+ let reader;try{const {HubSettingsPage}=await import('../../src/components/hub/YourHubPage.tsx');reader=(await import('../../src/lib/hub/status-reader.mjs')).hubStatusReader;await reader.read('/api/hub',{force:true});const before=calls,html=renderToStaticMarkup(React.createElement(HubSettingsPage));assert.match(html,/>Configure Matrix</);assert.match(html,/matrix-existing/);assert.match(html,/Check the selected room/);assert.equal(calls,before);assert.doesNotMatch(html,/Review login|Review worker binding/);}finally{reader?.invalidate();globalThis.fetch=original;}
 });

@@ -25,27 +25,27 @@ test('only enabled fresh owner readiness satisfies execution dependencies',()=>{
  for(const change of [{enabled:false},{stale:true},{observedAt:new Date(now-31000).toISOString()},{observation:{reachable:true}}])assert.equal(serviceReady([{...ready,...change}],'process-runtime',now),false);
 });
 test('configuration readiness uses inference and account evidence and exposes no credentials',()=>{
- const input=[{componentId:'hermes',observedAt:at,secret:'hidden',observation:{reachable:true,chatAvailable:true}},{componentId:'matrix',observedAt:at,observation:{permission:'authenticated',applicationReady:true}}];
+ const input=[{componentId:'hermes',observedAt:at,secret:'hidden',replyTest:{valid:true,observedAt:at},observation:{reachable:true,chatAvailable:true}},{componentId:'matrix',observedAt:at,observation:{permission:'authenticated',applicationReady:true}}];
  const before=structuredClone(input),g=dependencyGraph(catalog,input,now);
  assert.ok(g.edges.filter(e=>e.kind==='configuration').every(e=>e.satisfied));
  assert.equal(JSON.stringify(g).includes('hidden'),false);assert.deepEqual(input,before);
 });
 
 test('configured Hermes uses chat capability independently of work-service admission',()=>{
- const r={componentId:'hermes',mode:'install',configured:true,installed:true,running:true,observedAt:at,observation:{reachable:true,chatAvailable:true,applicationReady:false}};
+ const r={componentId:'hermes',mode:'install',configured:true,installed:true,running:true,replyTest:{valid:true,observedAt:at},observedAt:at,observation:{reachable:true,chatAvailable:true,applicationReady:false}};
  const g=dependencyGraph(catalog,[r],now);
- assert.equal(g.nodes.find(n=>n.id==='hermes').status,'Ready');
- assert.equal(g.nodes.find(n=>n.id==='hermes-model').status,'Replies available');
+ assert.equal(g.nodes.find(n=>n.id==='hermes').status,'API available · reply tested');
+ assert.equal(g.nodes.find(n=>n.id==='hermes-model').status,'Successful reply recorded');
  assert.equal(g.edges.find(e=>e.to==='hermes').satisfied,true);
  assert.equal(serviceReady([r],'hermes',now),false);
  for(const change of [{running:false},{configured:false},{enabled:false},{observedAt:new Date(now-31000).toISOString()},{observation:{reachable:true,chatAvailable:false}}]){
   const pending=dependencyGraph(catalog,[{...r,...change}],now);
-  assert.notEqual(pending.nodes.find(n=>n.id==='hermes').status,'Ready');
+  assert.notEqual(pending.nodes.find(n=>n.id==='hermes').status,'API available · reply tested');
   assert.equal(pending.edges.find(e=>e.to==='hermes').satisfied,false);
  }
 });
 test('saved Hermes configuration is not lost when its connection needs a check',()=>{
  const r={componentId:'hermes',configured:true,observedAt:at,observation:{reachable:false,chatAvailable:false}};
  const g=dependencyGraph(catalog,[r],now);
- for(const id of ['hermes','hermes-model'])assert.equal(g.nodes.find(n=>n.id===id).status,'Configured · check connection');
+ assert.equal(g.nodes.find(n=>n.id==='hermes').status,'Connection saved · unavailable');assert.equal(g.nodes.find(n=>n.id==='hermes-model').status,'Configured · check connection');
 });

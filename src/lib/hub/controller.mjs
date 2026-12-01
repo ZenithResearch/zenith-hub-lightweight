@@ -1,3 +1,4 @@
+import {configurationOverview} from './configuration-view.mjs';
 import {dependencyGraph,serviceReady} from './dependencies.mjs';
 import {endpoint} from '../setup/network.mjs';
 import {operatorCsrf} from '../operator-session.mjs';
@@ -16,7 +17,7 @@ export function createHubController({env=process.env,setup,connections=resourceC
   const savePlan=async(id,value)=>{const app=await database();if(app)value.applicationGeneration=await app.saveHubReview(id,value);plans.set(id,value);};
   const getPlan=async id=>(await (await database())?.getHubReview(id))||plans.get(id);
   const retirePlan=async id=>{plans.delete(id);await (await database())?.retireHubReview(id);};
-  const known={setup:[],connections:[],setupSnapshot:null};
+  const known={setup:[],connections:[],setupSnapshot:null,software:[]};
   function admit(request,mutation=false) {
     check(env,env.ZENITH_LOCAL_OPERATOR==='1'&&env.ZENITH_GUIDED_SETUP==='1','hub_disabled',403);
     const headers=request.headers,supplied=headers.get('origin'),site=headers.get('sec-fetch-site');
@@ -62,9 +63,10 @@ export function createHubController({env=process.env,setup,connections=resourceC
       observedAt:new Date(clock()).toISOString(),resources,warnings,busy:setupSnapshot?.busy===true,
       operations:(display?.operations||[]).map(o=>({id:o.id,action:o.action,state:o.state,phase:o.phase,outcomeUnknown:o.outcomeUnknown,instanceIds:o.instanceIds,error:o.error,progress:o.progress})),
       catalog:(display?.catalog?.components||[]).map(c=>({id:c.id,label:c.label,description:c.description,modes:c.modes.filter(m=>m!=='vps'),defaultPort:c.defaultPort,packageDependencies:c.packageDependencies||[],serviceRequirements:c.serviceRequirements,prerequisites:c.prerequisites||[],source:c.source}))};
-    try{value.installedSoftware=await softwareInspection(value.catalog,resources);value.softwareInspection='complete';}
-    catch{value.installedSoftware=[];value.softwareInspection='unavailable';warnings.push({source:'software',message:'Existing Process software could not be inspected. Resolve the inspection before installing another copy.'});}
+    try{value.installedSoftware=await softwareInspection(value.catalog,resources);value.softwareInspection='complete';known.software=value.installedSoftware;}
+    catch{value.installedSoftware=known.software.map(s=>({...s,stale:true}));value.softwareInspection='unavailable';warnings.push({source:'software',message:'Existing Process software could not be inspected. Resolve the inspection before installing another copy.'});}
     value.dependencies=dependencyGraph(value.catalog,resources,clock());
+    value.configuration=configurationOverview(value,clock());
     cached=value;cachedAt=clock();return value;
   }
   async function snapshot(request,force=false) {

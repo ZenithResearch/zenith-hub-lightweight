@@ -432,7 +432,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   }
   useEffect(()=>{
     if(configurationOnly||!landing.installed)return;
-    router.prefetch("/hub");void prepareEntry();
+    router.prefetch("/hub/requests");void prepareEntry();
     // Inspection prepares a short-lived entry handle; it does not enter, start or configure anything.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[configurationOnly,landing.installed,instance?.instanceId,router]);
@@ -808,7 +808,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
           try {
             const prepared=await prepareEntry();
             await action("finish-welcome", {expectedRevision:latest.current.revision,entryOnly:true,...(prepared?.ready?{inspectionHandle:prepared.inspectionHandle}:{}),...(instance?{instanceId:instance.instanceId}:{})});
-            router.push("/hub");
+            router.push("/hub/requests");
           } catch(e) {entryPreparation.current=null;setError((e as Error).message);entryPending.current=false;setEntering(false);}
         })();
       }}

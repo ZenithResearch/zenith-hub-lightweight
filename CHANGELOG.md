@@ -171,6 +171,8 @@
 
 ### Changed
 
+- Consolidate Configuration & settings into a compact app overview and exact-instance inspector, send Continue to Requests and reconcile the manual — duplicate Work/setup navigation obscured the operational inbox and app-specific checks.
+
 - Replace oversized Request cards and raw metadata with dense expandable summaries and styled JSON sections — four Requests now fit in a 280px chat timeline while all submitted fields remain available.
 - Apply Zenith spacing, typography and surface tokens across Work, Settings and Requests — reduce visual bulk while preserving the welcome theme and existing chat text scale.
 
@@ -238,6 +240,9 @@
 - Prepare the pinned normalized Mac installer only after reviewed install apply — opening the released Hub now starts genuine onboarding without an external stack bootstrap or stale component pins.
 
 ### Fixed
+
+- Keep saved configuration, API liveness, inference proof, room encryption and native readiness separate across projections — reachable Runtime/Service connections must not be labelled unconfigured, nor may Hermes API health imply a tested reply.
+- Retain every inspected copy and stale inspection identity independently of saved instances — unknown checks must not hide existing software or suggest duplicate installation.
 
 - Guard window pointer transitions in the Hermes dial — moving between the chat and navigation must not throw on a non-Node event target.
 

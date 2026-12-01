@@ -109,3 +109,10 @@ test('native connection review rejects repurposing an existing instance as anoth
   selection:[{instanceId:'existing',componentId:'process-runtime',mode:'connect',config:{endpoint:'http://127.0.0.1:8092'}}]}),{code:'existing_instance_identity_changed'});
  assert.equal((await f.state.read()).instances[0].componentId,'devgraph');assert.deepEqual(f.calls,[]);
 });
+
+test('failed copy inspection retains earlier exact copies as stale and does not invent replacement installations',async t=>{
+ const f=await fixture(t);let fail=false;const copy={key:'software:copy-one:frank',copyId:'copy-one',componentId:'frank',label:'Frank',version:'1'};
+ const hub=createHubController({env:f.env,setup:f.setup,connections:f.connections,inspectSoftware:async()=>{if(fail)throw Error('unavailable');return [copy];}});
+ const first=await hub.get(f.request());assert.equal(first.installedSoftware[0].copyId,'copy-one');fail=true;
+ const later=await hub.post(f.request(first.csrf),{schema:'zenith.hub-action.v1',operation:'refresh'});assert.equal(later.softwareInspection,'unavailable');assert.equal(later.installedSoftware[0].copyId,'copy-one');assert.equal(later.installedSoftware[0].stale,true);assert.equal(later.resources.length,first.resources.length);assert.deepEqual(f.calls,[]);
+});

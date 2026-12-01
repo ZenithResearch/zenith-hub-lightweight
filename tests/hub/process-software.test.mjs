@@ -5,7 +5,7 @@ const catalog=[{id:'frank',label:'Frank',description:'Executes work'},{id:'proce
 const copy={id:'copy-id',root:'/private/owner/software',fingerprint:'verified',components:{frank:{version:'0.1.0'},'process-runtime':{version:'0.1.0'},unknown:{version:'1'}}};
 test('inspected software is separate from configured instances and contains no fabricated service readiness',()=>{
  const rows=installedSoftwareRows({candidates:[copy],errors:[]},catalog,[{componentId:'process-runtime'}]);
- assert.equal(rows.length,1);assert.equal(rows[0].componentId,'frank');assert.equal(rows[0].status,'Installed · reused');
+ assert.equal(rows.length,2);assert.equal(rows[0].componentId,'frank');assert.equal(rows[0].status,'Installed · reused');
  assert.equal(rows[0].settingsHref,'/settings?component=frank');assert.equal(Object.hasOwn(rows[0],'instanceId'),false);
  assert.equal(Object.hasOwn(rows[0],'endpoint'),false);assert.equal(Object.hasOwn(rows[0],'applicationReady'),false);
  assert.equal(JSON.stringify(rows).includes(copy.root),false);

@@ -21,3 +21,11 @@
 .zn-hub-sidebar svg { width:18px; height:18px; }
 .zn-hub-sidebar nav a[aria-current] { box-shadow:none; }
 @media(max-width:480px) { .zn-hub-sidebar { padding:5px 8px; }.zn-hub-sidebar .zn-hub-sidebar__brand { margin:0; }.zn-hub-sidebar nav a { font-size:11px; padding:6px; gap:4px; } }
+
+.zn-hub-sidebar__sections { display:grid; gap:2px; padding:0 0 8px 24px; }
+.zn-hub-sidebar .zn-hub-sidebar__sections a { font-size:11px; min-height:28px; padding:4px 6px; }
+@media(min-width:761px) { .zn-hub-shell { --hub-sidebar-width:176px; } }
+@media(max-width:760px) { .zn-hub-sidebar__sections { display:none; } }
+@media(max-width:480px) { .zn-hub-sidebar nav a[href="/settings"] { max-width:150px; }.zn-hub-sidebar nav a { line-height:1.2; } }
+
+.zn-hub-sidebar__group { display:contents; }

@@ -1,0 +1,186 @@
+{
+  "schema": "zenith.hub-configuration-input-updates.v1",
+  "previousLedgerSha256": "e8708e68a39d1b0f85173156dac8aa98a640ff518abf34d62a723cad49f495c1",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "05f7084581736175458e7c4be1a014f1e25260b21cdfe4f80b79c0a91d3841c9",
+        "sha256": "cb660ecb32f3db321bed3971266c26b8052ba7749bdef3f4498019f56fd7d9d9",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/lib/hub/resources.mjs",
+        "previousSha256": "c1855e2d0b11f53c68af53cec358e20f4d6bbd9a6900bcca62d1265c24d77edc",
+        "sha256": "353c3a5890081832873bf82530a27e2c57033025a8e2decebf32bad58b37b03e",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/lib/hub/controller.mjs",
+        "previousSha256": "75b5391a5f66834e0a4574f34bd5feacea47340459fce5b4b40be8760494b2fa",
+        "sha256": "44200321ede10368a106c9fae94eb83bccd95ba57769daaca7004da063a620ca",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "ee1e02004e75ecce41cc03a64a48561cfe4858c8e2c24f532a7036980b06e8cb",
+        "sha256": "e3d694abdb8f08555e107a2f0424ef18b49aacb6ab3b69133d49afbe397f9c40",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/app/hub/page.tsx",
+        "previousSha256": "49e2d97193b777f46029b7379e1c28307fc20dbabf195a38352c38094e3d78b7",
+        "sha256": "ecf6c0b1e1e80522e55ffaf4af6a4934368d117cf835300b826be661d8bcddb1",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "e3b31e96e61a59186f88948936142ebd205ccc6155745de1728768cc5760e3d5",
+        "sha256": "c929ab7c2c373f05122e583af70fd3af9d36b31ad663cd7892ed6ba44f459b5e",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "tests/hub/controller.test.mjs",
+        "previousSha256": "99b62843ecc6ca54b6241ebb6083094f9eb2eee2a3abcbc84010524e82e657c3",
+        "sha256": "7263ee5286477efc807dba2bffc40e9698a75e16280c3c6d82aa42934ba7bc54",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/components/hub/HermesWelcomePage.tsx",
+        "previousSha256": "b0c44502a0048369a354ad0e41f27c5df836d599babb90ea2e5e7c6996ef88fa",
+        "sha256": "1bd5f0acbbe039f241f6d9eb354efc82fd759e5130efa005ed799f6555c8ca25",
+        "reason": "Prefetch and open Requests directly after the unchanged inspected welcome-entry authorization, retaining /hub redirects for older bookmarks without an extra navigation hop.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/main-view.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "05f7084581736175458e7c4be1a014f1e25260b21cdfe4f80b79c0a91d3841c9",
+        "sha256": "cb660ecb32f3db321bed3971266c26b8052ba7749bdef3f4498019f56fd7d9d9",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/lib/hub/resources.mjs",
+        "previousSha256": "c1855e2d0b11f53c68af53cec358e20f4d6bbd9a6900bcca62d1265c24d77edc",
+        "sha256": "353c3a5890081832873bf82530a27e2c57033025a8e2decebf32bad58b37b03e",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/lib/hub/controller.mjs",
+        "previousSha256": "75b5391a5f66834e0a4574f34bd5feacea47340459fce5b4b40be8760494b2fa",
+        "sha256": "44200321ede10368a106c9fae94eb83bccd95ba57769daaca7004da063a620ca",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "ee1e02004e75ecce41cc03a64a48561cfe4858c8e2c24f532a7036980b06e8cb",
+        "sha256": "e3d694abdb8f08555e107a2f0424ef18b49aacb6ab3b69133d49afbe397f9c40",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/app/hub/page.tsx",
+        "previousSha256": "49e2d97193b777f46029b7379e1c28307fc20dbabf195a38352c38094e3d78b7",
+        "sha256": "ecf6c0b1e1e80522e55ffaf4af6a4934368d117cf835300b826be661d8bcddb1",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "e3b31e96e61a59186f88948936142ebd205ccc6155745de1728768cc5760e3d5",
+        "sha256": "c929ab7c2c373f05122e583af70fd3af9d36b31ad663cd7892ed6ba44f459b5e",
+        "reason": "Implement audited read-only app configuration projection and navigation, preserving exact instances and software copies while separating liveness, inference proof, room encryption and native readiness. No ontology, receiver authority or storage migration.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/configuration.test.mjs",
+          "tests/requests/security-ui.test.mjs",
+          "profiles/source-provenance.json"
+        ]
+      },
+      {
+        "path": "src/components/hub/HermesWelcomePage.tsx",
+        "previousSha256": "b0c44502a0048369a354ad0e41f27c5df836d599babb90ea2e5e7c6996ef88fa",
+        "sha256": "1bd5f0acbbe039f241f6d9eb354efc82fd759e5130efa005ed799f6555c8ca25",
+        "reason": "Prefetch and open Requests directly after the unchanged inspected welcome-entry authorization, retaining /hub redirects for older bookmarks without an extra navigation hop.",
+        "evidence": [
+          "docs/guided-setup/configuration-redesign.md",
+          "tests/hub/main-view.test.mjs"
+        ]
+      }
+    ]
+  }
+}
