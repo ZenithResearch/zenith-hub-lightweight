@@ -1,0 +1,76 @@
+{
+  "schema": "zenith.hub-settings-inspector-input-updates.v1",
+  "previousLedgerSha256": "794adc2c87cf042b59968e225ed04d3844ca3a53636fbd354784b0e5541895ff",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "c929ab7c2c373f05122e583af70fd3af9d36b31ad663cd7892ed6ba44f459b5e",
+        "sha256": "b7e80d802290094d9a006be19d068096aa4ec61d5c64fc3c6130fac80cfd22bb",
+        "reason": "The task-oriented Settings inspector preserves exact instance/copy observations and reviewed action boundaries while adding compact navigation and URL-only view continuity. Stored application and ontology contracts are unchanged.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/hub/configuration-task.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "aa15a3ac72d642b70a460b7e773a546c135a5381aee8810b9c51159d6e7060a0",
+        "sha256": "601b3cced064c312490294f89b88719d9bb74422c40d2fb5862fc5c7d8a577b6",
+        "reason": "The task-oriented Settings inspector preserves exact instance/copy observations and reviewed action boundaries while adding compact navigation and URL-only view continuity. Stored application and ontology contracts are unchanged.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/hub/configuration-task.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "cb660ecb32f3db321bed3971266c26b8052ba7749bdef3f4498019f56fd7d9d9",
+        "sha256": "c6e646cd419fc705b1e9ab6fc545362285db709d6918db431835e274714a6546",
+        "reason": "The task-oriented Settings inspector preserves exact instance/copy observations and reviewed action boundaries while adding compact navigation and URL-only view continuity. Stored application and ontology contracts are unchanged.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/hub/configuration-task.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "c929ab7c2c373f05122e583af70fd3af9d36b31ad663cd7892ed6ba44f459b5e",
+        "sha256": "b7e80d802290094d9a006be19d068096aa4ec61d5c64fc3c6130fac80cfd22bb",
+        "reason": "The task-oriented Settings inspector preserves exact instance/copy observations and reviewed action boundaries while adding compact navigation and URL-only view continuity. Stored application and ontology contracts are unchanged.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/hub/configuration-task.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "aa15a3ac72d642b70a460b7e773a546c135a5381aee8810b9c51159d6e7060a0",
+        "sha256": "601b3cced064c312490294f89b88719d9bb74422c40d2fb5862fc5c7d8a577b6",
+        "reason": "The task-oriented Settings inspector preserves exact instance/copy observations and reviewed action boundaries while adding compact navigation and URL-only view continuity. Stored application and ontology contracts are unchanged.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/hub/configuration-task.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+        "previousSha256": "cb660ecb32f3db321bed3971266c26b8052ba7749bdef3f4498019f56fd7d9d9",
+        "sha256": "c6e646cd419fc705b1e9ab6fc545362285db709d6918db431835e274714a6546",
+        "reason": "The task-oriented Settings inspector preserves exact instance/copy observations and reviewed action boundaries while adding compact navigation and URL-only view continuity. Stored application and ontology contracts are unchanged.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/hub/configuration-task.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      }
+    ]
+  }
+}

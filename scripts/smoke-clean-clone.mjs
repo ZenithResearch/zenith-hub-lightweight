@@ -75,7 +75,7 @@ async function browserSettings(url) {
   let observed;
   try { await until('hydrated configuration inventory and navigation', async () => {
     const answer = await send('Runtime.evaluate',{expression:
-      '(() => {const inventory=document.querySelector(\'section[aria-label="Apps and services"]\'); const labels=[...(inventory?.querySelectorAll("tbody tr td:first-child strong")||[])].map(e=>e.textContent); return location.href === '+JSON.stringify(url)+' && document.querySelector("h1")?.textContent === "Configuration & settings" && !!document.querySelector(\'a[href="/settings/history"]\') && !!document.querySelector(\'a[href="/settings/process-example"]\') && ["Hermes","Matrix homeserver","Service Management","Process Runtime","Frank","Devgraph"].every(label=>labels.includes(label)) && [...inventory.querySelectorAll("thead th")].map(e=>e.textContent).join("|") === "App|Software|Saved setup|Health";})()',
+      '(() => {const inventory=document.querySelector(\'section[aria-label="Apps and services"]\'); const labels=[...(inventory?.querySelectorAll("tbody tr td:first-child strong")||[])].map(e=>e.textContent); return location.href === '+JSON.stringify(url)+' && document.querySelector("h1")?.textContent === "Apps & services" && !!document.querySelector(\'a[href="/settings/history"]\') && !!document.querySelector(\'a[href="/settings/process-example"]\') && ["Hermes","Matrix homeserver","Service Management","Process Runtime","Frank","Devgraph"].every(label=>labels.includes(label)) && [...inventory.querySelectorAll("thead th")].map(e=>e.textContent).join("|") === "App|Software|Setup|Health|Use";})()',
       returnByValue:true},sessionId);
     if (answer.result?.value) return true;
     observed = (await send('Runtime.evaluate',{expression:
