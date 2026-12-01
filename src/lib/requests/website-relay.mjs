@@ -1,7 +1,7 @@
 /** Persistent encrypted sender for the website outbox; never imported by browser code. */
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {unlink,open} from 'node:fs/promises';
+import {unlink,open,readdir} from 'node:fs/promises';
 import {privateDirectory,readPrivate,atomic} from '../setup/state.mjs';
 import {endpoint,requestJSON} from '../setup/network.mjs';
 import {withIntakeLock} from './operation-lock.mjs';
@@ -56,15 +56,39 @@ function validateJournal(v,bound){
  return v;
 }
 
+export function websiteQueuePendingFile(directory,submissionId){
+ ensure(uuid(submissionId),'website_relay_invalid_submission');
+ return path.join(directory,'queue-pending',submissionId+'.json');
+}
+
+/** Called under the intake lock after the Queue adapter verifies the retained job. */
+export async function scopeLegacyWebsiteQueuePending(directory,config,credentials,pending){
+ validateJournal(pending,binding(config,credentials));
+ const target=websiteQueuePendingFile(directory,pending.submissionId);
+ await privateDirectory(path.dirname(target));
+ const existing=await maybe(target);
+ ensure(!existing||same(existing,pending),'website_relay_journal_changed');
+ if(!existing)await durable(target,pending);
+ await unlink(path.join(directory,'pending.json'));
+ const parent=await open(directory,'r');
+ try{await parent.sync();}finally{await parent.close();}
+}
+
 /** One claim/send/ack cycle. Reclaim the same pending submission after ambiguous outcomes. */
-export async function runWebsiteRelayOnce({directory,config,credentials,submissionId,request=requestJSON,engineFactory=createChatEngine,clock=Date.now,env=process.env,allowLoopbackWebsite=false}){
+export async function runWebsiteRelayOnce({directory,config,credentials,submissionId,request=requestJSON,engineFactory=createChatEngine,clock=Date.now,env=process.env,allowLoopbackWebsite=false,queuePending=false}){
  ensure(path.isAbsolute(directory),'website_relay_invalid_directory');
  if(submissionId!==undefined)ensure(uuid(submissionId),'website_relay_invalid_submission');
  config=relayConfiguration(config,{allowLoopbackWebsite});relayCredentials(credentials);
  return withIntakeLock({root:directory,env},async signal=>{
   const active=()=>ensure(!signal.aborted,'website_relay_lock_lost');
   const transition=await maybe(path.join(directory,'origin-transition.json'));ensure(!transition||transition.state==='complete','website_relay_transition_incomplete');
-  const bound=binding(config,credentials),bindingFile=path.join(directory,'binding.json'),pendingFile=path.join(directory,'pending.json'),receiptsDir=path.join(directory,'receipts');
+  const bound=binding(config,credentials),bindingFile=path.join(directory,'binding.json'),receiptsDir=path.join(directory,'receipts');
+  const legacyPendingFile=path.join(directory,'pending.json');
+  const pendingFile=queuePending?websiteQueuePendingFile(directory,submissionId):legacyPendingFile;
+  if(queuePending){
+   ensure(!await maybe(legacyPendingFile),'website_relay_pending_other_submission');
+   await privateDirectory(path.dirname(pendingFile));
+  }
   await privateDirectory(receiptsDir);
   const previous=await maybe(bindingFile);ensure(!previous||same(previous,bound),'website_relay_identity_changed');
   if(!previous)await durable(bindingFile,bound);
@@ -83,6 +107,7 @@ export async function runWebsiteRelayOnce({directory,config,credentials,submissi
   }
   const lease=parseWebsiteLease(response.value,config,clock()),sid=lease.submission.submissionId;
   ensure(!target||sid===target,'website_relay_submission_mismatch');
+  if(!queuePending)ensure(!await maybe(websiteQueuePendingFile(directory,sid)),'website_relay_pending_queue_submission');
   const saved=await maybe(path.join(receiptsDir,sid+'.json'));
   if(saved){validateJournal(saved,bound);ensure(saved.eventId&&saved.bodySha256===lease.message.bodySha256,'website_relay_submission_changed');pending=saved;}
   if(pending)ensure(pending.submissionId===sid&&pending.bodySha256===lease.message.bodySha256,'website_relay_submission_changed');
@@ -122,6 +147,11 @@ export async function transitionWebsiteRelayOrigin({directory,fromOrigin,toOrigi
   let config=relayConfiguration(await maybe(configFile),{allowLoopbackWebsite:true}),credentials=relayCredentials(await maybe(credentialsFile)),previous=await maybe(bindingFile),transition=await maybe(transitionFile);
   ensure(previous,'website_relay_transition_binding_missing');
   ensure(!await maybe(path.join(directory,'pending.json')),'website_relay_pending_transition_denied');
+  const queuePending=await readdir(path.join(directory,'queue-pending')).catch(error=>{
+   if(error.code==='ENOENT')return [];
+   throw error;
+  });
+  ensure(queuePending.length===0,'website_relay_pending_transition_denied');
   const tokenHash=sha(relayToken);
   if(transition){
    const baseKeys=['schema','id','state','fromOrigin','toOrigin','fromConfig','toConfig','fromBinding','toBinding','fromRelayTokenSha256','toRelayTokenSha256','createdAt'];

@@ -37,6 +37,42 @@ test('expired or overlong bridge authority and different receive targets fail be
 test('bridge acknowledgement failure is distinct from successful Matrix handling',async()=>{
  let handled=false;const c=client(async(b,r,o)=>o.body.action==='claim'?{status:200,value:leased()}:{status:503,value:{}});await assert.rejects(receive(c,()=>{handled=true;}),{code:'website_queue_bridge_ack_unavailable'});assert.equal(handled,true);
 });
+test('a duplicate claim follows the original once and acknowledges only the canonical ID',async()=>{
+ const original='opaque-original',actions=[];
+ const c=client(async(base,route,o)=>{
+  assert.equal(base,config.websiteOrigin);actions.push({...o.body});
+  if(actions.length===1)return {status:409,value:{error:'duplicate_message',originalMessageId:original}};
+  if(actions.length===2)return {status:200,value:{...leased(),messageId:original}};
+  return {status:204,value:null};
+ });
+ assert.deepEqual(await receive(c,(_job,meta)=>assert.equal(meta.messageId,original)),{ok:true});
+ assert.deepEqual(actions.map(({action,messageId})=>[action,messageId]),[
+  ['claim',messageId],['claim',original],['ack',original],
+ ]);
+ assert.equal(actions[2].receiptHandle,leased().receiptHandle);
+ assert.equal(actions.every(body=>body.submissionId===submissionId),true);
+});
+test('duplicate redirects fail closed for an invalid ID, a second hop or a changed lease',async()=>{
+ const duplicate=originalMessageId=>({status:409,value:{error:'duplicate_message',originalMessageId}});
+ for(const [responses,code] of [
+  [[duplicate(messageId)],'website_queue_bridge_invalid_duplicate'],
+  [[duplicate('..')],'website_queue_bridge_invalid_duplicate'],
+  [[duplicate('original'),duplicate('third')],'website_queue_bridge_duplicate_chain'],
+  [[duplicate('original'),{status:200,value:{...leased(),messageId:'original',metadata:{...metadata(),deploymentId:'dpl_other'}}}],'website_queue_bridge_metadata_mismatch'],
+  [[duplicate('original'),{status:200,value:{...leased(),messageId:'original',submissionId:'acd3d48b-56be-4549-a1cc-0cf563db7c70'}}],'website_queue_bridge_invalid_lease'],
+ ]){
+  let calls=0;
+  const c=client(async(_base,_route,o)=>{assert.equal(o.body.action,'claim');return responses[calls++];});
+  await assert.rejects(receive(c,()=>assert.fail('unexpected Matrix handler')),{code});
+  assert.equal(calls,responses.length);
+ }
+});
+test('a disabled bridge is distinct from a missing provider message',async()=>{
+ const disabled=client(async()=>({status:404,value:{error:'not_found'}}));
+ await assert.rejects(receive(disabled,()=>assert.fail()),{code:'website_queue_bridge_unavailable'});
+ const missing=client(async()=>({status:404,value:{error:'message_not_found'}}));
+ assert.deepEqual(await receive(missing,()=>assert.fail()),{ok:false,reason:'not_found'});
+});
 async function transitionFixture(t){const d=await directory(t),fromOrigin='https://previous-preview.vercel.app',toOrigin='https://next-preview.vercel.app',toQueue={...profile,deploymentId:'dpl_next'};
  const fromConfig={...config,websiteOrigin:fromOrigin},binding={websiteOrigin:fromOrigin,matrixOrigin:config.matrixOrigin,roomId:config.roomId,senderUserId:config.senderUserId,deviceId:config.deviceId,matrixTokenSha256:createHash('sha256').update(credentials.matrixAccessToken).digest('hex')};
  await write(d,'config.json',fromConfig);await write(d,'credentials.json',credentials);await write(d,'binding.json',binding);await write(d,'queue-binding.json',{schema:'zenith.website-requests-queue-binding.v1',websiteOrigin:fromOrigin,queue:profile});await write(d,'matrix/identity.json',{preserve:'original-device'});await write(d,'receipts/old.json',{preserve:'original-receipt'});

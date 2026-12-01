@@ -82,7 +82,10 @@ Anima, production and other previews. First use stores `queue-binding.json`;
 subsequent profile changes are rejected. Any future source transition requires
 explicit reconciliation rather than deleting that binding or pending files.
 Private `queue-jobs/` files retain submitted synthetic jobs for recovery/audit;
-they are not a new public storage service or a customer retention policy.
+keep them in the private bot directory. Pending Queue sends live in
+`queue-pending/<submission-id>.json`. The worker migrates an existing
+`pending.json` only after matching the retained job, source and Matrix binding.
+Existing SQL relay pending sends keep their current location.
 
 Direct Queue consumption requires an issuer-signed credential for the exact
 team, project **and preview environment**, stored in a separate 0600 JSON file,
@@ -143,6 +146,24 @@ or retained Queue job, retains both scopes in a durable transition journal and
 fences consumption until the source and bot-origin transition are complete.
 Existing completed receipts, Matrix credentials and key stores are retained.
 This narrow operation does not migrate a source that has processed messages.
+
+## Failed attempts
+
+A duplicate Queue ID can be retried through the protected bridge. The worker
+follows the provider's original ID once using the same submission and Preview
+connection. It verifies the new lease before sending and acknowledges the
+original ID after saving the Matrix receipt.
+
+Inspect `queue-failures/*.json` in the worker's private bot directory by
+submission ID and timestamp. The records contain the deployment, message ID
+hash, stage and failure code. The worker reports the original failure code
+alongside `website_queue_failure_record_unavailable` if it cannot write the record.
+
+If the original message is gone and a Matrix send is pending, the launcher
+returns `queue_reconciliation_required` with a nonzero exit status. The pending
+file remains available for reconciliation with Matrix and Work. Other
+submissions continue with their own journals. Reclaim a still-available message
+using its exact identifiers to reuse the saved transaction and ciphertext.
 
 ## Qualification gates
 

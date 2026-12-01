@@ -13,5 +13,7 @@ try{
  const directory=values['--directory'],profile=websiteQueueConfiguration(JSON.parse(await readPrivate(values['--queue-profile']))),token=JSON.parse(await readPrivate(values['--token-file']));
  if(!token||Object.keys(token).length!==1||typeof token.vercelOidcToken!=='string')throw Error('token');
  const client=await createWebsiteQueueClient(profile,token.vercelOidcToken),config=JSON.parse(await readPrivate(path.join(directory,'config.json'))),credentials=JSON.parse(await readPrivate(path.join(directory,'credentials.json')));
- console.log(JSON.stringify(await runWebsiteQueueOnce({directory,config,credentials,queue:profile,client,submissionId:values['--submission'],messageId:values['--message']})));
-}catch(error){console.error(JSON.stringify({state:'attention',code:/^(website_(queue|relay)_[a-z_]+|intake_busy)$/.test(error?.code||'')?error.code:'website_queue_unavailable'}));console.error(usage);process.exitCode=1;}
+ const result=await runWebsiteQueueOnce({directory,config,credentials,queue:profile,client,submissionId:values['--submission'],messageId:values['--message']});
+ console.log(JSON.stringify(result));
+ if(result.state==='queue_reconciliation_required')process.exitCode=1;
+}catch(error){console.error(JSON.stringify({state:'attention',code:/^(website_(queue|relay)_[a-z_]+|intake_busy)$/.test(error?.code||'')?error.code:'website_queue_unavailable',failureCode:error?.code==='website_queue_failure_record_unavailable'?error.failureCode:undefined}));console.error(usage);process.exitCode=1;}

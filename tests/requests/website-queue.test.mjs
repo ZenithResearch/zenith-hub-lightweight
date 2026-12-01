@@ -20,13 +20,13 @@ async function setup(t){
  const request=async(base,route,options)=>{
   stats.network.push(base);assert.equal(base,config.matrixOrigin);assert.equal(options.token,credentials.matrixAccessToken);
   if(route.endsWith('/whoami'))return {status:200,value:{user_id:config.senderUserId,device_id:config.deviceId}};
-  assert.match(route,/send\/m.room.encrypted/);const p=JSON.parse(await fs.readFile(path.join(directory,'pending.json'),'utf8'));assert.deepEqual(p.content,options.body);stats.sends++;return {status:200,value:{event_id:'$QueueFixtureEvent'}};
+  assert.match(route,/send\/m.room.encrypted/);const p=JSON.parse(await fs.readFile(path.join(directory,'queue-pending',submissionId+'.json'),'utf8'));assert.deepEqual(p.content,options.body);stats.sends++;return {status:200,value:{event_id:'$QueueFixtureEvent'}};
  };
  const engineFactory=async()=>({sync:async()=>{},encrypt:async(room,body)=>{stats.encryptions++;assert.equal(room,config.roomId);assert.equal(body,fixture.message.body);return structuredClone(encrypted);},close:async()=>{}});
  const client={receive:async(topic,group,handler,options)=>{
   stats.polls++;assert.equal(topic,queue.topic);assert.equal(group,queue.consumerGroup);assert.deepEqual(options,{messageId,visibilityTimeoutSeconds:300});
   await handler(structuredClone(fixture),metadata());
-  const receipt=JSON.parse(await fs.readFile(path.join(directory,'receipts',submissionId+'.json'),'utf8'));assert.equal(receipt.eventId,'$QueueFixtureEvent');await assert.rejects(fs.stat(path.join(directory,'pending.json')),{code:'ENOENT'});
+  const receipt=JSON.parse(await fs.readFile(path.join(directory,'receipts',submissionId+'.json'),'utf8'));assert.equal(receipt.eventId,'$QueueFixtureEvent');await assert.rejects(fs.stat(path.join(directory,'queue-pending',submissionId+'.json')),{code:'ENOENT'});
   stats.acknowledged++;return {ok:true};
  }};
  return {directory,stats,request,client,options:{directory,config,credentials,queue,client,submissionId,messageId,request,engineFactory,clock:now,env:{...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'}}};
@@ -53,8 +53,67 @@ test('a lost Matrix reply leaves Queue unacknowledged and retries the same ciphe
  const f=await setup(t);let lost=true;
  const request=async(...args)=>{const reply=await f.request(...args);if(args[1].includes('/send/')&&lost){lost=false;throw Error('lost Matrix reply');}return reply;};
  await assert.rejects(runWebsiteQueueOnce({...f.options,request}),/lost Matrix reply/);assert.equal(f.stats.acknowledged,0);
- const pending=await fs.readFile(path.join(f.directory,'pending.json'),'utf8');await runWebsiteQueueOnce({...f.options,request});
+ const pending=await fs.readFile(path.join(f.directory,'queue-pending',submissionId+'.json'),'utf8');await runWebsiteQueueOnce({...f.options,request});
  assert.equal(f.stats.sends,2);assert.equal(f.stats.encryptions,1);assert.equal(JSON.parse(pending).transactionId,fixture.matrix.transactionId);assert.equal(f.stats.acknowledged,1);
+});
+test('an expired pending job keeps its ciphertext and lets a different submission complete',async t=>{
+ const f=await setup(t);
+ const lost=async(...args)=>{
+  const reply=await f.request(...args);
+  if(args[1].includes('/send/'))throw Error('lost Matrix reply');
+  return reply;
+ };
+ await assert.rejects(runWebsiteQueueOnce({...f.options,request:lost}),/lost Matrix reply/);
+ const scoped=path.join(f.directory,'queue-pending',submissionId+'.json');
+ const pending=await fs.readFile(scoped,'utf8');
+ assert.deepEqual(JSON.parse(pending).content,encrypted);
+ // Reproduce a saved journal from the previous release.
+ const legacy=path.join(f.directory,'pending.json');
+ await fs.rename(scoped,legacy);
+ const expired=await runWebsiteQueueOnce({...f.options,client:{receive:async()=>({ok:false,reason:'not_found'})}});
+ assert.deepEqual(expired,{state:'queue_reconciliation_required',submissionId,hubAdmission:'not-checked'});
+ assert.equal(await fs.readFile(scoped,'utf8'),pending);
+ await assert.rejects(fs.stat(legacy),{code:'ENOENT'});
+
+ const nextId='acd3d48b-56be-4549-a1cc-0cf563db7c70',nextMessage='next-fixture-message',value=structuredClone(fixture);
+ value.submission.submissionId=nextId;
+ value.matrix.transactionId='zenith-website-intake-v1-'+nextId;
+ value.message.body=value.message.body.replaceAll(submissionId,nextId);
+ value.message.bodySha256=hash(value.message.body);
+ const next=await runWebsiteQueueOnce({
+  ...f.options,submissionId:nextId,messageId:nextMessage,
+  client:{receive:async(_topic,_group,handler)=>{
+   await handler(value,{...metadata(),messageId:nextMessage});
+   return {ok:true};
+  }},
+  request:async(_origin,route,options)=>{
+   if(route.endsWith('/whoami'))return {status:200,value:{user_id:config.senderUserId,device_id:config.deviceId}};
+   assert.ok(route.endsWith(value.matrix.transactionId));
+   assert.deepEqual(options.body,encrypted);
+   return {status:200,value:{event_id:'$NextQueueFixtureEvent'}};
+  },
+  engineFactory:async()=>({sync:async()=>{},encrypt:async()=>encrypted,close:async()=>{}}),
+ });
+ assert.equal(next.queueAcknowledged,true);
+ assert.equal(await fs.readFile(scoped,'utf8'),pending);
+ const failures=path.join(f.directory,'queue-failures');
+ const entries=await Promise.all((await fs.readdir(failures)).map(async name=>{
+  const file=path.join(failures,name);
+  assert.equal((await fs.stat(file)).mode&0o777,0o600);
+  return JSON.parse(await fs.readFile(file,'utf8'));
+ }));
+ assert.deepEqual(entries.map(entry=>[entry.stage,entry.code]).sort(),[
+  ['claim','queue_reconciliation_required'],['matrix','website_queue_unavailable'],
+ ]);
+ assert.equal(entries.every(entry=>entry.submissionId===submissionId&&entry.messageIdSha256===hash(messageId)),true);
+ assert.ok(entries.every(entry=>!('job' in entry)&&!('content' in entry)));
+});
+test('a failure to persist the Queue record reports both failure codes',async t=>{
+ const f=await setup(t);
+ await fs.writeFile(path.join(f.directory,'queue-failures'),'fixture-file',{mode:0o600});
+ await assert.rejects(runWebsiteQueueOnce({...f.options,client:{receive:async()=>({ok:false,reason:'not_found'})}}),{
+  code:'website_queue_failure_record_unavailable',failureCode:'queue_not_found',
+ });
 });
 test('a lost Queue acknowledgement reuses the existing Matrix receipt without sending again',async t=>{
  const f=await setup(t);let lost=true;const client={receive:async(...args)=>{const result=await f.client.receive(...args);if(lost){lost=false;throw Error('lost Queue ack');}return result;}};
