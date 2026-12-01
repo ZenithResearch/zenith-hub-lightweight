@@ -178,3 +178,34 @@ test('entry lease rejects external SQL changes without a generation bump and raw
  const {lease}=await f.app.repository.prepareEntryLease();const stat=await fs.stat(file),bytes=await fs.readFile(file);await fs.writeFile(file,bytes);await fs.utimes(file,stat.atime,stat.mtime);
  await assert.rejects(f.app.repository.checkEntryLease(lease),{code:'entry_files_changed'});
 });
+
+test('v3 navigation reuses one content scan beyond inspection expiry and unrelated generations',async t=>{
+ const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});
+ const verify=f.app.inventory.verifier;let scans=0;f.app.inventory.verifier=(...args)=>{scans++;return verify(...args);};
+ const before=await f.app.repository.applicationState();let time=Date.now();f.app.clock=()=>time;
+ const p=await f.app.inventory.prepareNavigation({instanceId:f.instanceId});assert.equal(p.schema,'zenith.hub-entry-preparation.v3');assert.equal(p.ready,true);assert.equal(scans,1);
+ for(let i=0;i<41;i++){time+=3000;const c=await f.app.inventory.checkNavigation(p.entryTicket);assert.ok(Date.parse(c.validUntil)>time);}
+ await f.app.writeSetup(s=>{s.step='unrelated-observation';});
+ await f.app.inventory.checkNavigation(p.entryTicket,{consume:true});
+ const again=await f.app.inventory.prepareNavigation({instanceId:f.instanceId});assert.equal(again.ready,true);assert.equal(scans,1);assert.equal(again.contentVerifiedAt,p.contentVerifiedAt);
+ await assert.rejects(f.app.inventory.register(p.entryTicket),{code:'inspection_handle_unknown'});
+ const after=await f.app.repository.applicationState();assert.deepEqual(after.snapshot.inspectionRecords,before.snapshot.inspectionRecords);assert.deepEqual(after.snapshot.installations,before.snapshot.installations);
+ assert.equal(await fs.readFile(path.join(f.instanceRoot,'data/config.yaml'),'utf8'),f.settings);
+});
+test('v3 navigation rejects configuration, version and native metadata changes; explicit recheck scans',async t=>{
+ const f=await managedFixture(t,true);await f.app.inventory.enter({instanceId:f.instanceId});let p=await f.app.inventory.prepareNavigation({instanceId:f.instanceId});
+ const verify=f.app.inventory.verifier;let scans=0;f.app.inventory.verifier=(...args)=>{scans++;return verify(...args);};
+ await f.app.inventory.prepareNavigation({instanceId:f.instanceId,fresh:true});assert.equal(scans,1);
+ await fs.appendFile(path.join(f.instanceRoot,'data/config.yaml'),' ');await assert.rejects(f.app.inventory.checkNavigation(p.entryTicket),{code:'entry_files_changed'});
+ p=await f.app.inventory.prepareNavigation({instanceId:f.instanceId});await f.app.writeSetup(s=>{s.instances[0].config.modelName='new-model';});await assert.rejects(f.app.inventory.checkNavigation(p.entryTicket),{code:'inspection_subject_changed'});
+ p=await f.app.inventory.prepareNavigation({instanceId:f.instanceId});await fs.chmod(path.join(f.source,'hermes_cli'),0o777);await assert.rejects(f.app.inventory.checkNavigation(p.entryTicket),{code:'entry_files_changed'});await assert.rejects(f.app.inventory.prepareNavigation({instanceId:f.instanceId}),{code:'hermes_installation_required'});
+});
+test('v3 preparation coalesces, stays read-only and retains v1/v2 registration boundaries',async t=>{
+ const f=await managedFixture(t,true),api=await f.controller.get(f.request());const before=await f.app.repository.applicationState();
+ const first=await f.controller.post(f.request(api.csrf),{schema:'zenith.hub-setup-action.v1',operation:'prepare-entry',entryVersion:3,instanceId:f.instanceId});assert.equal(first.registrationRequired,true);assert.equal((await f.app.repository.applicationState()).state.generation,before.state.generation);
+ await f.app.inventory.enter({instanceId:f.instanceId});let scans=0;const verify=f.app.inventory.verifier;f.app.inventory.verifier=(...a)=>{scans++;return verify(...a);};
+ const [a,b]=await Promise.all([f.app.inventory.prepareNavigation({instanceId:f.instanceId}),f.app.inventory.prepareNavigation({instanceId:f.instanceId})]);assert.equal(a.entryTicket,b.entryTicket);assert.ok(scans<=1);
+ const c=await f.controller.post(f.request(api.csrf),{schema:'zenith.hub-setup-action.v1',operation:'consume-entry',entryTicket:a.entryTicket});assert.equal(c.schema,'zenith.hub-entry-check.v3');assert.equal(c.entered,true);
+ await assert.rejects(f.app.inventory.enter({instanceId:f.instanceId,inspectionHandle:a.entryTicket}),{code:'inspection_handle_unknown'});
+ const time=f.app.clock;f.app.clock=()=>Date.now()+40000;await assert.rejects(f.app.inventory.checkNavigation(a.entryTicket),{code:'entry_preparation_expired'});f.app.clock=time;
+});

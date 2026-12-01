@@ -1,4 +1,6 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
+import {useRetainedDrafts} from "./useRetainedDrafts";
 import {useDraftUnloadGuard} from "./useDraftUnloadGuard";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {MatrixChatRoom,MatrixConversationModel} from "@/vendor/zenith-ui/MatrixChat/MatrixChat";
@@ -8,14 +10,15 @@ type Target={key:string;accountKey:string;instanceId:string;userId:string;device
 type Attempt={target:Target;binding:string;message:string;transactionId:string};
 type SendState={state:"idle"|"sending"|"uncertain";error:string};
 export function useMatrixConversation({open,csrf,target,draftKey}:{open:boolean;csrf:string;target:Target|null;draftKey?:string}){
- const [entry,setEntry]=useState<{key:string;value:ConversationPayload}|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState<{key:string;code:string}|null>(null),[drafts,setDrafts]=useState<Record<string,string>>({}),[sends,setSends]=useState<Record<string,SendState>>({}),[clock,setClock]=useState(Date.now);
+ const [entry,setEntry]=useState<{key:string;value:ConversationPayload}|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState<{key:string;code:string}|null>(null),[sends,setSends]=useState<Record<string,SendState>>({}),[clock,setClock]=useState(Date.now);
+ const [drafts,setDrafts,draftsPersisted]=useRetainedDrafts(csrf?"matrix-conversation:"+csrf:"");
  const [hiddenHistory,setHiddenHistory]=useState<Record<string,string[]>>({});
  const hiddenRef=useRef(hiddenHistory);hiddenRef.current=hiddenHistory;
  useEffect(()=>{setHiddenHistory(readMatrixChatCache(matrixChatStorage())?.hiddenHistory||{});},[]);
  const targetRef=useRef(target);targetRef.current=target;
  const entryRef=useRef(entry);entryRef.current=entry;
  const draftsRef=useRef(drafts);draftsRef.current=drafts;
- useDraftUnloadGuard(Object.values(drafts).some(draft=>draft.trim().length>0));
+ useDraftUnloadGuard(!draftsPersisted&&Object.values(drafts).some(draft=>draft.trim().length>0));
  const readRequest=useRef<AbortController|null>(null),attempts=useRef(new Map<string,Attempt>()),sending=useRef(new Set<string>());
  const key=target?.key||draftKey||"";
  const read=useCallback(async()=>{
@@ -30,10 +33,8 @@ export function useMatrixConversation({open,csrf,target,draftKey}:{open:boolean;
   finally{if(readRequest.current===abort){readRequest.current=null;setLoading(false);}}
  },[csrf]);
  useEffect(()=>{
-  if(!open||!key)return;void read();
-  const poll=setInterval(()=>{setClock(Date.now());if(!document.hidden)void read();},5000),visible=()=>{if(!document.hidden)void read();};
-  document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);
-  return()=>{clearInterval(poll);document.removeEventListener('visibilitychange',visible);window.removeEventListener('focus',visible);readRequest.current?.abort();readRequest.current=null;};
+  if(!open||!key)return;const stop=visiblePoll(()=>{setClock(Date.now());return read();},{interval:5000});
+  return()=>{stop();readRequest.current?.abort();readRequest.current=null;};
  },[open,key,read]);
  const deliver=useCallback(async(attempt:Attempt)=>{
   const id=attempt.target.key;if(sending.current.has(id))return;sending.current.add(id);setSends(s=>({...s,[id]:{state:'sending',error:''}}));

@@ -1,4 +1,5 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {MatrixDeviceAction,MatrixDevicesModel} from "@/vendor/zenith-ui/MatrixChat/MatrixDevices";
 type Target={instanceId:string;userId:string;deviceId:string};
@@ -24,7 +25,7 @@ export function useMatrixDevices({target,csrf}:{target:Target|null;csrf:string})
    for(const f of value.flows)if(!['verified','cancelled','expired'].includes(f.state)&&!seen.current.has(f.flowId)){seen.current.add(f.flowId);window.dispatchEvent(new Event('zenith:matrix-device-attention'));}
   }catch(e){if(JSON.stringify(current.current)===JSON.stringify(t))setReadError((e as Error).message);}finally{reading.current=false;}
  },[csrf,request]);
- useEffect(()=>{seen.current.clear();setError("");setReadError("");if(!key)return;void read();const timer=setInterval(()=>{if(!document.hidden)void read();},4000);return()=>clearInterval(timer);},[key,read]);
+ useEffect(()=>{seen.current.clear();setError("");setReadError("");if(!key)return;return visiblePoll(read,{interval:4000});},[key,read]);
  async function act(action:MatrixDeviceAction){
   const t=current.current,old=entryRef.current;if(!t||!old||old.key!==JSON.stringify(t)||mutating.current)return;
   if(Date.now()-Date.parse(old.value.observedAt)>30000){setError('Refresh devices before approving this action.');void read();return;}

@@ -1,8 +1,10 @@
+import {createInstallationReadCache} from './installation-read-cache.mjs';
 import {entryTargetKey} from '../setup/entry-target.mjs';
 import {timeEntry,traceEntry} from './entry-timing.mjs';
 import {checkWitness,metadataWitness} from '../objects/file-witness.mjs';
 /** Software inventory/inspection facades. A configured guide or reachable API is not installation evidence. */
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readPrivate} from '../setup/state.mjs';
 import {hermesInstallations} from '../setup/hermes-installations.mjs';
@@ -18,7 +20,7 @@ const validEntryInput=({instanceId,inspectionHandle})=>{
  if(inspectionHandle!==undefined&&(typeof inspectionHandle!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(inspectionHandle)))reject('invalid_inspection_handle',400);
 };
 export class ApplicationInventory {
- constructor(app,{env=process.env,release,candidateProvider,verifier=verifyHermesCopy}={}){this.app=app;this.env=env;this.release=release;this.candidateProvider=candidateProvider;this.verifier=verifier;this.bootId=randomUUID();this.candidates=new Map();this.handles=new Map();}
+ constructor(app,{env=process.env,release,candidateProvider,verifier=verifyHermesCopy}={}){this.app=app;this.env=env;this.release=release;this.candidateProvider=candidateProvider;this.verifier=verifier;this.bootId=randomUUID();this.candidates=new Map();this.handles=new Map();this.navigationCache=createInstallationReadCache({verify:(...args)=>this.verifier(...args),clock:()=>this.app.clock()});this.navigationTickets=new Map();this.navigationPreparing=new Map();}
  async configure(){if(this.configured)return;this.release ||= await inspectionRelease();const status=await this.app.status();this.hostRef=status.hostRef;
   this.app.repository.configureInspection({inspectionHostRef:this.hostRef,inspectionAdapterDigest:this.release.digest,bootId:this.bootId,inspectSoftware:async({candidateHandle})=>{
    const item=this.candidates.get(candidateHandle);if(!item)return {state:'unknown',scope:{key:'configured',complete:false},fingerprint:{kind:'unavailable',reason:'candidate_handle_unknown'},reasons:['candidate_handle_unknown']};
@@ -95,6 +97,47 @@ export class ApplicationInventory {
   const item=this.handles.get(inspected.inspectionHandle);if(instanceId){const receipt=JSON.parse(await readPrivate(path.join(this.app.root,'instances',instanceId,'receipt.json'))),actual=await softwareFromHermesReceipt(path.join(this.app.root,'instances',instanceId),receipt);if(stableJSON(actual)!==stableJSON(item.software))reject('inspection_subject_changed',409);}item.entryBinding=binding;item.entryInstanceId=instanceId||null;
   return {schema:'zenith.hub-entry-preparation.v1',inspectionHandle:inspected.inspectionHandle,validUntil:inspected.proof.validUntil,ready:inspected.proof.state==='present'};
  }
+ async prepareNavigation({instanceId,fresh=false}={}){
+  validEntryInput({instanceId});if(typeof fresh!=='boolean')reject('invalid_entry_recheck',400);
+  const key=(instanceId||'any')+'|'+fresh;if(this.navigationPreparing.has(key))return this.navigationPreparing.get(key);
+  const work=traceEntry(async()=>{
+   await this.configure();const read=await this.app.repository.readNavigationState(),setup=decodeSetup(read);
+   const candidates=await this.candidatesFor(setup,{instanceId});let selected,facts;
+   for(const candidate of candidates){const cacheKey=sha256(stableJSON({host:this.hostRef,release:this.release.digest,software:candidate.software}));facts=await this.navigationCache.read(cacheKey,candidate.software,this.release,{fresh});if(facts.state==='present'){selected=candidate;break;}}
+   if(!selected||!facts?.witness)reject('hermes_installation_required',409);
+   const sourceId=identity('source-snapshot',softwareId('hermes')+'|'+facts.repository+'|'+facts.commit),id=identity('installed-version',softwareId('hermes')+'|'+this.hostRef+'|'+facts.copyIdentity+'|'+sourceId);
+   const installed=read.snapshot.installations.find(i=>i.id===id&&i.sourceSnapshotRef===sourceId);
+   if(installed&&stableJSON(installed.locations)!==stableJSON(facts.locations))reject('inspection_subject_changed',409);
+   const selectedId=instanceId||selected.instanceId;
+   if(!installed||!setup.welcomeEnteredAt||selectedId&&!setup.instances.find(i=>i.instanceId===selectedId)?.welcomeEnteredAt){const prior=await this.prepareWelcome({instanceId});return {...prior,schema:'zenith.hub-entry-preparation.v3'};}
+   const software=read.snapshot.softwareDescriptors.find(i=>i.id===softwareId('hermes')),host=read.snapshot.hosts.find(i=>i.id===this.hostRef);
+   const versions=[software?.objectVersion,host?.objectVersion,installed.objectVersion];
+   if(versions.some(v=>!v))reject('inspection_subject_changed',409);
+   const pin=read.state.referenceBindings.find(b=>b.ownerKind==='object'&&b.ownerRef===id&&b.ownerRevision===installed.objectVersion.objectRevision&&b.field==='/sourceSnapshotRef');
+   if(!pin||!read.objectVersions.has(sourceId+'|'+pin.objectRevision))reject('inspection_subject_changed',409);
+   const files=[],links=[...(facts.witness.links||[])];let binding=null;
+   if(selectedId){const root=path.join(this.app.root,'instances',selectedId),receipt=await inspectedReceipt(path.join(root,'receipt.json'));binding=await this.entryBinding(setup,selectedId,receipt.value);const actual=await softwareFromHermesReceipt(root,receipt.value);if(stableJSON(actual)!==stableJSON(selected.software))reject('inspection_subject_changed',409);files.push(receipt.witness);const config=path.join(setup.instances.find(i=>i.instanceId===selectedId).configurationHome||path.join(root,'data'),'config.yaml'),configWitness=await metadataWitness(config,{optional:true});files.push(configWitness,await metadataWitness(path.dirname(config),{directory:true,optional:true}));if(configWitness.identity!==null){const real=await fs.realpath(config);files.push(await metadataWitness(real));links.push({path:config,real});for(let dir=path.dirname(real);;dir=path.dirname(dir)){files.push(await metadataWitness(dir,{directory:true}));if(path.dirname(dir)===dir)break;}}}
+   const entryTicket=randomBytes(32).toString('base64url'),ticket={instanceId:selectedId,welcomeTargetId:instanceId?undefined:setup.welcomeTargetId||null,binding,versions,sourceVersion:{objectId:sourceId,objectRevision:pin.objectRevision},witness:{files:[...facts.witness.files,...files],links},validUntil:new Date(this.app.clock()+30000).toISOString(),expiresAt:this.app.clock()+15*60*1000,contentVerifiedAt:facts.contentVerifiedAt||new Date(this.app.clock()).toISOString()};
+   this.navigationTickets.set(entryTicket,ticket);for(const [id,t]of this.navigationTickets)if(t.expiresAt<=this.app.clock())this.navigationTickets.delete(id);while(this.navigationTickets.size>8)this.navigationTickets.delete(this.navigationTickets.keys().next().value);
+   const checked=await this.checkNavigation(entryTicket);
+   return {schema:'zenith.hub-entry-preparation.v3',ready:true,entryTicket,validUntil:checked.validUntil,contentVerifiedAt:ticket.contentVerifiedAt,targetBinding:sha256(entryTargetKey(setup,instanceId))};
+  }).then(({value,timings})=>({...value,timings}));this.navigationPreparing.set(key,work);try{return await work;}finally{if(this.navigationPreparing.get(key)===work)this.navigationPreparing.delete(key);}
+ }
+ async checkNavigation(entryTicket,{consume=false}={}){
+  const ticket=this.navigationTickets.get(entryTicket);if(!ticket)return this.checkWelcome(entryTicket,{consume});
+  if(ticket.expiresAt<=this.app.clock()||Date.parse(ticket.validUntil)<=this.app.clock())reject('entry_preparation_expired',409);
+  const result=await traceEntry(async()=>{
+   const verify=async()=>{const read=await this.app.repository.readNavigationState(),setup=decodeSetup(read);
+    if(ticket.welcomeTargetId!==undefined&&ticket.welcomeTargetId!==(setup.welcomeTargetId||null))reject('inspection_subject_changed',409);
+    if(!setup.welcomeEnteredAt||!ticket.versions.every(v=>read.state.selectedObjects.some(s=>s.objectId===v.objectId&&s.objectRevision===v.objectRevision))||!read.objectVersions.has(ticket.sourceVersion.objectId+'|'+ticket.sourceVersion.objectRevision))reject('inspection_subject_changed',409);
+    if(ticket.instanceId&&(!setup.instances.find(i=>i.instanceId===ticket.instanceId)?.welcomeEnteredAt||ticket.binding!==await this.entryBinding(setup,ticket.instanceId)))reject('inspection_subject_changed',409);
+   };
+   await verify();await timeEntry('filesystem.navigationWitness',()=>checkWitness(ticket.witness));await verify();await checkWitness(ticket.witness);
+   ticket.validUntil=new Date(Math.min(this.app.clock()+30000,ticket.expiresAt)).toISOString();
+   return {schema:'zenith.hub-entry-check.v3',ready:true,entered:consume,validUntil:ticket.validUntil,contentVerifiedAt:ticket.contentVerifiedAt};
+  });return {...result.value,timings:result.timings};
+ }
+ close(){this.navigationCache.close();this.navigationTickets.clear();this.welcomeTickets?.clear();this.handles.clear();this.candidates.clear();}
  async prepareWelcome({instanceId}={}){
   validEntryInput({instanceId});this.welcomePreparing ||= new Map();const key=instanceId||'any';if(this.welcomePreparing.has(key))return this.welcomePreparing.get(key);
   const work=traceEntry(async()=>{

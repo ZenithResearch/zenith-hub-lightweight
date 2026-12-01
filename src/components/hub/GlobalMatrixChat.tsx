@@ -1,4 +1,7 @@
 "use client";
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
+import {useRetainedDrafts} from "./useRetainedDrafts";
 import {useDraftUnloadGuard} from "./useDraftUnloadGuard";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
@@ -11,19 +14,21 @@ import {matrixChatStorage,readMatrixChatCache,writeMatrixChatCache,retainMatrixC
 import type {MatrixChatModel} from "@/vendor/zenith-ui/MatrixChat/MatrixChat";
 type Snapshot={schema:string;csrf:string;busy:boolean;instances:{instanceId:string;enabled:boolean;endpoint:string;reviewId?:string|null;evidence:string;account?:{userId:string;deviceId:string}|null;view?:{observedAt?:string}|null}[]};
 export function GlobalMatrixChat({open,onClose,preview=false,onHoverEnter,onHoverLeave,onInteract}:{open:boolean;onClose:()=>void;preview?:boolean;onHoverEnter?:()=>void;onHoverLeave?:()=>void;onInteract?:()=>void}){
- const router=useRouter(),[snapshot,setSnapshot]=useState<Snapshot|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(false),[now,setNow]=useState(Date.now);
- useEffect(()=>{if(snapshot)return;let active=true;fetch('/api/matrix',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{if(active&&v?.schema==='zenith.hub-matrix.v1'&&Array.isArray(v.instances)){setSnapshot(v);setLoading(false);}}).catch(()=>{});return()=>{active=false;};},[!!snapshot]);
+ const router=useRouter(),[snapshot,setSnapshot]=useState<Snapshot|null>(()=>hubStatusReader.peek("/api/matrix")),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(false),[now,setNow]=useState(Date.now);
+
  const [recipient,setRecipient]=useState<{accountKey:string;spaceId:null;roomId:string|null}|null>(null);
  const [selection,setSelection]=useState<{accountKey:string;spaceId:string|null;roomId:string|null}|null>(null);
- const retained=useRef<MatrixChatModel|null>(null),[restored,setRestored]=useState(false),[lobbyDrafts,setLobbyDrafts]=useState<Record<string,string>>({});
+ const retained=useRef<MatrixChatModel|null>(null),[restored,setRestored]=useState(false);
+ const [lobbyDrafts,setLobbyDrafts,lobbyPersisted]=useRetainedDrafts(snapshot?.csrf?"matrix-lobby:"+snapshot.csrf:"");
  useEffect(()=>{const cached=readMatrixChatCache(matrixChatStorage());if(cached){retained.current=cached.model;setSelection(cached.selection);if(cached.recipient)setRecipient({...cached.recipient,spaceId:null});}setRestored(true);},[]);
- useDraftUnloadGuard(Object.values(lobbyDrafts).some(draft=>draft.trim().length>0));
+ useDraftUnloadGuard(!lobbyPersisted&&Object.values(lobbyDrafts).some(draft=>draft.trim().length>0));
  const request=useRef<AbortController|null>(null),mutation=useRef(false),composing=useRef(false),pendingRoom=useRef<{accountKey:string;roomId:string}|null>(null);
  const [activeRoom,setActiveRoom]=useState<{accountKey:string;room:MatrixChatRoom}|null>(null);
  const load=useCallback(async(force=false)=>{
   if(request.current||mutation.current)return;
   const abort=new AbortController();request.current=abort;setBusy(true);
   const read=async(options:RequestInit={})=>{
+   if(!options.method)return hubStatusReader.read("/api/matrix",{signal:abort.signal});
    const response=await fetch("/api/matrix",{...options,cache:"no-store",signal:AbortSignal.any([abort.signal,AbortSignal.timeout(options.method==="POST"?90000:20000)])});
    if(!response.ok)throw Error("matrix_unavailable");const value=await response.json();
    if(value?.schema!=="zenith.hub-matrix.v1"||!Array.isArray(value.instances))throw Error("matrix_unavailable");
@@ -46,12 +51,11 @@ export function GlobalMatrixChat({open,onClose,preview=false,onHoverEnter,onHove
   finally{if(request.current===abort){request.current=null;setBusy(false);}}
  },[]);
  useEffect(()=>{
-  if(!open)return;void load(true);
-  const poll=setInterval(()=>{if(!document.hidden)void load();},15000);
+  if(!open)return;const stop=visiblePoll(()=>load());
+  const unsubscribe=hubStatusReader.subscribe(({reason,urls}: {reason:string;urls:string[]})=>{if(!urls.includes("/api/matrix"))return;request.current?.abort();request.current=null;if(reason==="session"){setSnapshot(null);retained.current=null;setSelection(null);setRecipient(null);setActiveRoom(null);writeMatrixChatCache(matrixChatStorage(),{model:{accounts:[],loading:false,error:""},selection:null,recipient:null});}void load();});
   const tick=setInterval(()=>setNow(Date.now()),5000);
-  const visible=()=>{if(!document.hidden)void load();};
-  document.addEventListener("visibilitychange",visible);window.addEventListener("focus",visible);
-  return()=>{document.removeEventListener("visibilitychange",visible);window.removeEventListener("focus",visible);clearInterval(poll);clearInterval(tick);request.current?.abort();request.current=null;};
+
+  return()=>{stop();unsubscribe();clearInterval(tick);request.current?.abort();request.current=null;};
  },[open,load]);
  const model=useMemo(()=>retainMatrixChatModel(projectMatrixChat({snapshot,loading,error,now}),retained.current,snapshot),[snapshot,loading,error,now,restored]);
  useEffect(()=>{if(restored){retained.current=model;writeMatrixChatCache(matrixChatStorage(),{model,selection,recipient});}},[model,selection,recipient,restored]);

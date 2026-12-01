@@ -1,6 +1,6 @@
 # Hub read caching: audit and implementation plan
 
-Status: steps 1–2 implemented and locally qualified on 2026-12-01; steps 3–5 remain proposed. The original source audit was at Hub commit `3f6b8a0` on `codex/request-intake`, 2026-12-01. See validated-read-cache.md for implementation boundaries and measured results. No ontology/database migration is required.
+Status: steps 1–2 implemented and locally qualified on 2026-12-01; steps 3–4 implemented and locally qualified on 2026-12-01; step 5 remains proposed. The 500 ms browser p95 target remains unmet; measured median/p95 are 468.5/1,873 ms. See navigation-continuity.md. The original source audit was at Hub commit `3f6b8a0` on `codex/request-intake`, 2026-12-01. See validated-read-cache.md for implementation boundaries and measured results. No ontology/database migration is required.
 
 ## Audit conclusion
 

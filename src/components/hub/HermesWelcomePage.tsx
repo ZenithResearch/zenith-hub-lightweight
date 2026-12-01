@@ -1,4 +1,6 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
 import {createEntryPreparation} from "@/lib/setup/entry-preparation.mjs";
 import {entryTargetKey} from "@/lib/setup/entry-target.mjs";
 import {beginEntryNavigation,entryConsumed} from "@/lib/setup/entry-navigation.mjs";
@@ -90,16 +92,8 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
     currentRead.current = abort;
     const timer = setTimeout(() => abort.abort(), 15000);
     try {
-      const response = await fetch(expandedRef.current?"/api/setup":"/api/setup?view=welcome", {
-        cache: "no-store",
-        signal: abort.signal,
-      });
-      const next = await response.json();
-      if (!response.ok || next.mode !== "local")
-        throw Error(
-          "Setup check failed: " +
-            (next.error || "guided setup disabled").replaceAll("_", " "),
-        );
+      const next=await hubStatusReader.read(expandedRef.current?"/api/setup":"/api/setup?view=welcome",{signal:abort.signal});
+      if(next.mode!=="local")throw Error("Guided setup is disabled.");
       if (currentRead.current === abort) {
         receive(next);
         setConnectionError("");
@@ -118,23 +112,23 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   }
   useEffect(() => {
     mounted.current = true;
-    void refresh();
-    const poll = setInterval(() => void refresh(), 4000),
-      tick = setInterval(() => setNow(Date.now()), 1000);
-    const focus = () => void refresh();
-    window.addEventListener("focus", focus);
+    const stop=visiblePoll(refresh,{interval:15000});
+    const unsubscribe=hubStatusReader.subscribe(({reason,urls}: {reason:string;urls:string[]})=>{if(!urls.some(u=>u.startsWith('/api/setup')))return;setFreshAt(0);currentRead.current?.abort();currentRead.current=null;if(reason==='session'){latest.current=null;setSnapshot(null);}if(!document.hidden)void refresh();});
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const focus = () => {if(!document.hidden)void refresh();};
+
     window.addEventListener("zenith:hub-setup-refresh", focus);
-    document.addEventListener("visibilitychange", focus);
+
     return () => {
       mounted.current = false;
-      clearInterval(poll);
+      stop();unsubscribe();
       clearInterval(tick);
       const pending = currentRead.current;
       currentRead.current = null;
       pending?.abort();
-      window.removeEventListener("focus", focus);
+
       window.removeEventListener("zenith:hub-setup-refresh", focus);
-      document.removeEventListener("visibilitychange", focus);
+
     };
   }, []);
   const state = welcomeState(snapshot, targetId || snapshot?.welcomeTargetId),
@@ -169,6 +163,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
           ? next.error.replaceAll("_", " ")
           : "The action could not be completed. Check retained progress before retrying.",
       );
+    if(!["prepare-entry","entry-status","consume-entry"].includes(operation))hubStatusReader.invalidate();
     receive(next);
     return next;
   }
@@ -432,15 +427,15 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
     if(!mayPrepare)return;
     const selected=instance?.instanceId,key=preparationKey;
     const controller=createEntryPreparation({
-      prepare:async()=>{
-        const result=await action("prepare-entry",{entryVersion:2,...(selected?{instanceId:selected}:{})});
+      prepare:async({fresh=false}={})=>{
+        const result=await action("prepare-entry",{entryVersion:3,...(fresh?{freshInspection:true}:{}),...(selected?{instanceId:selected}:{})});
         if(result.ready){
           const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(targetKey)))).map(v=>v.toString(16).padStart(2,"0")).join("");
           if(result.targetBinding!==digest)throw Error("The installation changed. Refresh its configuration.");
         }
         return result;
       },
-      check:(entryTicket:string,consume:boolean)=>action(consume?"consume-entry":"entry-status",{entryTicket},2000),
+      check:(entryTicket:string,consume:boolean)=>action(consume?"consume-entry":"entry-status",{entryTicket},8000),
       warm:async()=>{
         // Next's public prefetch returns void. Await the UI module, HTML and inbox read as well.
         router.prefetch("/hub/requests");
@@ -454,6 +449,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
       },
       navigate:()=>{entryConsumed();router.push("/hub/requests");},
       publish:(next:any)=>setEntry({...next,key}),
+      visible:()=>!document.hidden,
     });
     entryController.current=controller;void controller.start();
     const focus=()=>{if(!document.hidden)controller.recheck();};
@@ -843,7 +839,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
       unavailableReason={connectionError}
       onRetry={() => {
         setError("");
-        entryController.current?.recheck();void refresh();
+        entryController.current?.recheck({fresh:true});void refresh();
       }}
       expanded={expanded}
       configuration={expanded ? content : undefined}

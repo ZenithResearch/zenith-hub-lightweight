@@ -1,5 +1,7 @@
 # Prepared welcome entry
 
+The current welcome uses the additive v3 navigation contract in [navigation-continuity.md](navigation-continuity.md). This document retains the v1/v2 contract and its historical qualification; their inspection-bound tickets remain supported.
+
 The welcome page prepares entry before enabling **Continue**. It preserves the existing installation, profile/provider settings, connections, Matrix sessions, rooms and key stores. There is no storage or ontology migration.
 
 ## Flow and ownership

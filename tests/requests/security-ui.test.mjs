@@ -111,3 +111,7 @@ test('the actual configuration page exposes the exact Matrix configuration entry
  globalThis.fetch=async(url)=>{calls++;assert.equal(url,'/api/hub');return {ok:true,json:async()=>structuredClone(fixture)};};
  let reader;try{const {HubSettingsPage}=await import('../../src/components/hub/YourHubPage.tsx');reader=(await import('../../src/lib/hub/status-reader.mjs')).hubStatusReader;await reader.read('/api/hub',{force:true});const before=calls,html=renderToStaticMarkup(React.createElement(HubSettingsPage));assert.match(html,/>Configure Matrix</);assert.match(html,/matrix-existing/);assert.match(html,/Check the selected room/);assert.equal(calls,before);assert.doesNotMatch(html,/Review login|Review worker binding/);}finally{reader?.invalidate();globalThis.fetch=original;}
 });
+test('Requests filters and drafts restore only into their original controller scope',()=>{
+ const saved={scope:'controller-one',selectedId:'request-one',filter:'inbox-one',draft:{...newInboxDraft,name:'Preserved request room'}};
+ const storage={getItem:()=>JSON.stringify(saved)};assert.equal(readRequestsView(storage,'controller-one').selectedId,'request-one');assert.equal(readRequestsView(storage,'controller-one').draft.name,'Preserved request room');assert.equal(readRequestsView(storage,'controller-two').selectedId,'');assert.equal(readRequestsView(storage,'controller-two').draft.name,'Requests');
+});

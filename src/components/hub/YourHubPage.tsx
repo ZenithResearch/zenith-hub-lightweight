@@ -1,4 +1,5 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import {configurationOverview} from "@/lib/hub/configuration-view.mjs";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {HubSettings,ResourceCanvas,ResourceDetail,ResourceFlow,type HubResource,type SetupDependencyGraph} from '@/vendor/zenith-ui/YourHub/YourHub';
@@ -37,24 +38,25 @@ const actionNames:Record<string,string>={start:'Start',stop:'Stop','upgrade-runt
 export function HubSettingsPage() {
  const router=useRouter(),searchParams=useSearchParams(),appliedIntent=useRef<string|null>(null);
  const onNavigate=useCallback((href:string)=>router.push(href),[router]);
- const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>hubStatusReader.peek('/api/hub')),[error,setError]=useState(''),[working,setWorking]=useState(false),[selected,setSelected]=useState<string>();
+ const [snapshot,setSnapshot]=useState<Snapshot|null>(()=>hubStatusReader.peek('/api/hub')),[error,setError]=useState(''),[fresh,setFresh]=useState(false),[working,setWorking]=useState(false),[selected,setSelected]=useState<string>();
  const [flow,setFlow]=useState<'choose'|'configure'|'connection'|'matrix'|null>(null),[componentId,setComponentId]=useState(''),[mode,setMode]=useState('connect'),[instanceId,setInstanceId]=useState(''),[label,setLabel]=useState(''),[endpoint,setEndpoint]=useState(''),[port,setPort]=useState(''),[secretRef,setSecretRef]=useState(''),[serverName,setServerName]=useState(''),[acknowledged,setAcknowledged]=useState(false);
  const [plan,setPlan]=useState<Plan|null>(null),[candidates,setCandidates]=useState<Candidate[]>([]),[notice,setNotice]=useState(''),[preparing,setPreparing]=useState<string|null>(null);
+ const mutating=useRef(false);
  const latest=useRef(snapshot),sequence=useRef(0),statusRequest=useRef<AbortController|null>(null);latest.current=snapshot;
  const decode=async(response:Response)=>{const data=await response.json();if(!response.ok)throw Error(data.error||'hub_unavailable');return data;};
  const load=useCallback(async()=>{
   if(statusRequest.current)return;
   const abort=new AbortController(),ticket=++sequence.current;statusRequest.current=abort;
   try{const data=await hubStatusReader.read('/api/hub',{signal:abort.signal}) as Snapshot;
-   if(!abort.signal.aborted&&ticket===sequence.current){setSnapshot(data);setError('');}
-  }catch(e){if(!abort.signal.aborted&&ticket===sequence.current)throw e;}
+   if(!abort.signal.aborted&&ticket===sequence.current){setSnapshot(data);setFresh(true);setError('');}
+  }catch(e){if(!abort.signal.aborted&&ticket===sequence.current){setFresh(false);throw e;}}
   finally{if(statusRequest.current===abort)statusRequest.current=null;}
  },[]);
  useEffect(()=>{
   const refresh=()=>{if(!document.hidden)void load().catch(e=>setError(friendly(e)));};
-  refresh();const timer=setInterval(refresh,15000);
-  window.addEventListener('focus',refresh);
-  return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);statusRequest.current?.abort();statusRequest.current=null;sequence.current++;};
+  const stop=visiblePoll(refresh);
+  const unsubscribe=hubStatusReader.subscribe(({reason,urls}: {reason:string;urls:string[]})=>{if(!urls.includes('/api/hub'))return;setFresh(false);sequence.current++;statusRequest.current?.abort();statusRequest.current=null;if(reason==='session'){setSnapshot(null);setPlan(null);setFlow(null);}if(!mutating.current)refresh();});
+  return()=>{stop();unsubscribe();statusRequest.current?.abort();statusRequest.current=null;sequence.current++;};
  },[load]);
  useEffect(()=>{if(!preparing||!snapshot)return;const operation=snapshot.operations.find(o=>o.id===preparing);if(operation?.state==='complete'){setPreparing(null);setNotice('Software preparation is complete. Review the installation to continue.');}else if(operation?.state==='reconciliation-required'){setPreparing(null);setError('Preparation was interrupted. Reconcile the retained setup operation before retrying.');}},[snapshot,preparing]);
  const send=async(body:Record<string,unknown>)=>{
@@ -62,12 +64,12 @@ export function HubSettingsPage() {
   try{return await decode(await fetch('/api/hub',{method:'POST',headers:{'content-type':'application/json','x-zenith-csrf':latest.current?.csrf||''},body:JSON.stringify({schema:'zenith.hub-action.v1',...body})}));}
   finally{hubStatusReader.invalidate();}
  };
- const perform=async(fn:()=>Promise<void>)=>{if(working)return;setWorking(true);setError('');try{await fn();}catch(e){setError(friendly(e));}finally{setWorking(false);}};
- const accept=(data:Snapshot)=>{if(data.schema==='zenith.hub-overview.v1'){sequence.current++;setSnapshot(data);}};
- const configuration=configurationOverview(error&&snapshot?{...snapshot,resources:snapshot.resources.map(r=>({...r,stale:true})),installedSoftware:snapshot.installedSoftware?.map(copy=>({...copy,stale:true})),softwareInspection:'unavailable'}:snapshot);
+ const perform=async(fn:()=>Promise<void>)=>{if(working)return;mutating.current=true;setWorking(true);setError('');try{await fn();}catch(e){setError(friendly(e));}finally{mutating.current=false;setWorking(false);void load().catch(e=>setError(friendly(e)));}};
+ const accept=(data:Snapshot)=>{if(data.schema==='zenith.hub-overview.v1'){sequence.current++;setSnapshot(data);setFresh(true);}};
+ const configuration=configurationOverview((error||!fresh)&&snapshot?{...snapshot,resources:snapshot.resources.map(r=>({...r,stale:true})),installedSoftware:snapshot.installedSoftware?.map(copy=>({...copy,stale:true})),softwareInspection:'unavailable'}:snapshot);
  const selectedKey=selected||configuration[0]?.entries[0]?.key;
  const item=snapshot?.catalog.find(c=>c.id===componentId),resource=snapshot?.resources.find(r=>r.key===selectedKey);
- const unresolved=snapshot?.operations.some(o=>o.outcomeUnknown||o.state==='reconciliation-required'),blocked=working||snapshot?.busy===true||unresolved===true||preparing!==null;
+ const unresolved=snapshot?.operations.some(o=>o.outcomeUnknown||o.state==='reconciliation-required'),blocked=!fresh||working||snapshot?.busy===true||unresolved===true||preparing!==null;
  function choose(c:CatalogItem){if(plan)void send({operation:'cancel',planId:plan.id}).catch(()=>{});setPlan(null);setError('');setSelected(undefined);setComponentId(c.id);setMode(c.modes.includes('connect')?'connect':'install');setInstanceId(c.id+'-'+crypto.randomUUID().slice(0,6));setLabel(c.label);setEndpoint('');setPort(String(c.defaultPort||''));setSecretRef('');setServerName('');setAcknowledged(false);setCandidates([]);setFlow('configure');setNotice('');}
  useEffect(()=>{
   if(!snapshot)return;

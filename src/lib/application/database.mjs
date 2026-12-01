@@ -69,5 +69,5 @@ export class HubApplication {
  async saveReview(plan){return this.serialize(async()=>{const read=await this.repository.applicationState({scope:'application'}),compiler=new ApplicationCompiler(this.repository,read);await this.retainReview(compiler,'review:'+plan.id,plan,read.state.generation+1);const result=await this.repository.commitBatch(await compiler.finish());return result.generation;});}
  async getReview(id){return this.readReview('review:'+id);}
  async deleteReview(id){return this.serialize(async()=>{const d=await this.repository.readApplicationDocument('review:'+id);if(!d)return;const read=await this.repository.applicationState({scope:'application'}),compiler=new ApplicationCompiler(this.repository,read);compiler.document('review:'+id,'review-plan',{retired:true});await this.repository.commitBatch(await compiler.finish());});}
- async close(){await this.#queue;await this.repository.close();}
+ async close(){await this.#queue;this.inventory?.close();await this.repository.close();}
 }

@@ -1,4 +1,5 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appendPageContext } from "@/lib/setup/chat-message.mjs";
@@ -124,8 +125,7 @@ export function GlobalHermesChat() {
   }, []);
   useEffect(() => {
     mounted.current = true;
-    void refresh();
-    const poll = setInterval(() => {if(!document.hidden)void refresh();}, 15000);
+    const stop=visiblePoll(refresh);
     const tick = setInterval(() => setNow(Date.now()), 2000);
     const focus = () => void refresh();
     const receiveEvent = (event: Event) => {
@@ -139,18 +139,18 @@ export function GlobalHermesChat() {
       void refresh();
     };
     window.addEventListener("zenith:hermes-chat-open", openChat);
-    window.addEventListener("focus", focus);
+    const unsubscribe=hubStatusReader.subscribe(({reason}: {reason:string})=>{inFlight.current?.abort();inFlight.current=null;pending.current=null;setReceivedAt(0);if(reason==="session")setSnapshot(null);void refresh();});
     window.addEventListener(snapshotEvent, receiveEvent);
     return () => {
       mounted.current = false;
-      clearInterval(poll);
+      stop();unsubscribe();
       clearInterval(tick);
       const cancelled = inFlight.current;
       inFlight.current = null;
       pending.current = null;
       cancelled?.abort();
       window.removeEventListener("zenith:hermes-chat-open", openChat);
-      window.removeEventListener("focus", focus);
+
       window.removeEventListener(snapshotEvent, receiveEvent);
     };
   }, []);

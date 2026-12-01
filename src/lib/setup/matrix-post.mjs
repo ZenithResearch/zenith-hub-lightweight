@@ -1,5 +1,8 @@
+import {hubStatusReader} from '../hub/status-reader.mjs';
 /** Refresh only an explicitly rejected CSRF token. Ambiguous or accepted actions are never replayed. */
 export async function postMatrixAction(fetcher,body,{csrf,onSession}){
+ const changed=!['refresh','review-login','review-access-token','review-register','review-create-room','cancel'].includes(body.operation);if(changed)hubStatusReader.invalidate();
+ try{
  const post=token=>fetcher('/api/matrix',{method:'POST',headers:{'content-type':'application/json','x-zenith-csrf':token},body:JSON.stringify({schema:'zenith.hub-matrix-action.v1',...body})});
  let response=await post(csrf),value=await response.json();
  if(response.status===403&&value.error==='cross_site_action'){
@@ -8,6 +11,7 @@ export async function postMatrixAction(fetcher,body,{csrf,onSession}){
  }
  if(!response.ok)throw Error(value.error||'matrix_setup_unavailable');
  return value;
+ }finally{if(changed)hubStatusReader.invalidate();}
 }
 
 /** HTTP success may contain a rejected/uncertain action; keep that outcome visible. */

@@ -243,6 +243,8 @@
 
 ### Fixed
 
+- Reuse metadata-fenced installation verification for navigation and retain scoped page state with visible, coalesced polling and encrypted drafts — welcome proof renewal and page changes no longer repeat full software scans or discard the UI while action-specific authority stays fresh.
+
 - Reuse bounded, fully validated repository snapshots with file/database fences and independent scoped return values — unchanged Hub reads avoid repeated history validation and large ledger copies while preserving provenance, write checks and recovery.
 - Prepare validated welcome entry and Requests before enabling Continue, with explicit first registration and expiring file/object fences — returning users can enter without repeating expensive repository scans or silently changing setup.
 - Retain a short-lived, one-use Requests snapshot during navigation and expose numeric entry timings — page continuity and actual click latency can be checked separately from preparation time.

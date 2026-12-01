@@ -89,3 +89,6 @@ test('same-generation external SQL changes during publication block a proposed w
  const f=await fixture(t,{fault:p=>{if(armed&&p==='before-database'){armed=false;const db=new DatabaseSync(path.join(root,'objects.sqlite'));db.exec('PRAGMA user_version=5');db.close();}}});root=f.root;await base(f.repo);await f.repo.readSnapshot();armed=true;
  await assert.rejects(f.repo.commitBatch(change(f.repo,'Not admitted')),{code:'stale_generation'});assert.equal(f.repo.generation(),1);
 });
+test('navigation projection is complete for setup decoding and exact versions without cloning the history ledger',async t=>{
+ const f=await fixture(t);await base(f.repo);const full=await f.repo.applicationState(),nav=await f.repo.readNavigationState();assert.equal(nav.scope,'navigation');assert.deepEqual(nav.state.selectedObjects,full.state.selectedObjects);assert.deepEqual([...nav.objectVersions].sort(),[...full.validation.entries.keys()].sort());assert.ok(!Object.hasOwn(nav.state,'commits'));assert.ok(!Object.hasOwn(nav.snapshot,'objectRecords'));nav.state.selectedObjects.length=0;assert.ok((await f.repo.readNavigationState()).state.selectedObjects.length>0);
+});

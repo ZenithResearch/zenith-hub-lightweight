@@ -1,6 +1,8 @@
 "use client";
 // @refresh reset
 // Session draft restoration survives refresh; old hook/model layouts must not survive code changes.
+import {hubStatusReader} from "@/lib/hub/status-reader.mjs";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import {saveWarmRequests,takeWarmRequests} from "@/lib/setup/requests-warm.mjs";
 import {entryNavigationComplete} from "@/lib/setup/entry-navigation.mjs";
 import {Suspense,useCallback, useEffect, useRef, useState} from "react";
@@ -21,7 +23,7 @@ const endpoint = "/api/requests/inboxes";
 const viewKey = "zenith:requests:view:v2";
 const defaultView = (): View => ({selectedId: "", filter: "", draft: {...newInboxDraft}});
 
-export function readRequestsView(storage: Pick<Storage, "getItem">): View {
+export function readRequestsView(storage: Pick<Storage, "getItem">,scope?:string): View {
   const view = defaultView();
   const text = (value: unknown, limit = 1024) => typeof value === "string" && value.length <= limit ? value : "";
   try {
@@ -29,6 +31,7 @@ export function readRequestsView(storage: Pick<Storage, "getItem">): View {
     if (!raw) return {...view, selectedId: text(storage.getItem("zenith:requests:selected"))};
     if (raw.length > 16384) return view;
     const saved = JSON.parse(raw);
+    if(scope&&saved.scope&&saved.scope!==scope)return view;
     view.selectedId = text(saved?.selectedId);
     view.filter = text(saved?.filter);
     const d = saved?.draft;
@@ -52,8 +55,8 @@ export function isSnapshot(value: unknown): value is Snapshot {
 }
 
 export async function warmRequests(){
- const response=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000)});
- const value=await response.json();if(!response.ok||!isSnapshot(value))throw Error("Requests could not be prepared.");
+ const value=await hubStatusReader.read(endpoint);
+ if(!isSnapshot(value))throw Error("Requests could not be prepared.");
  saveWarmRequests(value);
 }
 
@@ -78,11 +81,14 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   const router = useRouter();
   const search=useSearchParams();
   const requestedId=search.get("request");
-  const [snapshotValue, setSnapshot] = useState<Snapshot | null>(()=>{const value=setup?null:takeWarmRequests();return isSnapshot(value)?value:null;});
+  const requestedRef=useRef(requestedId);requestedRef.current=requestedId;
+  const [snapshotValue, setSnapshot] = useState<Snapshot | null>(()=>{const value=takeWarmRequests()||hubStatusReader.peek(endpoint);return isSnapshot(value)?value:null;});
   const snapshot = isSnapshot(snapshotValue) ? snapshotValue : null;
   const [view, setView] = useState<View>(defaultView);
   const [restored, setRestored] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [fresh,setFresh]=useState(false);
+  const freshRef=useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [openReviewId, setOpenReviewId] = useState("");
@@ -90,6 +96,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   const [roomAttempt, setRoomAttempt] = useState(0);
   const roomReading = useRef(false);
   const latest = useRef<Snapshot | null>(snapshot);
+  const viewScope=useRef(snapshot?.csrf||"");
   const lifetime = useRef<AbortController | null>(null);
   const reading = useRef<AbortController | null>(null);
   const writing = useRef(false);
@@ -98,6 +105,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   const [reconciling, setReconciling] = useState(false);
 
   const publish = useCallback((next: Snapshot) => {
+    if(viewScope.current!==next.csrf){viewScope.current=next.csrf;try{const saved=readRequestsView(window.sessionStorage,next.csrf);setView(requestedRef.current?{...saved,selectedId:requestedRef.current,filter:""}:saved);}catch{}setOpenReviewId("");setRoomOptions(null);}
     latest.current = next;
     setSnapshot(next);
   }, []);
@@ -108,7 +116,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
     const read = new AbortController();
     reading.current = read;
     try {
-      const value = await callInbox(AbortSignal.any([life.signal, read.signal]));
+      const value = await hubStatusReader.read(endpoint,{signal:AbortSignal.any([life.signal, read.signal])});
       if (read.signal.aborted || life.signal.aborted) return;
       if (!isSnapshot(value)) throw Error("intake_unavailable");
       const prior = isSnapshot(latest.current) ? latest.current.review : null;
@@ -122,10 +130,10 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
         applyUnconfirmed.current = "";
         setReconciling(false);
       }
-      publish(value);
+      publish(value);freshRef.current=true;setFresh(true);
       setError(current => current.startsWith("Refresh failed.") ? "" : current);
     } catch (e) {
-      if (!read.signal.aborted && !life.signal.aborted) setError("Refresh failed. " + friendly(e));
+      if (!read.signal.aborted && !life.signal.aborted) {freshRef.current=false;setFresh(false);setError("Refresh failed. " + friendly(e));}
     } finally {
       if (reading.current === read) reading.current = null;
     }
@@ -137,23 +145,23 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
     const life = new AbortController();
     lifetime.current = life;
     try {
-      const restoredView=readRequestsView(window.sessionStorage);
+      const restoredView=readRequestsView(window.sessionStorage,viewScope.current);
       setView(restoredView);
     } catch {}
     setRestored(true);
-    void refresh();
-    const timer = window.setInterval(() => {if (!document.hidden) void refresh();}, 15000);
+    const stop=visiblePoll(refresh);
+    const unsubscribe=hubStatusReader.subscribe(({reason,urls}: {reason:string;urls:string[]})=>{if(!urls.includes(endpoint))return;freshRef.current=false;setFresh(false);reading.current?.abort();reading.current=null;if(reason==='session'){latest.current=null;setSnapshot(null);setView(defaultView());}void refresh();});
     return () => {
       life.abort();
       reading.current?.abort();
       reading.current = null;
-      window.clearInterval(timer);
+      stop();unsubscribe();
     };
   }, [refresh]);
   useEffect(() => {
-    if (!restored) return;
-    try {sessionStorage.setItem(viewKey, JSON.stringify(view));} catch {}
-  }, [view, restored]);
+    if (!restored||!fresh||!latest.current?.csrf) return;
+    try {sessionStorage.setItem(viewKey, JSON.stringify({...view,scope:latest.current.csrf}));} catch {}
+  }, [view, restored, fresh]);
 
   useEffect(()=>{
     if(restored&&requestedId&&requestedId.length<=1024)setView(old=>({...old,selectedId:requestedId,filter:""}));
@@ -197,12 +205,13 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
 
   async function act(action: InboxAction) {
     const current = isSnapshot(latest.current) ? latest.current : null, life = lifetime.current;
-    if (writing.current || !current || !life || life.signal.aborted || applyUnconfirmed.current) return;
+    if (!freshRef.current || writing.current || !current || !life || life.signal.aborted || applyUnconfirmed.current) return;
     if (action.operation === "apply-review" && (current.review?.id !== action.reviewId || openReviewId !== action.reviewId
       || dismissedReview.current === action.reviewId || current.review.expiresAt <= Date.now())) return;
     reading.current?.abort();
     reading.current = null;
     writing.current = true;
+    hubStatusReader.invalidate();
     setBusy(true);
     setError("");
     setNotice("");
@@ -250,16 +259,17 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
       reload = true;
     } finally {
       if (!life.signal.aborted) {
+        hubStatusReader.invalidate();
         writing.current = false;
         setBusy(false);
-        if (reload) void refresh();
+        void refresh();
       }
     }
   }
 
   return <RequestsWorkbench setup={setup} model={snapshot && {...snapshot, review: visibleReview}}
     draft={view.draft} filter={view.filter} selectedId={view.selectedId} openReviewId={openReviewId}
-    options={roomOptions?.binding === roomBinding ? roomOptions : null} busy={busy || reconciling} notice={notice} error={error}
+    options={roomOptions?.binding === roomBinding ? roomOptions : null} busy={busy || reconciling || !fresh} notice={notice || (snapshot&&!fresh?"Showing saved Requests while checking current state…":"")} error={error}
     onNavigate={href => router.push(href)} onOpenReview={setOpenReviewId} onReload={() => void refresh()}
     onAction={action => void act(action)}
     onLoadRooms={() => {if (!roomReading.current) setRoomAttempt(attempt => attempt + 1);}}

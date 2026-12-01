@@ -1,0 +1,197 @@
+{
+  "schema": "zenith.hub-navigation-input-updates.v1",
+  "previousLedgerSha256": "ee87f843ba4283851b6460f4acbcffc3a2d6095b14b222019f7b1d0bedca0a8a",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/components/hub/GlobalHermesChat.tsx",
+        "previousSha256": "75bc492a3658bb0d2be209f6c5e6eddb94cb78a3b21157e0090c956c4a721aa0",
+        "sha256": "fe72fd7e13a99c26a7a61eaf9a5add4437e6782837243cd6da03cea8d4287106",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/HermesWelcomePage.tsx",
+        "previousSha256": "799b032c24453571fe4eb0377deb06feeed15bb5672344b1d7d78f1495c713ec",
+        "sha256": "d9b69dc73ca1a877ee348eb5f3496e24fa207357be46849da53aebcf4b90c497",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/SetupPage.tsx",
+        "previousSha256": "13fd8a82196056e021cc19bc4d5f77b7c77bc35ac6401326927c34987a45211f",
+        "sha256": "9861162aebacda3db7d2e614b5757e5ea5b9f40f376ac2eaa8d35f5a4d122d0f",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "e3d694abdb8f08555e107a2f0424ef18b49aacb6ab3b69133d49afbe397f9c40",
+        "sha256": "aa15a3ac72d642b70a460b7e773a546c135a5381aee8810b9c51159d6e7060a0",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/hub/controller.mjs",
+        "previousSha256": "44200321ede10368a106c9fae94eb83bccd95ba57769daaca7004da063a620ca",
+        "sha256": "052823b8c9388649ff7b13410e0101c06fc7fcc16b9a35dfeaaab4d67e98e1d1",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "42f9c9ffe857f8d4c93d56f69e0d621e8ee5423f5385a1ed12a037bcc1178aea",
+        "sha256": "4d6cb24939d1502f218348d14e186f2aa456e94c30342df9505b25690c088bc2",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/controller.mjs",
+        "previousSha256": "b7b0a0e878453aecb99b5e69441594ecb8b8a98c0327d9904c95441a508220d4",
+        "sha256": "be0149e1f0932875f7ad09f7e50d4dde60e52bfaba4e6bf5caa8dba6849153de",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "src/components/hub/GlobalHermesChat.tsx",
+        "previousSha256": "75bc492a3658bb0d2be209f6c5e6eddb94cb78a3b21157e0090c956c4a721aa0",
+        "sha256": "fe72fd7e13a99c26a7a61eaf9a5add4437e6782837243cd6da03cea8d4287106",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/HermesWelcomePage.tsx",
+        "previousSha256": "799b032c24453571fe4eb0377deb06feeed15bb5672344b1d7d78f1495c713ec",
+        "sha256": "d9b69dc73ca1a877ee348eb5f3496e24fa207357be46849da53aebcf4b90c497",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/SetupPage.tsx",
+        "previousSha256": "13fd8a82196056e021cc19bc4d5f77b7c77bc35ac6401326927c34987a45211f",
+        "sha256": "9861162aebacda3db7d2e614b5757e5ea5b9f40f376ac2eaa8d35f5a4d122d0f",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/components/hub/YourHubPage.tsx",
+        "previousSha256": "e3d694abdb8f08555e107a2f0424ef18b49aacb6ab3b69133d49afbe397f9c40",
+        "sha256": "aa15a3ac72d642b70a460b7e773a546c135a5381aee8810b9c51159d6e7060a0",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/database.mjs",
+        "previousSha256": "95d4e86c7b59d969728279a3926101a0d174d5578455c5e9e318fb94c60b745e",
+        "sha256": "448959a24702cdc33d54728e9ad82fb57e4c431b7a7988fd3d3c4ddc6b903f94",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/inventory.mjs",
+        "previousSha256": "bd5b1cb707489f3cadee6a392c3f32afa080707c36dd11b4f153a3b88a96f1cb",
+        "sha256": "b1434dc2acc995cd881dedd8bc263f9e126e0ce5198c67c5437dc6eb586424d5",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/application/native-inspection.mjs",
+        "previousSha256": "f828fd438e89e799297a2513c2bfa6d25c9a6e5257e3949540b472e56ef757f0",
+        "sha256": "c20fea44a585fea3178f684479c84f58f150cbcfb1243a6173aff56d0c737d71",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/hub/controller.mjs",
+        "previousSha256": "44200321ede10368a106c9fae94eb83bccd95ba57769daaca7004da063a620ca",
+        "sha256": "052823b8c9388649ff7b13410e0101c06fc7fcc16b9a35dfeaaab4d67e98e1d1",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/objects/repository.mjs",
+        "previousSha256": "42f9c9ffe857f8d4c93d56f69e0d621e8ee5423f5385a1ed12a037bcc1178aea",
+        "sha256": "4d6cb24939d1502f218348d14e186f2aa456e94c30342df9505b25690c088bc2",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/setup/controller.mjs",
+        "previousSha256": "b7b0a0e878453aecb99b5e69441594ecb8b8a98c0327d9904c95441a508220d4",
+        "sha256": "be0149e1f0932875f7ad09f7e50d4dde60e52bfaba4e6bf5caa8dba6849153de",
+        "reason": "Separate read-only navigation evidence from inspection authority; reuse native verification and minimal validated projections with scoped display continuity and visible polling. No ontology/database migration.",
+        "evidence": [
+          "docs/guided-setup/navigation-continuity.md",
+          "tests/application/inspection.test.mjs",
+          "tests/hub/status-reader.test.mjs"
+        ]
+      }
+    ]
+  }
+}

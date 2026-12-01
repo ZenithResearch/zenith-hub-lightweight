@@ -1,0 +1,79 @@
+{
+  "schema": "zenith.hub-navigation-qualification.v1",
+  "date": "2026-12-01",
+  "environment": "local development server with normal background services",
+  "backendRenewal": {
+    "schema": "zenith.hub-navigation-read-profile.v1",
+    "durationMs": 123758.23333399999,
+    "samples": 34,
+    "firstPrepareMs": 2542.5866249999995,
+    "warmPrepareMs": 698.2275000000081,
+    "checkP95Ms": 1620.6931669999976,
+    "repeatedNativeScans": 0,
+    "contentVerifiedAtUnchanged": true,
+    "generationChanged": true,
+    "stages": {
+      "repository.metadataCheck": 273,
+      "repository.cacheHit": 68,
+      "repository.snapshotClone": 69,
+      "repository.read": 69,
+      "filesystem.navigationWitness": 34,
+      "repository.cacheCoalesced": 1,
+      "filesystem.installationMetadata": 1
+    }
+  },
+  "browserTransitions": {
+    "samples": 30,
+    "medianMs": 468.5,
+    "p95Ms": 1873,
+    "maximumMs": 2550,
+    "totalMs": [
+      483,
+      1098,
+      483,
+      466,
+      473,
+      648,
+      466,
+      470,
+      457,
+      467,
+      466,
+      536,
+      1091,
+      573,
+      460,
+      471,
+      467,
+      487,
+      460,
+      2550,
+      458,
+      576,
+      461,
+      461,
+      450,
+      458,
+      467,
+      469,
+      468,
+      1873
+    ],
+    "targetP95Ms": 500,
+    "targetMet": false
+  },
+  "continuity": {
+    "savedRequestsVisible": 2,
+    "filterAcrossNavigation": true,
+    "pinnedMatrixAcrossFullRefresh": true,
+    "independentRecipientAcrossFullRefresh": true,
+    "encryptedDraftAcrossFullRefresh": true,
+    "syntheticDraftClearedWithoutSending": true
+  },
+  "limits": [
+    "Development qualification, not production deployment or load test.",
+    "The proposed 500 ms browser p95 target was not met; metadata fences and global validation following background commits still contribute latency.",
+    "Hidden/focus scheduling and unavailable-storage handling have fixture coverage; not every browser/storage implementation was live-qualified.",
+    "Offline macOS Runtime wheel upgrade qualification remains skipped; no wheel closure was downloaded."
+  ]
+}

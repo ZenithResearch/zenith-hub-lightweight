@@ -1,4 +1,5 @@
 "use client";
+import {visiblePoll} from "@/lib/hub/visible-poll.mjs";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {MainHub} from "@/vendor/zenith-ui/MainHub/MainHub";
@@ -32,12 +33,11 @@ export function MainHubPage(){
   }finally{if(request.current===abort){request.current=null;inFlight.current=false;}}
  },[]);
  useEffect(()=>{
-  alive.current=true;void load();
-  const poll=setInterval(()=>{if(!document.hidden)void load();},15000);
+  alive.current=true;const stop=visiblePoll(load);
   const tick=setInterval(()=>setNow(Date.now()),5000);
   const focus=()=>{if(!document.hidden)void load();};
-  window.addEventListener("focus",focus);
-  return()=>{alive.current=false;inFlight.current=false;request.current?.abort();request.current=null;clearInterval(poll);clearInterval(tick);window.removeEventListener("focus",focus);};
+  const unsubscribe=hubStatusReader.subscribe(()=>{request.current?.abort();request.current=null;inFlight.current=false;void load();});
+  return()=>{alive.current=false;inFlight.current=false;request.current?.abort();request.current=null;stop();unsubscribe();clearInterval(tick);};
  },[load]);
  const onNavigate=useCallback((href:string)=>router.push(href),[router]);
  return <MainHub requestsHref="/hub/requests" showConversations={false} model={projectMainHub({...evidence,now,includeConversations:false})} busy={evidence.busy} onSelectConversation={()=>{}} onNavigate={onNavigate} onRefresh={()=>void load()}/>;

@@ -110,6 +110,7 @@ export class HubRepository {
     if(kind==='complete')return read;
     if(kind==='snapshot')return {generation:read.state.generation,snapshot:read.snapshot};
     if(kind==='documents')return read.state.documents;
+    if(kind==='navigation')return {scope:'navigation',snapshot:Object.fromEntries(['hub','hosts','softwareDescriptors','sourceSnapshots','installations','profiles','services','connections','operations'].map(k=>[k,read.snapshot[k]])),state:{generation:read.state.generation,repositoryId:read.state.repositoryId,selectedObjects:read.state.selectedObjects,referenceBindings:read.state.referenceBindings,documents:read.state.documents.filter(d=>d.key==='setup')},objectVersions:new Set(read.validation.entries.keys())};
     const {commits,...state}=read.state;
     if(kind==='application')return {...read,state,scope:'application'};
     if(kind==='objects')return {...read,state:{...state,commits:commits.map(c=>({committed_at:c.committed_at,result:{manifest:{objects:c.result.manifest.objects.map(o=>({id:o.id,objectRevision:o.objectRevision})),selection:c.result.manifest.selection}}}))}};
@@ -128,13 +129,13 @@ export class HubRepository {
       this.#storageGuard={version,files:databaseWitness};
       if(this.#cacheEnabled){
         const variants={};let decodedBytes=0;
-        for(const kind of ['complete','application','snapshot','documents','objects']){
+        for(const kind of ['complete','application','snapshot','documents','objects','navigation']){
           const raw=timeEntrySync('repository.snapshotEncode',()=>serialize(this.#projectRead(read,kind)));decodedBytes+=raw.length;
           if(decodedBytes>this.#decodedLimit)break;
           variants[kind]={rawBytes:raw.length,bytes:raw.length>65536?timeEntrySync('repository.snapshotPack',()=>deflateRawSync(raw,{level:1})):raw,packed:raw.length>65536};
         }
         const metadataBytes=serialize({version,databaseWitness,witness:read.representationWitness}).length,bytes=Object.values(variants).reduce((n,v)=>n+v.bytes.length,metadataBytes);
-        if(bytes<=this.#cacheLimit&&decodedBytes<=this.#decodedLimit&&Object.keys(variants).length===5){
+        if(bytes<=this.#cacheLimit&&decodedBytes<=this.#decodedLimit&&Object.keys(variants).length===6){
           this.#readCache={variants,bytes,decodedBytes,version,databaseWitness,witness:read.representationWitness,epoch,identity:'validated-snapshot.v1|'+this.#repositoryId+'|'+this.definitionSetId};
           this.#cacheStats.peakBytes=Math.max(this.#cacheStats.peakBytes,bytes);entryMeasure('repository.cacheStored',entryNow(),{bytes});
           return {variants,version,epoch};
@@ -157,7 +158,7 @@ export class HubRepository {
     this.#cacheStats.misses++;entryMeasure('repository.cacheMiss',entryNow());return this.#buildRead(epoch);
   }
   async #read(kind='complete'){return timeEntry('repository.read',async()=>{
-    if(!['complete','application','snapshot','documents','objects'].includes(kind))reject('invalid_read_scope',400);
+    if(!['complete','application','snapshot','documents','objects','navigation'].includes(kind))reject('invalid_read_scope',400);
     for(let attempt=0;attempt<3;attempt++){
       this.#assertReadable();let pending=this.#cacheEnabled&&this.#readPending;
       if(pending){this.#cacheStats.coalesced++;entryMeasure('repository.cacheCoalesced',entryNow());}
@@ -347,6 +348,7 @@ export class HubRepository {
 
   get definitions(){return this.#definitions;}
   async applicationState({scope='complete'}={}){if(!['complete','application'].includes(scope))reject('invalid_read_scope',400);return this.#read(scope);}
+  async readNavigationState(){return this.#read('navigation');}
   async readApplicationDocument(id){const documents=await this.#read('documents');const d=documents.find(v=>v.key===id);return d?structuredClone(d):null;}
   async applicationDocuments(){return this.#read('documents');}
   async get(id){if(!absoluteIRI(id))reject('invalid_object_id',400);if(this.legacy)return this.legacy.get(id);const read=await this.#read('objects'),revision=read.validation.selected.get(id);if(!revision)reject('object_not_found',404);return this.#view(read.validation.entries.get(revision),read);}

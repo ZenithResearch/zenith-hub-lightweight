@@ -1,3 +1,4 @@
+import {createProcessSoftwareReader} from './process-software-cache.mjs';
 import {configurationOverview} from './configuration-view.mjs';
 import {dependencyGraph,serviceReady} from './dependencies.mjs';
 import {endpoint} from '../setup/network.mjs';
@@ -8,7 +9,7 @@ import {resourceController} from '../resource-controller.mjs';
 import {setupResources,connectionResources,instanceLabel} from './resources.mjs';
 const fields=(body,required,optional=[])=>check(body,body&&typeof body==='object'&&!Array.isArray(body)&&required.every(k=>Object.hasOwn(body,k))&&Object.keys(body).every(k=>[...required,...optional].includes(k)),'invalid_hub_action',400);
 export function createHubController({env=process.env,setup,connections=resourceController,clock=Date.now,inspectSoftware}={}) {
-  const softwareInspection=inspectSoftware||(env.ZENITH_HUB_APPLICATION_DB==='1'?async(catalog,resources)=>{const {inspectProcessSoftware}=await import('./process-software.mjs');return inspectProcessSoftware(env,catalog,resources);}:async()=>[]);
+  const softwareInspection=inspectSoftware||(env.ZENITH_HUB_APPLICATION_DB==='1'?createProcessSoftwareReader(env):async()=>[]);
   const origin=env.ZENITH_OPERATOR_ORIGIN || 'http://127.0.0.1:4208';
   const url=new URL(origin),csrf=operatorCsrf('gallery',env),plans=new Map();
   check(origin,url.origin===origin&&url.protocol==='http:'&&url.hostname==='127.0.0.1'&&!!url.port,'invalid_operator_origin');
