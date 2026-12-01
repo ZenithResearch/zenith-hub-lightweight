@@ -97,12 +97,12 @@ test('manual is available from the sidebar and explains installation, saved stat
 
 const {ConfigurationOverview}=await import('../../src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx');
 const {configurationOverview}=await import('../../src/lib/hub/configuration-view.mjs');
-test('configuration inspector preserves exact identities, has no task selector or fake worker controls',()=>{
+test('configuration inspector preserves exact identities and exposes a display task without fake worker controls',()=>{
  const at=new Date().toISOString(),data={catalog:[{id:'frank',label:'Frank',description:'Worker'},{id:'process-runtime',label:'Runtime',description:'Runs'}],softwareInspection:'complete',installedSoftware:[{key:'copy:f',copyId:'copy-f',componentId:'frank',label:'Frank',version:'1'}],resources:[{key:'r1',instanceId:'runtime-one',label:'Team Runtime',componentId:'process-runtime',mode:'connect',observedAt:at,observation:{reachable:true,applicationReady:false}},{key:'r2',instanceId:'runtime-two',label:'Another Runtime',componentId:'process-runtime',mode:'connect',observedAt:at,observation:{reachable:true,applicationReady:true}}]};
- const apps=configurationOverview(data);let calls=0;const html=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,selectedKey:'r1',onSelect(){calls++;},onRefresh(){calls++;},onChoose(){calls++;}}));
- for(const text of ['Configuration &amp; settings','Instance or software copy','Team Runtime','Another Runtime','runtime-one','runtime-two','Not ready','No specific admission reason'])assert.ok(html.includes(text),text);
- assert.equal(calls,0);assert.doesNotMatch(html,/Ready for this task|Receive Requests|Request receipt is ready|admission closed/);
- const frank=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,selectedKey:'copy:f',onSelect(){},onRefresh(){}}));assert.match(frank,/not a configured instance/);assert.doesNotMatch(frank,/>Review worker binding<|>Check worker<|>Set up Frank</);
+ const apps=configurationOverview(data,Date.now(),'execute-work');let calls=0;const html=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,task:'execute-work',selectedKey:'r1',onTaskChange(){calls++;},onSelect(){calls++;},onRefresh(){calls++;},onChoose(){calls++;}}));
+ for(const text of ['Apps &amp; services','Use this Hub to','Execute work','Instance or software copy','Team Runtime','Another Runtime','runtime-one','runtime-two','Not ready','No specific admission reason'])assert.ok(html.includes(text),text);
+ assert.equal(calls,0);assert.doesNotMatch(html,/Request receipt is ready|admission closed|>Register worker<|>Enable execution</);
+ const frank=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,selectedKey:'copy:f',onSelect(){},onRefresh(){}}));assert.match(frank,/does not imply a configured instance/);assert.doesNotMatch(frank,/>Review worker binding<|>Check worker<|>Set up Frank</);
  const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/settings',onNavigate(){},children:'page'}));assert.doesNotMatch(nav,/href="\/hub"|>Work</);assert.match(nav,/Configuration &amp; settings/);assert.match(nav,/Monitoring history/);
 });
 
