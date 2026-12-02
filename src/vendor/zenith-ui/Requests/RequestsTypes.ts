@@ -78,6 +78,7 @@ export type RequestsModel = {
   inboxes: RoomInbox[];
   records: RequestRow[];
   review: IntakeReview | null;
+  caseReview?: IntakeReview | null;
   legacy: {required: boolean; enabled: boolean; roomName: string; recordCount: number} | null;
   operations: InboxOperation[];
   hasMore: boolean;
@@ -104,7 +105,7 @@ export type InboxAction =
   | {operation: "review-case-retry"; id: string}
   | {operation: "review-room"; instanceId: string; mode: "create" | "reuse"; name: string; roomId: string; encrypted: boolean; recoveryOperationId?: string}
   | {operation: "review-enable"; inboxId: string; instanceId: string; includeOwnMessages: boolean}
-  | {operation: "apply-review" | "cancel-review"; reviewId: string}
+  | {operation: "apply-review" | "cancel-review" | "apply-case-review" | "cancel-case-review"; reviewId: string}
   | {operation: "pause" | "check"; inboxId: string}
   | {operation: "request-state"; id: string}
   | {operation: "pause-legacy" | "review-migration"};
@@ -131,7 +132,8 @@ export function isRequestsModel(value: unknown): value is RequestsModel {
     && list(value.records, r => texts(r, ["id", "inboxId", "inboxLabel", "state", "receivedAt"]) && object(r.source) && texts(r.source, ["sender", "roomId", "uri"]) && typeof r.source.at === "number" && object(r.command) && object(r.command.payload) && texts(r.command.payload, ["summary", "details"]) && requestStatus(r.status) && caseAction(r.caseAction))
     && list(value.operations, o => texts(o, ["id", "kind", "state", "instanceId", "label"]))
     && (value.legacy === null || object(value.legacy) && typeof value.legacy.required === "boolean" && typeof value.legacy.enabled === "boolean" && typeof value.legacy.recordCount === "number" && typeof value.legacy.roomName === "string")
-    && (value.review === null || object(value.review) && texts(value.review, ["id", "kind", "title", "roomName", "endpoint", "userId", "deviceId", "authority", "applyLabel"]) && ["room", "enable", "migration", "case"].includes(String(value.review.kind)) && typeof value.review.expiresAt === "number" && Number.isFinite(value.review.expiresAt) && Array.isArray(value.review.permissions) && value.review.permissions.every(v => typeof v === "string") && Array.isArray(value.review.excluded) && value.review.excluded.every(v => typeof v === "string") && reviewSoftware(value.review.software))
+    && (value.review === null || object(value.review) && texts(value.review, ["id", "kind", "title", "roomName", "endpoint", "userId", "deviceId", "authority", "applyLabel"]) && ["room", "enable", "migration"].includes(String(value.review.kind)) && typeof value.review.expiresAt === "number" && Number.isFinite(value.review.expiresAt) && Array.isArray(value.review.permissions) && value.review.permissions.every(v => typeof v === "string") && Array.isArray(value.review.excluded) && value.review.excluded.every(v => typeof v === "string") && reviewSoftware(value.review.software))
+    && (value.caseReview === undefined || value.caseReview === null || object(value.caseReview) && value.caseReview.kind === "case" && texts(value.caseReview,["id","title","roomName","endpoint","userId","deviceId","authority","applyLabel"]) && typeof value.caseReview.expiresAt === "number" && Number.isFinite(value.caseReview.expiresAt) && Array.isArray(value.caseReview.permissions) && value.caseReview.permissions.every(v=>typeof v === "string") && Array.isArray(value.caseReview.excluded) && value.caseReview.excluded.every(v=>typeof v === "string"))
     && typeof value.hasMore === "boolean";
 }
 

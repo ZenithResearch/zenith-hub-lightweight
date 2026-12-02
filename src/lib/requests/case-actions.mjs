@@ -44,7 +44,7 @@ export function createCaseActions({repository,service,clock,saveReview,leaseChec
    let ctx=context(read,op.recordId);
    check(receiverBinding(ctx.receiver)===op.receiverBinding,'intake_case_binding_changed');
    await repo.update((read,c)=>{
-    leaseCheck();check(val(read,'requests:inbox-review')?.id===plan.id,'intake_case_review_changed');
+    leaseCheck();check(val(read,'requests:case-review')?.id===plan.id,'intake_case_review_changed');
     check(!ops(read).some(other=>other.id!==op.id&&other.recordId===op.recordId&&other.state!=='prepared'),'intake_case_recovery_required');
     const current=val(read,caseOperationKey(op.id));check(current&&same(current.commands,op.commands)&&receiverBinding(context(read,op.recordId).receiver)===op.receiverBinding,'intake_case_binding_changed');
     c.document(caseOperationKey(op.id),'application',{...current,state:'applying'});
@@ -60,7 +60,7 @@ export function createCaseActions({repository,service,clock,saveReview,leaseChec
      const next={...op,state:'applying',receipts:[...receipts]};validateCaseOperation(next,ctx.record);
      await repo.update((read,c)=>{leaseCheck();const current=val(read,caseOperationKey(op.id));check(current?.state==='applying','intake_case_review_changed');check(current.receipts.every((r,i)=>same(r,next.receipts[i]))||next.receipts.length<current.receipts.length&&next.receipts.every((r,i)=>same(r,current.receipts[i])),'intake_case_contract');if(next.receipts.length>=current.receipts.length)c.document(caseOperationKey(op.id),'application',next);});
     }
-    await repo.update(async(read,c)=>{leaseCheck();const current=val(read,caseOperationKey(op.id)),ctx=context(read,op.recordId);check(current?.state==='applying'&&receiverBinding(ctx.receiver)===op.receiverBinding,'intake_case_binding_changed');const complete=await publishCase(c,current,ctx.record,ctx.claim);c.document(caseOperationKey(op.id),'application',complete);const observed=current.receipts.at(-1).service_request;c.document('requests:record:'+op.recordId,'application',{...ctx.record,status:{request_id:op.recordId,request_state:observed.state,request_version:observed.version,case_id:observed.case_id,checkedAt:new Date(clock()).toISOString()}});if(val(read,'requests:inbox-review')?.id===plan.id)c.document('requests:inbox-review','application',{retired:true});});
+    await repo.update(async(read,c)=>{leaseCheck();const current=val(read,caseOperationKey(op.id)),ctx=context(read,op.recordId);check(current?.state==='applying'&&receiverBinding(ctx.receiver)===op.receiverBinding,'intake_case_binding_changed');const complete=await publishCase(c,current,ctx.record,ctx.claim);c.document(caseOperationKey(op.id),'application',complete);const observed=current.receipts.at(-1).service_request;c.document('requests:record:'+op.recordId,'application',{...ctx.record,status:{request_id:op.recordId,request_state:observed.state,request_version:observed.version,case_id:observed.case_id,checkedAt:new Date(clock()).toISOString()}});if(val(read,'requests:case-review')?.id===plan.id)c.document('requests:case-review','application',{retired:true});});
    }catch(error){
     await repo.update((read,c)=>{leaseCheck();const current=val(read,caseOperationKey(op.id));if(current&&current.state!=='complete')c.document(caseOperationKey(op.id),'application',{...current,state:'unknown',error:typeof error.code==='string'?error.code.slice(0,120):'intake_case_outcome_unknown'});});
     throw error;

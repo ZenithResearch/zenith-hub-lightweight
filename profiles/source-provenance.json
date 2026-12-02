@@ -693,12 +693,12 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "e175e16d9e6796bcf90fcd930fad82b94b905ea4",
+    "commit": "fc0f1d64564b0c38fd2a8c84ba7e4081f8bcde25",
     "files": [
       {
         "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.tsx",
         "upstream_path": "src/Requests/RequestsWorkbench.tsx",
-        "sha256": "173626165c5f142e0de5ef53acdc7b6b0814fe5f23873404102431febe6e5449"
+        "sha256": "25baedeada38950eb24aaa691f922990fffe98acc5e71a40f3821d4f4067155e"
       },
       {
         "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.css",
@@ -708,12 +708,12 @@
       {
         "path": "src/vendor/zenith-ui/Requests/RequestsTypes.ts",
         "upstream_path": "src/Requests/RequestsTypes.ts",
-        "sha256": "709ca3050808dc6d8b6e5a60d2d1f4375c97ab1f31faacb4a9e499c06ba1237c"
+        "sha256": "1f1fa1ff2635b0bcaa428068b1d48d710dc61e612d5dbdb4461fb2b3b8eb51b7"
       },
       {
         "path": "src/vendor/zenith-ui/Requests/RequestsSetup.tsx",
         "upstream_path": "src/Requests/RequestsSetup.tsx",
-        "sha256": "b3b605d76e477832503fb614b4fdbcb4ea99f92381644a0fccc0c739a7b980ff"
+        "sha256": "5d455d70e8b697535217b03a6c0d0585911840a630dfdd2bdd975acfda9dd5fa"
       },
       {
         "path": "src/vendor/zenith-ui/Requests/RequestCaseAction.tsx",

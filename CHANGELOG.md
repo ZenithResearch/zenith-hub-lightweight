@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Separate Case review storage, response fields and apply/cancel actions from intake reviews — older cached clients must retain their inbox, and a Case decision must not replace an independent room setup review.
+
+### Fixed
 - Surface uncertain Case conversion in the compact Requests list — stale intake observations must not hide a later interrupted operator decision.
 
 ### Fixed

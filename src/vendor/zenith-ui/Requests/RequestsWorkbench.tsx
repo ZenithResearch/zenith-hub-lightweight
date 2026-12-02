@@ -69,7 +69,7 @@ function ReceivedRequests(p: Props & {model: RequestsModel}) {
         </button></li>)}</ul>}
       {model.hasMore && <p>The list covers the latest 500 requests across all inboxes. Earlier receipts are retained.</p>}
     </section>
-    {model.review?.kind === "case" && (p.openReviewId === model.review.id ? <IntakeReviewPanel review={model.review} busy={p.busy} onAction={p.onAction}/> : <section className="zn-requests__panel"><button type="button" disabled={p.busy} onClick={()=>p.onOpenReview(model.review!.id)}>Open saved Case review</button></section>)}
+    {model.caseReview?.kind === "case" && (p.openReviewId === model.caseReview.id ? <IntakeReviewPanel review={model.caseReview} busy={p.busy} onAction={p.onAction}/> : <section className="zn-requests__panel"><button type="button" disabled={p.busy} onClick={()=>p.onOpenReview(model.caseReview!.id)}>Open saved Case review</button></section>)}
     {selected && <RequestDetails key={selected.id} row={selected} busy={p.busy}
       onAction={p.onAction} onCheck={() => p.onAction({operation: "request-state", id: selected.id})}/>}
   </div>;

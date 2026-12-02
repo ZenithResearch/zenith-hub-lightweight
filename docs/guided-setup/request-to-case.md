@@ -86,7 +86,12 @@ visible and must be reconciled.
 
 This is additive: old receipt-only application documents and UI snapshots remain
 readable; the optional `caseAction` view derives only from validated local
-operation records. Existing setup, connections, receiver grants, sessions, keys
+operation records. Case reviews use a separate optional `caseReview` field and
+`apply-case-review` / `cancel-case-review` actions. The original `review` field
+keeps its room, receiving and migration variants. Case review storage also uses
+a separate key so cancelling or completing one does not replace an intake review.
+The frozen pre-feature decoder is exercised against actual snapshots before
+and after conversion. Existing setup, connections, receiver grants, sessions, keys
 and Service records are not migrated or rewritten. Case actions require an existing
 reviewed Inbox binding; unmigrated legacy receiving remains readable and uses its
 existing explicit migration flow.

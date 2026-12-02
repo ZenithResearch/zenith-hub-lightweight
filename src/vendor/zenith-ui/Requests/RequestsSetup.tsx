@@ -52,8 +52,8 @@ export function IntakeReviewPanel({review, busy, onAction}: {review: IntakeRevie
     </dl><p>Runtime, Frank, and Hermes are optional.</p></>}
     <div className="zn-requests__actions"><button className="zn-requests__primary" type="button"
       disabled={busy || review.expiresAt <= Date.now() || (review.kind === "enable" && !software)}
-      onClick={() => onAction({operation: "apply-review", reviewId: review.id})}>{review.applyLabel}</button>
-      <button type="button" disabled={busy} onClick={() => onAction({operation: "cancel-review", reviewId: review.id})}>Cancel review</button></div>
+      onClick={() => onAction({operation: review.kind === "case" ? "apply-case-review" : "apply-review", reviewId: review.id})}>{review.applyLabel}</button>
+      <button type="button" disabled={busy} onClick={() => onAction({operation: review.kind === "case" ? "cancel-case-review" : "cancel-review", reviewId: review.id})}>Cancel review</button></div>
   </section>;
 }
 
