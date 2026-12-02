@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+- Add a pre-hydration-scoped Cases display cache with access-failure invalidation — late responses, dataset restores and authority changes must not revive private observations from another scope.
+- Add a validated Case-source directory and narrow read composition with post-read reauthorization — connections and receipt indexes must not silently grant store-wide access or return content after revocation.
+
+### Changed
+- Model graph assignments and reviews as Entity-recipient work with SOP-owned Matrix routing — people and agents share the same dispatch contract, and local subagents are only one delivery adapter.
+
+### Added
+- Define a master resolution plan, six material subplans and their independent closure review for consolidation and Cases readiness — identity, source coverage, release replacement, legacy policy, graph boundaries and RDF snapshot semantics need implementable contracts, recovery rules and measurable gates.
+
+### Added
+- Record the fresh consolidation and Cases implementation-readiness roundtable — persistent store identity, collection coverage, release supersession, legacy policy lanes and graph/RDF semantics need explicit contracts before code begins.
+
+### Added
+- Document staged Cases inspection and the independently reviewed procedure-consolidation plan — current Case receipts need an authorized collection and eventual exact-plan graph, while SOP ownership, release gates and migration must be settled before refactoring.
+- Record the reviewed synthetic website Request-to-Case walkthrough and isolated recovery qualification — an open unplanned Case must be demonstrable without SOPs, Runtime or Frank and remain linked after refresh.
+
 ### Fixed
 - Separate Case review storage, response fields and apply/cancel actions from intake reviews — older cached clients must retain their inbox, and a Case decision must not replace an independent room setup review.
 

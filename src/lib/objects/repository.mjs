@@ -19,6 +19,7 @@ import {ObjectStore} from './store.mjs';
 import {exportBundle,importBundle,validateBundle,stableJSON} from './bundle.mjs';
 import {processDataset} from './codec.mjs';
 import {validateRequestsDocuments} from '../requests/documents.mjs';
+import {validateCaseSourceDocuments} from '../cases/sources.mjs';
 import {sha256,reject,absoluteIRI,closed} from './registry.mjs';
 const APP_ID=0x5a484f42,key=(id,revision)=>id+'|'+revision;
 const normalize=kind=>kind==='HermesConfigurationProfile'?'ConfigurationProfile':kind;
@@ -82,7 +83,7 @@ export class HubRepository {
     for(const r of state.referenceBindings)if(trusted.references.get(stableJSON([r.ownerKind,r.ownerRef,r.ownerRevision,r.field,r.targetRef]))!==stableJSON(r))reject('reference_commit_mismatch',503);
     const readObject=async ref=>{const cacheKey=stableJSON(ref);if(!readCache.has(cacheKey))readCache.set(cacheKey,(async()=>{const p=pending.get(ref.storageKey);if(p){if(stableJSON(p.ref)!==stableJSON(ref))reject('representation_integrity_mismatch',422);return JSON.parse(p.bytes);}return this.#representations.read(ref,{verified:files=>representationWitness.push(...files)});})());return readCache.get(cacheKey);};
     await Promise.all(this.#definitionRefs.map(readObject));
-    const validation=await timeEntry('repository.graphValidation',()=>this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units}));timeEntrySync('repository.requestValidation',()=>validateRequestsDocuments(state,validation,this.#definitions));const documents=new Map(await Promise.all(state.objects.map(async o=>[o.jsonldFile.artifact.sha256,await readObject(o.jsonldFile)])));return {snapshot,validation,representationWitness,documents};
+    const validation=await timeEntry('repository.graphValidation',()=>this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units}));timeEntrySync('repository.requestValidation',()=>validateRequestsDocuments(state,validation,this.#definitions));validateCaseSourceDocuments(state);const documents=new Map(await Promise.all(state.objects.map(async o=>[o.jsonldFile.artifact.sha256,await readObject(o.jsonldFile)])));return {snapshot,validation,representationWitness,documents};
   }
   #invalidateReads(){this.#readEpoch++;this.#readCache=undefined;this.#readPending=undefined;this.#cacheStats.invalidations++;entryMeasure('repository.cacheInvalidated',entryNow());}
   #assertReadable(){if(this.#closed)reject('repository_closed',503);if(this.#storageUncertain)reject('repository_storage_changed',503);}
