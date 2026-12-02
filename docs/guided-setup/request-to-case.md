@@ -62,7 +62,7 @@ separate navigation work; inbox receipts must not masquerade as that collection.
 ## Permission, failure and recovery
 
 A five-minute review grants only its exact one-to-three command byte strings for
-one Request. A separate private policy binds the receiver policy digest, operation
+one Request. A separate private policy binds the receiver policy digest, Request and operation
 identity, expiration and command set. The native Service verifier reloads both
 permissions at final writer admission. Receipt-only proofs still cannot qualify,
 accept or convert. Case planning, closure and other resources remain denied.

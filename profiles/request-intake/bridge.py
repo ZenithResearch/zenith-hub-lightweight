@@ -129,9 +129,10 @@ def run(root, envelope):
                 if not stat.S_ISDIR(info.st_mode) or parent.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
                     raise ServiceError("forbidden")
                 permission = json.loads(private_file(parent / (case_operation + ".json")))
-                if (set(permission) != {"schema", "operationId", "receiverId", "receiverPolicySha256", "expiresAt", "commands"}
+                if (set(permission) != {"schema", "operationId", "receiverId", "resourceId", "receiverPolicySha256", "expiresAt", "commands"}
                         or permission["schema"] != "zenith.hub-case-permission.v1"
                         or permission["operationId"] != case_operation or permission["receiverId"] != scope["receiverId"]
+                        or permission["resourceId"] != scope["resourceId"]
                         or permission["receiverPolicySha256"] != hashlib.sha256(policy_raw).hexdigest()
                         or type(permission["expiresAt"]) not in {int, float}
                         or not now < permission["expiresAt"] <= now + 305

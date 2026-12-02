@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Bind each native Case permission to its reviewed Request ID as well as exact command bytes — receiver scope alone must not admit another Request if a command list is malformed.
+
 ### Added
 - Add explicit reviewed Request-to-Case conversion using the existing Service lifecycle — companies can establish an open Case before creating SOPs or provisioning Runtime and Frank, without broadening intake permissions.
 - Retain exact conversion commands, recovery state and ontology-backed Case receipts — lost acknowledgements and refresh must preserve one Case identity and the original Request revision.

@@ -62,7 +62,7 @@ export function createServiceReceiver({root,env=process.env,execute=run}){
    const policy=await policyFor(config);
    if(config.policyVersion!==2||!/^[a-f0-9-]{36}$/.test(operation.id)||!Number.isFinite(expiresAt)||expiresAt<=Date.now()||expiresAt>Date.now()+300000)fail('intake_case_review_expired');
    await privateDirectory(path.join(directory,'case-policies'));
-   await atomic(path.join(directory,'case-policies',operation.id+'.json'),{schema:'zenith.hub-case-permission.v1',operationId:operation.id,receiverId:config.id,receiverPolicySha256:sha(policy.bytes),expiresAt:expiresAt/1000,commands:operation.commands.map(command=>Buffer.from(JSON.stringify(command)).toString('base64'))});
+   await atomic(path.join(directory,'case-policies',operation.id+'.json'),{schema:'zenith.hub-case-permission.v1',operationId:operation.id,receiverId:config.id,resourceId:operation.recordId,receiverPolicySha256:sha(policy.bytes),expiresAt:expiresAt/1000,commands:operation.commands.map(command=>Buffer.from(JSON.stringify(command)).toString('base64'))});
   },
   async revokeCase(operationId){
    if(!/^[a-f0-9-]{36}$/.test(operationId))fail('intake_case_contract');

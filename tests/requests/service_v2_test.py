@@ -84,7 +84,7 @@ class V2Tests(unittest.TestCase):
         envelope = self.envelope(operation, {"caseOperationId": operation_id})
         proof = json.loads(base64.b64decode(envelope["proof"]))
         permission = {"schema": "zenith.hub-case-permission.v1", "operationId": operation_id,
-                      "receiverId": self.receiver, "receiverPolicySha256": proof["policySha256"],
+                      "receiverId": self.receiver, "resourceId": proof["scope"]["resourceId"], "receiverPolicySha256": proof["policySha256"],
                       "expiresAt": time.time() + 120, "commands": [proof["action"]]}
         target = parent / (operation_id + ".json")
         target.write_text(json.dumps(permission))
@@ -105,6 +105,12 @@ class V2Tests(unittest.TestCase):
         changed = {"proof": base64.b64encode(raw).decode(), "mac": hmac.new(self.key, raw, hashlib.sha256).hexdigest()}
         with self.assertRaises(Forbidden):
             self.execute(changed)
+    def test_case_permission_binds_the_request_even_if_an_extra_command_is_injected(self):
+        envelope, target, permission = self.case_envelope()
+        permission["resourceId"] = "matrix-" + self.receiver + "-another"
+        target.write_text(json.dumps(permission))
+        with self.assertRaises(Forbidden):
+            self.execute(envelope)
     def test_case_permission_expiry_revocation_and_receiver_changes_fail_at_final_admission(self):
         envelope, target, permission = self.case_envelope()
         permission["expiresAt"] = time.time() - 1
