@@ -6,7 +6,7 @@
       {
         "path": "profiles/source-provenance.json",
         "previousSha256": "073fa3c3b97e3039102bd11e280e9a872251cf9a5772e0fd7e9e1f33dc6c080d",
-        "sha256": "8c507b18af27d428c57082325e4b223e14a43e9186bf86e363b7ed7af148746a",
+        "sha256": "70144845d0e004ceb6aebca88bc612eb5e274f936938d6c2864706f7c54e56c0",
         "reason": "Add explicit Request-to-Case review and immutable owner receipts without an SOP, execution prerequisite or a broader intake grant.",
         "evidence": [
           "docs/guided-setup/request-to-case.md",
@@ -19,7 +19,7 @@
       {
         "path": "profiles/source-provenance.json",
         "previousSha256": "073fa3c3b97e3039102bd11e280e9a872251cf9a5772e0fd7e9e1f33dc6c080d",
-        "sha256": "8c507b18af27d428c57082325e4b223e14a43e9186bf86e363b7ed7af148746a",
+        "sha256": "70144845d0e004ceb6aebca88bc612eb5e274f936938d6c2864706f7c54e56c0",
         "reason": "Add explicit Request-to-Case review and immutable owner receipts without an SOP, execution prerequisite or a broader intake grant.",
         "evidence": [
           "docs/guided-setup/request-to-case.md",

@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Surface uncertain Case conversion in the compact Requests list — stale intake observations must not hide a later interrupted operator decision.
+
+### Fixed
 - Bind each native Case permission to its reviewed Request ID as well as exact command bytes — receiver scope alone must not admit another Request if a command list is malformed.
 
 ### Added

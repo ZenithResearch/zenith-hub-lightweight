@@ -693,12 +693,12 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "3da99b716b36685b25b1a06b01ec4b03b510f3e1",
+    "commit": "e175e16d9e6796bcf90fcd930fad82b94b905ea4",
     "files": [
       {
         "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.tsx",
         "upstream_path": "src/Requests/RequestsWorkbench.tsx",
-        "sha256": "3e5ab07c07feace1df19b79533811484bc76968b415ee20622e3e735fdcb4c63"
+        "sha256": "173626165c5f142e0de5ef53acdc7b6b0814fe5f23873404102431febe6e5449"
       },
       {
         "path": "src/vendor/zenith-ui/Requests/RequestsWorkbench.css",

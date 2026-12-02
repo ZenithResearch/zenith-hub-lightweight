@@ -65,7 +65,7 @@ function ReceivedRequests(p: Props & {model: RequestsModel}) {
         <ul className="zn-requests__list">{rows.map(row => <li key={row.id}><button type="button"
           aria-pressed={selected?.id === row.id} onClick={() => p.onSelect(row.id)}>
           <strong>{requestHeadline(row.command.payload.summary,row.command.payload.details)}</strong><span title={row.source.sender}>{row.inboxLabel} · {row.source.sender.split(":")[0].replace(/^@/,"")}</span>
-          <span>{row.state === "received" ? row.caseAction?.state === "complete" ? "Case created" : row.status?.request_state || "Received" : "Admission pending"} · <time dateTime={row.receivedAt}>{new Date(row.receivedAt).toLocaleString()}</time></span>
+          <span>{row.state === "received" ? row.caseAction ? row.caseAction.state === "complete" ? "Case created" : "Conversion needs check" : row.status?.request_state || "Received" : "Admission pending"} · <time dateTime={row.receivedAt}>{new Date(row.receivedAt).toLocaleString()}</time></span>
         </button></li>)}</ul>}
       {model.hasMore && <p>The list covers the latest 500 requests across all inboxes. Earlier receipts are retained.</p>}
     </section>
