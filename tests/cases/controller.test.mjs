@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCasesController,caseReadFailure} from '../../src/lib/cases/controller.mjs';
+const origin='http://127.0.0.1:4318',env={ZENITH_OPERATOR_ORIGIN:origin,ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1'};
+function fixture(){const calls=[],reader={directory:async()=>{calls.push('directory');return {};},scope:async key=>{calls.push(['scope',key]);return {};},read:async action=>{calls.push(action);return {};}};return {calls,controller:createCasesController({reader,env})};}
+const request=(query='',headers={})=>new Request(origin+'/api/cases'+query,{headers:{host:'127.0.0.1:4318',...headers}});
+test('local read transport resolves a directory, authorized scope and bounded Case queries only',async()=>{
+ const f=fixture();await f.controller.get(request());await f.controller.get(request('?source=intake'));await f.controller.get(request('?source=intake&operation=list'));
+ assert.deepEqual(f.calls,['directory',['scope','intake'],{sourceKey:'intake',operation:'case.list',resourceId:null,payload:{limit:25,cursor:null,state:null}}]);
+ await f.controller.get(request('?source=other&operation=inspect&id=equal-id'));assert.equal(f.calls.at(-1).sourceKey,'other');
+});
+test('paths, authority overrides, ambiguous params and mutations are rejected by transport',async()=>{
+ const f=fixture();for(const query of ['?path=/private/store','?source=a&source=b','?source=a&operation=close','?source=a&operation=list&limit=101','?source=a&operation=inspect&id=one&viewer=owner','?source=a&operation=inspect&id=one&id=two','?operation=list'])await assert.rejects(f.controller.get(request(query)),{code:'invalid_case_read'});
+ assert.equal(f.calls.length,0);
+});
+test('cross-site, wrong Host, wrong Origin and non-operator requests are denied before reading',async()=>{
+ const f=fixture();for(const headers of [{'sec-fetch-site':'cross-site'},{host:'evil.test'},{origin:'https://evil.test'}])await assert.rejects(f.controller.get(request('',headers)),{code:'case_read_wrong_origin'});
+ await assert.rejects(createCasesController({reader:{},env:{...env,ZENITH_LOCAL_OPERATOR:'0'}}).get(request()),{code:'case_read_wrong_origin'});assert.equal(f.calls.length,0);
+});
+test('public failures omit hidden existence, paths, proof bytes and arbitrary owner text',()=>{
+ assert.deepEqual(caseReadFailure({code:'forbidden',message:'secret'}),{status:403,body:{error:'case_read_forbidden'}});
+ assert.deepEqual(caseReadFailure({code:'unexpected',message:'/private/key',detail:{proof:'secret'}}),{status:503,body:{error:'case_read_unavailable'}});
+ assert.equal(caseReadFailure({code:'store_identity_mismatch'}).body.error,'case_source_identity_mismatch');
+});

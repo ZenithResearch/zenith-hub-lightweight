@@ -46,7 +46,8 @@ Existing release-policy approval does not become authority for Matrix senders.
 
 ## Verified implementation checks
 
-- `node24 --test tests/cases/*.test.mjs`: 19 passed across cache, directory and
+- `node24 --test tests/cases/*.test.mjs`: 30 passed across cache, directory,
+  identity decoder, read transport, navigation preferences and
   read composition. Tests cover scope
   establishment before hydration, each identity dimension, forbidden invalidation,
   late completions, bounded stale retention, mutation isolation and size/LRU bounds.
@@ -54,6 +55,8 @@ Existing release-policy approval does not become authority for Matrix senders.
   identity/duplicate rejection and revision CAS. Read-composition tests cover
   equal IDs across sources, denied access and revocation/restore during an
   in-flight response. These are not complete Cases UI or owner qualification.
+- Hub TypeScript `tsc --noEmit`: passed at this foundation checkpoint. A Cases
+  route/shared UI import and native adapter still require dependent owner/UI work.
 - `node24 --test --test-concurrency=2 tests/application/database.test.mjs
   tests/requests/case-conversion.test.mjs tests/objects/read-cache.test.mjs`:
   42 passed. Existing setup projections, immutable conversion receipts, lost-ACK

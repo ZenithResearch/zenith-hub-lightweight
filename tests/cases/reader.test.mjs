@@ -6,7 +6,7 @@ const source=(sourceKey='intake',storeId='store-one',kind='local_intake')=>({rev
 const action={sourceKey:'intake',operation:'case.inspect',resourceId:'equal-id',payload:{}};
 function fixture(){
  const sources=[source(),source('other','store-two','configured_service')],readers=new Map(sources.map(e=>[e.value.readerRef,grant()]));let calls=0,barrier;
- const value=createCaseReader({sourceRepository:{read:async()=>structuredClone({workspaceId:'workspace',sources})},clock:()=>100,resolveReader:async ref=>readers.get(ref),resolveAdapter:async binding=>({operations:['case.list','case.inspect','case.activity','request.inspect'],read:async({source,action})=>{calls++;if(barrier)await barrier;return {store:source.store,operation:action.operation,data:{id:action.resourceId,binding}};}}),validateResult:(v,{source,action})=>v?.store.storeId===source.store.storeId&&v.store.datasetEpoch===source.store.datasetEpoch&&v.operation===action.operation});
+ const value=createCaseReader({sourceRepository:{read:async()=>structuredClone({workspaceId:'workspace',sources})},clock:()=>100,resolveReader:async ref=>readers.get(ref),resolveAdapter:async binding=>({identity:async()=>{calls++;if(barrier)await barrier;},operations:['case.list','case.inspect','case.activity','request.inspect'],read:async({source,action})=>{calls++;if(barrier)await barrier;return {store:source.store,operation:action.operation,data:{id:action.resourceId,binding}};}}),validateResult:(v,{source,action})=>v?.store.storeId===source.store.storeId&&v.store.datasetEpoch===source.store.datasetEpoch&&v.operation===action.operation});
  return {value,sources,readers,calls:()=>calls,pause(){let resume;barrier=new Promise(r=>resume=r);return resume;}};
 }
 test('directory preserves intake as default without invoking any owner, authority or installation adapter',async()=>{
@@ -39,4 +39,8 @@ test('caller paths, namespaces, actor overrides and commands are rejected before
  const f=fixture();
  for(const change of [{path:'/private/store'},{prefixes:['*']},{viewerId:'owner'},{operation:'case.close'},{resourceId:'../equal-id'},{payload:{actor:'owner'}}])await assert.rejects(f.value.read({...action,...change}),{code:'invalid_case_read'});
  assert.equal(f.calls(),0);
+});
+test('scope hydration consults the exact owner identity and rechecks authorization after that response',async()=>{
+ const f=fixture(),scope=await f.value.scope('intake');assert.equal(scope.scope.storeId,'store-one');assert.equal(scope.admittedUntil,1000);assert.equal(f.calls(),1);
+ const resume=f.pause(),pending=f.value.scope('intake');while(f.calls()<2)await new Promise(r=>setImmediate(r));f.readers.delete('reader-intake');resume();await assert.rejects(pending,{code:'case_read_forbidden'});
 });

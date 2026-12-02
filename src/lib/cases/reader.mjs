@@ -7,7 +7,7 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._-]{0,127}$/.test(v);
 const closed=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const operations=new Set(['case.list','case.inspect','case.activity','request.inspect']);
 function query(value){
- if(!closed(value,['sourceKey','operation','resourceId','payload'])||typeof value.sourceKey!=='string'||!operations.has(value.operation))reject('invalid_case_read',400);
+ if(!closed(value,['sourceKey','operation','resourceId','payload'])||typeof value.sourceKey!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(value.sourceKey)||!operations.has(value.operation))reject('invalid_case_read',400);
  if(value.operation==='case.list'){
   if(value.resourceId!==null||!closed(value.payload,['limit','cursor','state'])||!Number.isSafeInteger(value.payload.limit)||value.payload.limit<1||value.payload.limit>100||(value.payload.cursor!==null&&(typeof value.payload.cursor!=='string'||!value.payload.cursor.length||value.payload.cursor.length>8192))||(value.payload.state!==null&&!['open','planned','closed'].includes(value.payload.state)))reject('invalid_case_read',400);
  }else if(!id(value.resourceId)||(value.operation==='case.activity'?!closed(value.payload,['limit','cursor'])||!Number.isSafeInteger(value.payload.limit)||value.payload.limit<1||value.payload.limit>100||(value.payload.cursor!==null&&(typeof value.payload.cursor!=='string'||!value.payload.cursor.length||value.payload.cursor.length>8192)):!closed(value.payload,[])))reject('invalid_case_read',400);
@@ -16,6 +16,7 @@ function query(value){
 export function createCaseReader({sourceRepository,resolveReader,resolveAdapter,validateResult,clock=Date.now}){
  if(!sourceRepository||![resolveReader,resolveAdapter,validateResult].every(v=>typeof v==='function'))throw Error('invalid_case_reader_options');
  async function sourceFor(sourceKey){
+  if(typeof sourceKey!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(sourceKey))reject('invalid_case_read',400);
   const directory=await sourceRepository.read(),entry=directory.sources.find(e=>e.value.sourceKey===sourceKey);
   if(!entry||entry.value.retired)reject('case_source_not_found',404);
   const source=validateCaseSource(entry.value);
@@ -31,11 +32,26 @@ export function createCaseReader({sourceRepository,resolveReader,resolveAdapter,
   try{caseViewScope(scope);}catch{reject('case_read_forbidden',403);}
   return {reader,scope,bindingDigest:reader.bindingDigest};
  }
+ async function stillAdmitted(initial,before){
+  const current=await sourceFor(initial.source.sourceKey);
+  if(current.entry.revision!==initial.entry.revision||stableJSON(current.source)!==stableJSON(initial.source))reject('case_read_scope_changed',409);
+  const after=await admitted(current.source);
+  if(caseViewScope(before.scope)!==caseViewScope(after.scope)||before.bindingDigest!==after.bindingDigest)reject('case_read_scope_changed',403);
+  return after;
+ }
  return {
   async directory(){
    const directory=await sourceRepository.read(),sources=directory.sources.filter(e=>!e.value.retired).map(e=>publicCaseSource(e.value));
    sources.sort((a,b)=>(a.kind==='local_intake'?0:1)-(b.kind==='local_intake'?0:1)||a.label.localeCompare(b.label)||a.sourceKey.localeCompare(b.sourceKey));
    return {schema:'zenith.hub-cases-directory.v1',workspaceId:directory.workspaceId,sources,defaultSourceKey:sources[0]?.sourceKey||null};
+  },
+  async scope(sourceKey){
+   const initial=await sourceFor(sourceKey),before=await admitted(initial.source),adapter=await resolveAdapter(initial.source.bindingRef,initial.source.adapter);
+   if(!adapter||typeof adapter.identity!=='function')reject('case_read_unsupported',409);
+   // The adapter validates the live exact owner identity before browser hydration.
+   await adapter.identity({source:structuredClone(initial.source),reader:before.reader});
+   const after=await stillAdmitted(initial,before);
+   return {schema:'zenith.hub-cases-scope.v1',scope:after.scope,admittedUntil:Math.min(after.reader.expiresAt,clock()+60000)};
   },
   async read(raw){
    const action=query(raw),initial=await sourceFor(action.sourceKey),{source}=initial,before=await admitted(source);
@@ -45,10 +61,7 @@ export function createCaseReader({sourceRepository,resolveReader,resolveAdapter,
    try{result=await adapter.read({source:structuredClone(source),reader:before.reader,action});}catch(error){failure=error;}
    // A slow network read cannot revive an observation after source removal,
    // credential replacement, revocation or a restored dataset.
-   const current=await sourceFor(action.sourceKey);
-   if(current.entry.revision!==initial.entry.revision||stableJSON(current.source)!==stableJSON(source))reject('case_read_scope_changed',409);
-   const after=await admitted(current.source);
-   if(caseViewScope(before.scope)!==caseViewScope(after.scope)||before.bindingDigest!==after.bindingDigest)reject('case_read_scope_changed',403);
+   const after=await stillAdmitted(initial,before);
    if(failure)throw failure;
    if(!validateResult(result,{source,action,scope:after.scope}))reject('case_read_invalid_result',502);
    return {schema:'zenith.hub-cases-observation.v1',scope:after.scope,operation:action.operation,result:structuredClone(result)};

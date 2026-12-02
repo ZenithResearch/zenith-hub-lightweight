@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Add closed owner identity decoding, a local read-only Cases transport and workspace-scoped navigation preferences — the browser must establish the admitted dataset before showing cached content and retain navigation without storing private Case snapshots.
 - Add a pre-hydration-scoped Cases display cache with access-failure invalidation — late responses, dataset restores and authority changes must not revive private observations from another scope.
 - Add a validated Case-source directory and narrow read composition with post-read reauthorization — connections and receipt indexes must not silently grant store-wide access or return content after revocation.
 

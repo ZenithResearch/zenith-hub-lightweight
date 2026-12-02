@@ -39,6 +39,19 @@ invalidate observations and in-flight tickets. Ordinary network failures may kee
 bounded stale observations. Cache entries contain neither authority nor commands;
 the aggregate byte and entry limits apply across the whole in-memory cache.
 
+The explicit `owner.store-query.v1` / `owner.store-info.v1` side-channel is separate
+from the existing Service and Runtime v1 query envelopes. Its closed decoder
+requires the expected service, request ID, UUID store/epoch/activation and admitted
+capabilities; it accepts no raw database path. Legacy aliases remain separate from
+the newly issued logical store ID. Initial discovery can omit the expected tuple;
+all bound reads must compare it and the activation. Scope hydration also checks
+the live owner identity, then rechecks the private permission after that read.
+
+Navigation preferences retain only source key, selected native Case ID, state
+filter and inspector section under a workspace-specific session key. They contain
+no Case content, credentials, authority epoch or read result. Changing source
+clears selection even when another store has an equal native Case ID.
+
 The dependency-injected reader is a composition boundary, not the native Service
 authorization verifier. Producer authorization and the private adapter remain
 mandatory even when this boundary has validated the selected source.
