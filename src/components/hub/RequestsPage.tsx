@@ -222,7 +222,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
       if (action.operation === "request-state") {
         if (!value.status || typeof value.status.request_state !== "string") throw Error("intake_unavailable");
         publish({...current, records: current.records.map(row => row.id === action.id ? {...row, status: value.status} : row)});
-      } else if (action.operation === "review-room" || action.operation === "review-enable" || action.operation === "review-migration") {
+      } else if (action.operation === "review-room" || action.operation === "review-enable" || action.operation === "review-migration" || action.operation === "review-case" || action.operation === "review-case-retry") {
         if (!value.review?.id || value.review.expiresAt <= Date.now()) throw Error("intake_review_expired");
         publish({...current, review: value.review});
         setOpenReviewId(value.review.id);
@@ -234,7 +234,9 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
           const result = value.result;
           const inboxId = result?.inboxId || current.review?.inboxId;
           const inbox = value.inboxes.find(item => item.id === inboxId);
-          if (inbox && !inbox.enabled) {
+          if (result?.kind === "case") {
+            setNotice("Case created. Its retained creation receipt is shown with the Request.");
+          } else if (inbox && !inbox.enabled) {
             setView(old => ({...old, draft: {...newInboxDraft, panel: "configure", inboxId: inbox.id, instanceId: inbox.instanceId}}));
             setNotice(inbox.label + " is ready. Review receiving when you want to enable it.");
           } else if (inbox) {

@@ -94,6 +94,10 @@ def run(root, envelope):
     else:
         policy_path = root / "receiver-policy.json"
 
+    case_operation = scope.get("caseOperationId")
+    if case_operation is not None and (not v2 or not isinstance(case_operation, str) or not re.fullmatch(r"[a-f0-9-]{36}", case_operation)):
+        raise ValueError("Invalid Case permission")
+
     class ReceiverVerifier:
         def verify(self, command, evidence, now):
             # Reload the receiver-local permission at every admission, including
@@ -119,24 +123,39 @@ def run(root, envelope):
                         or not scope["activationId"] or len(scope["activationId"]) > 128
                         or policy.get("activationId") != scope["activationId"]):
                     raise ServiceError("forbidden")
+            if case_operation is not None:
+                parent = root / "case-policies"
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or parent.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                    raise ServiceError("forbidden")
+                permission = json.loads(private_file(parent / (case_operation + ".json")))
+                if (set(permission) != {"schema", "operationId", "receiverId", "receiverPolicySha256", "expiresAt", "commands"}
+                        or permission["schema"] != "zenith.hub-case-permission.v1"
+                        or permission["operationId"] != case_operation or permission["receiverId"] != scope["receiverId"]
+                        or permission["receiverPolicySha256"] != hashlib.sha256(policy_raw).hexdigest()
+                        or type(permission["expiresAt"]) not in {int, float}
+                        or not now < permission["expiresAt"] <= now + 305
+                        or not isinstance(permission["commands"], list) or not 1 <= len(permission["commands"]) <= 3
+                        or proof["action"] not in permission["commands"]):
+                    raise ServiceError("forbidden")
             if (hashlib.sha256(policy_raw).hexdigest() != proof["policySha256"]
                     or policy.get("schema") != ("zenith.hub-local-receiver-policy.v2" if v2 else "zenith.hub-local-receiver-policy.v1")
                     or policy.get("receiverId") != scope["receiverId"]
                     or not policy.get("binding")
-                    or not (policy.get("allowCreate") is True if command.operation == "request.create" else policy.get("allowRead") is True)):
+                    or not (case_operation is not None or (policy.get("allowCreate") is True if command.operation == "request.create" else policy.get("allowRead") is True))):
                 raise ServiceError("forbidden")
             if (proof["expiresAt"] <= now or proof["expiresAt"] > now + 65
-                    or scope["operation"] not in {"request.create", "request.execution"}
+                    or scope["operation"] not in ({"request.qualify", "request.accept", "request.convert"} if case_operation is not None else {"request.create", "request.execution"})
                     or command.operation != scope["operation"]
                     or command.resource.kind != "ServiceRequest"
                     or command.resource.id != scope["resourceId"]
                     or not command.resource.id.startswith("matrix-" + scope["receiverId"] + "-")):
                 raise ServiceError("forbidden")
-            return VerifiedCall("hub-matrix-" + scope["receiverId"], AUDIENCE, command.digest,
+            return VerifiedCall(("hub-case-" if case_operation is not None else "hub-matrix-") + scope["receiverId"], AUDIENCE, command.digest,
                                 proof["expiresAt"], "verified_call")
 
     service = Service(SQLiteUnitOfWork(root / "service.sqlite"), verifier=ReceiverVerifier())
-    value = service.execute(action) if scope["operation"] == "request.create" else service.query(action)
+    value = service.query(action) if scope["operation"] == "request.execution" else service.execute(action)
     if scope["operation"] == "request.create":
         return {"result":value}
     return {"result":value}

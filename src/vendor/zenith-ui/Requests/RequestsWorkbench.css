@@ -92,3 +92,7 @@
 .zn-requests dl { gap:var(--space-1,4px) var(--space-2,8px); font-size:var(--text-label,12px); }
 .zn-requests label { font-weight:500; margin-top:var(--space-3,12px); }
 @media(max-width:720px) { .zn-requests__inbox { grid-template-columns:minmax(0,1fr); } }
+
+.zn-requests__case { margin-block: 14px; border-top: 1px solid var(--zn-requests-rule, #c9ded8); padding-top: 10px; }
+.zn-requests__case form { display: grid; gap: 10px; margin-top: 10px; }
+.zn-requests__case textarea { width: 100%; box-sizing: border-box; min-height: 58px; font: inherit; resize: vertical; }

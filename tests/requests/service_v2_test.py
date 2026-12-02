@@ -77,6 +77,61 @@ class V2Tests(unittest.TestCase):
     def execute(self, envelope):
         with patch.dict(sys.modules, self.modules):
             return bridge.run(self.root, envelope)
+    def case_envelope(self, operation="request.accept"):
+        operation_id = "12345678-1234-4234-8234-123456789abc"
+        parent = self.root / "case-policies"
+        parent.mkdir(mode=0o700, exist_ok=True)
+        envelope = self.envelope(operation, {"caseOperationId": operation_id})
+        proof = json.loads(base64.b64decode(envelope["proof"]))
+        permission = {"schema": "zenith.hub-case-permission.v1", "operationId": operation_id,
+                      "receiverId": self.receiver, "receiverPolicySha256": proof["policySha256"],
+                      "expiresAt": time.time() + 120, "commands": [proof["action"]]}
+        target = parent / (operation_id + ".json")
+        target.write_text(json.dumps(permission))
+        target.chmod(0o600)
+        return envelope, target, permission
+    def test_receiving_permission_does_not_authorize_case_lifecycle(self):
+        for operation in ["request.qualify", "request.accept", "request.convert", "case.close"]:
+            with self.assertRaises(Forbidden):
+                self.execute(self.envelope(operation))
+    def test_case_permission_is_exact_and_does_not_reuse_receiver_subject(self):
+        envelope, target, permission = self.case_envelope()
+        self.assertEqual(self.execute(envelope)["result"]["subject"], "hub-case-" + self.receiver)
+        proof = json.loads(base64.b64decode(envelope["proof"]))
+        command = json.loads(base64.b64decode(proof["action"]))
+        command["payload"] = {"acceptance": "Changed after review"}
+        proof["action"] = base64.b64encode(json.dumps(command).encode()).decode()
+        raw = json.dumps(proof).encode()
+        changed = {"proof": base64.b64encode(raw).decode(), "mac": hmac.new(self.key, raw, hashlib.sha256).hexdigest()}
+        with self.assertRaises(Forbidden):
+            self.execute(changed)
+    def test_case_permission_expiry_revocation_and_receiver_changes_fail_at_final_admission(self):
+        envelope, target, permission = self.case_envelope()
+        permission["expiresAt"] = time.time() - 1
+        target.write_text(json.dumps(permission))
+        with self.assertRaises(Forbidden):
+            self.execute(envelope)
+        envelope, target, permission = self.case_envelope()
+        Service.before_final = lambda: target.unlink()
+        with self.assertRaises((Forbidden, ValueError)):
+            self.execute(envelope)
+        Service.before_final = None
+        envelope, target, permission = self.case_envelope()
+        def change_receiver():
+            self.policy["binding"] = "another binding"
+            self.write_policy()
+        Service.before_final = change_receiver
+        with self.assertRaises(Forbidden):
+            self.execute(envelope)
+    def test_case_permission_cannot_authorize_other_operations_or_insecure_policy_files(self):
+        for operation in ["request.create", "case.close", "case.plan", "request.execution"]:
+            envelope, target, permission = self.case_envelope(operation)
+            with self.assertRaises(Forbidden):
+                self.execute(envelope)
+        envelope, target, permission = self.case_envelope()
+        target.chmod(0o644)
+        with self.assertRaises(ValueError):
+            self.execute(envelope)
     def test_exact_activation_and_namespace_are_admitted(self):
         self.assertEqual(self.execute(self.envelope())["result"]["subject"], "hub-matrix-" + self.receiver)
     def test_revocation_inside_final_writer_check_rejects_already_signed_proof(self):

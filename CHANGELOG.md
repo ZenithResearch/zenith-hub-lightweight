@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Add explicit reviewed Request-to-Case conversion using the existing Service lifecycle — companies can establish an open Case before creating SOPs or provisioning Runtime and Frank, without broadening intake permissions.
+- Retain exact conversion commands, recovery state and ontology-backed Case receipts — lost acknowledgements and refresh must preserve one Case identity and the original Request revision.
+
 ### Changed
 - Align Settings with the compact task and check inspector — separate software, saved setup, health and use, keep complete evidence and exact identity controls, and avoid presenting optional execution setup as a blocker for receiving Requests.
 

@@ -115,3 +115,13 @@ test('Requests filters and drafts restore only into their original controller sc
  const saved={scope:'controller-one',selectedId:'request-one',filter:'inbox-one',draft:{...newInboxDraft,name:'Preserved request room'}};
  const storage={getItem:()=>JSON.stringify(saved)};assert.equal(readRequestsView(storage,'controller-one').selectedId,'request-one');assert.equal(readRequestsView(storage,'controller-one').draft.name,'Preserved request room');assert.equal(readRequestsView(storage,'controller-two').selectedId,'');assert.equal(readRequestsView(storage,'controller-two').draft.name,'Requests');
 });
+
+test('Case conversion is a separate reviewed action and rendering never accepts or dispatches',()=>{
+ const row={id:'local-request',inboxId:'inbox',inboxLabel:'Requests',state:'received',receivedAt:'2026-12-01T00:00:00Z',source:{sender:'@sender:example.test',roomId:'!r:example.test',uri:'https://matrix.to/#/room',at:1},command:{payload:{summary:'Quote',details:'Please quote'}},status:{request_state:'intake',request_version:1,checkedAt:'2026-12-01T00:00:00Z',case_id:null}};
+ const model={...empty(),records:[row]},p={...props(model),setup:false,selectedId:row.id};
+ const html=renderToStaticMarkup(React.createElement(RequestsWorkbench,p));assert.match(html,/Create a Case/);assert.match(html,/Why this request is suitable/);assert.match(html,/Acceptance decision/);assert.match(html,/Case obligation/);assert.match(html,/No SOP, Runtime or Frank is required/);assert.match(html,/disabled="">Review Case creation/);
+ const unknown={...row,caseAction:{id:'original',state:'unknown',caseId:'case-original',obligation:'<script>not executable</script>',completedSteps:2,totalSteps:3}};
+ const retry=renderToStaticMarkup(React.createElement(RequestsWorkbench,{...p,model:{...model,records:[unknown]}}));assert.match(retry,/Review original conversion/);assert.doesNotMatch(retry,/Case obligation|<script>/);
+ const review={id:'review',kind:'case',title:'Review Case creation',roomName:'Requests',endpoint:'https://matrix.example.test',userId:'@operator:example.test',deviceId:'DEVICE',authority:'Explicit local decision',applyLabel:'Accept and create Case',expiresAt:Date.now()+10000,permissions:['Create Case: <script>untrusted</script>'],excluded:['Execution']};
+ const reviewed=renderToStaticMarkup(React.createElement(RequestsWorkbench,{...p,model:{...model,review},openReviewId:'review'}));assert.match(reviewed,/Accept and create Case/);assert.match(reviewed,/&lt;script&gt;untrusted&lt;\/script&gt;/);assert.doesNotMatch(reviewed,/<script>/);
+});

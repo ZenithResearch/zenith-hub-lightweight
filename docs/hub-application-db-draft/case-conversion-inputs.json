@@ -1,0 +1,32 @@
+{
+  "schema": "zenith.hub-case-conversion-input-updates.v1",
+  "previousLedgerSha256": "76be1f6f4ea8b98734b33f60206a55da9ae82cd0c4cb22177c8bc7d160501f7d",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "073fa3c3b97e3039102bd11e280e9a872251cf9a5772e0fd7e9e1f33dc6c080d",
+        "sha256": "8c507b18af27d428c57082325e4b223e14a43e9186bf86e363b7ed7af148746a",
+        "reason": "Add explicit Request-to-Case review and immutable owner receipts without an SOP, execution prerequisite or a broader intake grant.",
+        "evidence": [
+          "docs/guided-setup/request-to-case.md",
+          "tests/requests/case-conversion.test.mjs",
+          "tests/requests/service_v2_test.py"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "073fa3c3b97e3039102bd11e280e9a872251cf9a5772e0fd7e9e1f33dc6c080d",
+        "sha256": "8c507b18af27d428c57082325e4b223e14a43e9186bf86e363b7ed7af148746a",
+        "reason": "Add explicit Request-to-Case review and immutable owner receipts without an SOP, execution prerequisite or a broader intake grant.",
+        "evidence": [
+          "docs/guided-setup/request-to-case.md",
+          "tests/requests/case-conversion.test.mjs",
+          "tests/requests/service_v2_test.py"
+        ]
+      }
+    ]
+  }
+}
