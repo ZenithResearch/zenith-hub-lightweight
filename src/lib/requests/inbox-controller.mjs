@@ -1,3 +1,4 @@
+import {createCaseActions,casePublicRow} from './case-actions.mjs';
 import {instanceLabel} from '../setup/display-label.mjs';
 /** Reviewed room-backed inboxes. Semantic objects, receiver authority and Matrix effects have separate owners. */
 import {readFile} from 'node:fs/promises';
@@ -40,9 +41,9 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
  const workers=new Map(),retryOffsets=new Map();
  // Bind reviews to the loaded controller and its on-disk serving/authority contracts.
  const driverDigest=async()=>sha256(stableJSON({controller:createInboxController.toString(),manifest:INBOX_MANIFEST_SHA256,
-  files:await Promise.all(['src/lib/requests/inbox-controller.mjs','src/lib/setup/matrix-controller.mjs','src/lib/setup/matrix-client.mjs','src/lib/matrix/conversations.mjs','src/lib/setup/network.mjs','src/lib/requests/controller.mjs','src/lib/requests/migration-backup.mjs','src/lib/requests/contracts.mjs','src/lib/requests/service.mjs','src/lib/requests/inbox-repository.mjs','src/lib/requests/documents.mjs','src/lib/requests/operations.mjs','src/lib/requests/rejections.mjs','src/lib/requests/encrypted-pending.mjs','src/lib/requests/operation-lock.mjs','profiles/request-intake/bridge.py','profiles/request-intake/receiver-lock.py','profiles/request-intake/software.py','profiles/request-intake/inboxes.manifest.json'].map(async file=>[file,sha256(await readFile(file))]))}));
+  files:await Promise.all(['src/lib/requests/inbox-controller.mjs','src/lib/setup/matrix-controller.mjs','src/lib/setup/matrix-client.mjs','src/lib/matrix/conversations.mjs','src/lib/setup/network.mjs','src/lib/requests/controller.mjs','src/lib/requests/migration-backup.mjs','src/lib/requests/contracts.mjs','src/lib/requests/service.mjs','src/lib/requests/inbox-repository.mjs','src/lib/requests/documents.mjs','src/lib/requests/operations.mjs','src/lib/requests/rejections.mjs','src/lib/requests/encrypted-pending.mjs','src/lib/requests/operation-lock.mjs','profiles/request-intake/bridge.py','profiles/request-intake/receiver-lock.py','profiles/request-intake/software.py','profiles/request-intake/inboxes.manifest.json','src/lib/requests/case-actions.mjs','src/lib/requests/case-conversion.mjs'].map(async file=>[file,sha256(await readFile(file))]))}));
 
- const mutating=new Set(['review-room','review-enable','apply-review','cancel-review','pause','pause-legacy','review-migration']);
+ const mutating=new Set(['review-case','review-case-retry','apply-case-review','cancel-case-review','review-room','review-enable','apply-review','cancel-review','pause','pause-legacy','review-migration']);
  const leaseCheck=()=>{if(mutationLease?.aborted)reject('intake_lock_lost',409);};
  async function locked(operation,fn){
   if(!mutating.has(operation))return fn();
@@ -76,14 +77,15 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
    const id=room.inboxRef.objectId,receiver=val(read,receiverKey(id)),health=val(read,healthKey(id)),view=val(read,inboxViewKey(id)),complete=receiver&&all(read,'requests:operation:').some(o=>o.kind==='enable'&&o.state==='complete'&&o.inboxId===id&&o.activationId===receiver.activationId);
    return {id,label:view?.label||room.roomName,roomId:room.roomId,roomName:room.roomName,serverLabel:new URL(room.endpoint).host,instanceId:receiver?.instanceId||room.instanceId,userId:receiver?.userId||'',deviceId:receiver?.deviceId||'',enabled:!!receiver?.enabled,encryptedPendingCount:encryptedWaiting.filter(row=>row.inboxRef.objectId===id).length,state:receiver?.enabled?(complete?(health?.state||'receiving'):'attention'):'paused',error:receiver?.enabled&&!complete?'intake_enable_incomplete':health?.error||null,hasPending:all(read,'requests:source:').some(c=>c.inboxRef.objectId===id&&c.state==='pending')};
   });
-  const claims=new Map(all(read,'requests:source:').map(c=>[c.recordId,c])),records=all(read,'requests:record:').map(record=>{const c=claims.get(record.id),inbox=inboxes.find(i=>i.id===c?.inboxRef.objectId);return {...record,inboxId:inbox?.id||'',inboxLabel:inbox?.label||'Previous intake'};}).sort((a,b)=>b.receivedAt.localeCompare(a.receivedAt));
-  return {schema:'zenith.hub-inboxes.v2',csrf,accounts,inboxes,records:records.slice(0,500),encryptedPending:encryptedWaiting.sort((a,b)=>b.observedAt.localeCompare(a.observedAt)).slice(0,100).map(row=>({inboxId:row.inboxRef.objectId,roomId:row.source.roomId,eventId:row.source.eventId,observedAt:row.observedAt,deviceId:row.operator.deviceId,waitingForOriginalOperator:!sameOperator(val(read,receiverKey(row.inboxRef.objectId))||{},row.operator)})),rejections:all(read,'requests:rejection:').sort((a,b)=>b.observedAt.localeCompare(a.observedAt)).slice(0,100).map(r=>({inboxId:r.inboxRef.objectId,roomId:r.source.roomId,eventId:r.source.eventId,reason:r.reason,observedAt:r.observedAt})),review:publicReview(currentReview(read)),legacy:legacy?{required:!migration||!inboxes.some(i=>i.id===migration.inboxRef.objectId),enabled:legacy.enabled,roomName:legacy.roomName,recordCount:all(read,'requests:record:').filter(r=>r.id.split('-')[1]===legacy.id).length}:null,
+  const claims=new Map(all(read,'requests:source:').map(c=>[c.recordId,c])),records=all(read,'requests:record:').map(record=>{const c=claims.get(record.id),inbox=inboxes.find(i=>i.id===c?.inboxRef.objectId);return {...casePublicRow(read,record),inboxId:inbox?.id||'',inboxLabel:inbox?.label||'Previous intake'};}).sort((a,b)=>b.receivedAt.localeCompare(a.receivedAt));
+  return {schema:'zenith.hub-inboxes.v2',csrf,accounts,inboxes,records:records.slice(0,500),encryptedPending:encryptedWaiting.sort((a,b)=>b.observedAt.localeCompare(a.observedAt)).slice(0,100).map(row=>({inboxId:row.inboxRef.objectId,roomId:row.source.roomId,eventId:row.source.eventId,observedAt:row.observedAt,deviceId:row.operator.deviceId,waitingForOriginalOperator:!sameOperator(val(read,receiverKey(row.inboxRef.objectId))||{},row.operator)})),rejections:all(read,'requests:rejection:').sort((a,b)=>b.observedAt.localeCompare(a.observedAt)).slice(0,100).map(r=>({inboxId:r.inboxRef.objectId,roomId:r.source.roomId,eventId:r.source.eventId,reason:r.reason,observedAt:r.observedAt})),review:publicReview(currentReview(read)),caseReview:publicReview(val(read,'requests:case-review')),legacy:legacy?{required:!migration||!inboxes.some(i=>i.id===migration.inboxRef.objectId),enabled:legacy.enabled,roomName:legacy.roomName,recordCount:all(read,'requests:record:').filter(r=>r.id.split('-')[1]===legacy.id).length}:null,
    operations:all(read,'requests:operation:').slice(-40).map(({id,kind,state,error,roomId,inboxId,instanceId,label})=>({id,kind,state:all(read,'requests:operation:').some(o=>o.state==='complete'&&o.recoveryOperationId===id)?'recovered':state==='applying'?'unknown':state,...(error?{error}:{}),...(roomId?{roomId}:{}),...(all(read,'requests:operation:').find(o=>o.state==='complete'&&o.recoveryOperationId===id)?{recoveredBy:all(read,'requests:operation:').find(o=>o.state==='complete'&&o.recoveryOperationId===id).id}:{}),inboxId,instanceId,label})),hasMore:records.length>500,...(result?{result}:{})};
  }
  async function saveReview(plan){
   plan={...plan,implementationDigest:await driverDigest()};
-  const repo=await repository();await repo.update((read,c)=>{leaseCheck();c.document('requests:inbox-review','application',plan);});return {review:publicReview(plan)};
+  const isCase=plan.kind==='case',repo=await repository();await repo.update((read,c)=>{leaseCheck();c.document(isCase?'requests:case-review':'requests:inbox-review','application',plan);});return isCase?{caseReview:publicReview(plan)}:{review:publicReview(plan)};
  }
+ const cases=createCaseActions({repository,service,clock,saveReview,leaseCheck});
  const reviewBase=(kind,room)=>({id:randomUUID(),kind,roomName:room.name,endpoint:room.endpoint,userId:room.userId,deviceId:room.deviceId,expiresAt:clock()+300000,authority:'Owner-approved Hub receiver. Matrix sender identity is source attribution, not Service authority.'});
  async function reserve(plan,extra={}){
   leaseCheck();
@@ -304,6 +306,14 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
   async post(r,body){admit(r,true);check(body,body?.schema==='zenith.hub-inbox-action.v2','intake_invalid_action',400);return serial(()=>locked(body.operation,async()=>{
    const repo=await repository();
    if(body.operation==='rooms'){closed(body,['schema','operation','instanceId']);check(body,typeof body.instanceId==='string','intake_invalid_action',400);const room=await inspect(body.instanceId,undefined,{rooms:true});return {rooms:room.rooms,complete:room.complete};}
+   if(body.operation==='review-case'||body.operation==='review-case-retry')return cases.review(body,body.operation==='review-case-retry');
+   if(body.operation==='apply-case-review'||body.operation==='cancel-case-review'){
+    closed(body,['schema','operation','reviewId']);const read=await repo.read(),plan=val(read,'requests:case-review');
+    check(plan,plan?.kind==='case'&&!plan.retired&&plan.id===body.reviewId&&plan.expiresAt>clock(),'intake_case_review_expired',409);
+    if(body.operation==='cancel-case-review'){await repo.update((read,c)=>{leaseCheck();if(val(read,'requests:case-review')?.id===plan.id)c.document('requests:case-review','application',{retired:true});});return snapshot();}
+    check(plan,plan.implementationDigest===await driverDigest(),'intake_review_implementation_changed',409);
+    await cases.apply(plan);return snapshot({inboxId:plan.inboxId,kind:'case'});
+   }
    if(body.operation==='review-room'){
     closed(body,['schema','operation','instanceId','mode','name','roomId','encrypted'],['recoveryOperationId']);check(body,['create','reuse'].includes(body.mode)&&validName(body.name)&&typeof body.instanceId==='string'&&typeof body.encrypted==='boolean'&&(body.mode==='create'?body.roomId==='':canonicalRoom(body.roomId)),'intake_invalid_action',400);
     const read=await repo.read(),legacy=val(read,'requests:receiver'),migration=val(read,'requests:legacy-migration');check(read,!legacy||migration,'intake_migration_required',409);

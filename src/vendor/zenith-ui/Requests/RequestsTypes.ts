@@ -34,12 +34,13 @@ export type RequestRow = {
   source: {sender: string; roomId: string; uri: string; at: number};
   command: {payload: {summary: string; details: string}};
   objectVersion?: {objectId: string; objectRevision: number};
+  caseAction?: {id: string; state: string; caseId: string; obligation: string; completedSteps: number; totalSteps: number; objectVersion?: {objectId: string; objectRevision: number}};
   status?: {request_state: string; request_version: number; checkedAt: string; case_id: string | null};
 };
 
 export type IntakeReview = {
   id: string;
-  kind: "room" | "enable" | "migration";
+  kind: "room" | "enable" | "migration" | "case";
   title: string;
   roomName: string;
   endpoint: string;
@@ -77,6 +78,7 @@ export type RequestsModel = {
   inboxes: RoomInbox[];
   records: RequestRow[];
   review: IntakeReview | null;
+  caseReview?: IntakeReview | null;
   legacy: {required: boolean; enabled: boolean; roomName: string; recordCount: number} | null;
   operations: InboxOperation[];
   hasMore: boolean;
@@ -99,9 +101,11 @@ export const newInboxDraft: InboxDraft = {
 };
 
 export type InboxAction =
+  | {operation: "review-case"; id: string; qualification: string; acceptance: string; obligation: string}
+  | {operation: "review-case-retry"; id: string}
   | {operation: "review-room"; instanceId: string; mode: "create" | "reuse"; name: string; roomId: string; encrypted: boolean; recoveryOperationId?: string}
   | {operation: "review-enable"; inboxId: string; instanceId: string; includeOwnMessages: boolean}
-  | {operation: "apply-review" | "cancel-review"; reviewId: string}
+  | {operation: "apply-review" | "cancel-review" | "apply-case-review" | "cancel-case-review"; reviewId: string}
   | {operation: "pause" | "check"; inboxId: string}
   | {operation: "request-state"; id: string}
   | {operation: "pause-legacy" | "review-migration"};
@@ -112,6 +116,10 @@ export type RoomOptions = {instanceId: string; rooms: JoinedRoom[]; complete: bo
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const texts = (row: Record<string, unknown>, fields: string[]) => fields.every(field => typeof row[field] === "string");
 const reviewSoftware = (value: unknown) => value === undefined || object(value) && texts(value, ["source", "destination"]) && typeof value.reuse === "boolean" && typeof value.downloadBytes === "number" && Number.isFinite(value.downloadBytes) && value.downloadBytes >= 0 && typeof value.requiredFreeBytes === "number" && Number.isFinite(value.requiredFreeBytes) && value.requiredFreeBytes >= 0;
+const caseAction = (v: unknown) => v === undefined || object(v) && texts(v,["id","state","caseId","obligation"])
+ && ["applying","unknown","complete"].includes(String(v.state)) && Number.isSafeInteger(v.completedSteps) && Number(v.completedSteps) >= 0
+ && Number.isSafeInteger(v.totalSteps) && Number(v.totalSteps) >= 1 && Number(v.totalSteps) <= 3 && Number(v.completedSteps) <= Number(v.totalSteps)
+ && (v.state === "complete" ? Number(v.completedSteps) === Number(v.totalSteps) && object(v.objectVersion) && texts(v.objectVersion,["objectId"]) && v.objectVersion.objectRevision === 1 : v.objectVersion === undefined);
 const requestStatus = (value: unknown) => value === undefined || object(value) && texts(value, ["request_state", "checkedAt"]) && Number.isSafeInteger(value.request_version) && (value.case_id === null || typeof value.case_id === "string");
 const list = (value: unknown, check: (row: Record<string, unknown>) => boolean) => Array.isArray(value) && value.every(row => object(row) && check(row));
 /** A saved v1 model or partial response cannot become an actionable v2 view. */
@@ -121,10 +129,11 @@ export function isRequestsModel(value: unknown): value is RequestsModel {
     && (value.encryptedPending === undefined || list(value.encryptedPending, r => texts(r, ["inboxId", "roomId", "eventId", "observedAt", "deviceId"]) && typeof r.waitingForOriginalOperator === "boolean"))
     && list(value.accounts, a => texts(a, ["instanceId", "userId", "deviceId", "label", "endpoint"]) && typeof a.canReceiveEncrypted === "boolean")
     && list(value.inboxes, i => texts(i, ["id", "label", "roomId", "roomName", "serverLabel", "instanceId", "userId", "deviceId", "state"]) && typeof i.enabled === "boolean" && typeof i.hasPending === "boolean" && (i.encryptedPendingCount === undefined || Number.isSafeInteger(i.encryptedPendingCount) && Number(i.encryptedPendingCount) >= 0) && (i.error === null || typeof i.error === "string"))
-    && list(value.records, r => texts(r, ["id", "inboxId", "inboxLabel", "state", "receivedAt"]) && object(r.source) && texts(r.source, ["sender", "roomId", "uri"]) && typeof r.source.at === "number" && object(r.command) && object(r.command.payload) && texts(r.command.payload, ["summary", "details"]) && requestStatus(r.status))
+    && list(value.records, r => texts(r, ["id", "inboxId", "inboxLabel", "state", "receivedAt"]) && object(r.source) && texts(r.source, ["sender", "roomId", "uri"]) && typeof r.source.at === "number" && object(r.command) && object(r.command.payload) && texts(r.command.payload, ["summary", "details"]) && requestStatus(r.status) && caseAction(r.caseAction))
     && list(value.operations, o => texts(o, ["id", "kind", "state", "instanceId", "label"]))
     && (value.legacy === null || object(value.legacy) && typeof value.legacy.required === "boolean" && typeof value.legacy.enabled === "boolean" && typeof value.legacy.recordCount === "number" && typeof value.legacy.roomName === "string")
     && (value.review === null || object(value.review) && texts(value.review, ["id", "kind", "title", "roomName", "endpoint", "userId", "deviceId", "authority", "applyLabel"]) && ["room", "enable", "migration"].includes(String(value.review.kind)) && typeof value.review.expiresAt === "number" && Number.isFinite(value.review.expiresAt) && Array.isArray(value.review.permissions) && value.review.permissions.every(v => typeof v === "string") && Array.isArray(value.review.excluded) && value.review.excluded.every(v => typeof v === "string") && reviewSoftware(value.review.software))
+    && (value.caseReview === undefined || value.caseReview === null || object(value.caseReview) && value.caseReview.kind === "case" && texts(value.caseReview,["id","title","roomName","endpoint","userId","deviceId","authority","applyLabel"]) && typeof value.caseReview.expiresAt === "number" && Number.isFinite(value.caseReview.expiresAt) && Array.isArray(value.caseReview.permissions) && value.caseReview.permissions.every(v=>typeof v === "string") && Array.isArray(value.caseReview.excluded) && value.caseReview.excluded.every(v=>typeof v === "string"))
     && typeof value.hasMore === "boolean";
 }
 
@@ -140,6 +149,12 @@ export function operatingAccount(model: RequestsModel, draft: InboxDraft) {
 }
 
 const messages: Record<string, string> = {
+  intake_case_evidence_required: "Enter the qualification, acceptance decision and Case obligation before reviewing.",
+  intake_case_not_convertible: "This Request cannot be converted in its current Service state. Check its current state.",
+  intake_case_recovery_required: "A conversion is already retained. Review the original conversion to reconcile its outcome.",
+  intake_case_binding_changed: "The Service receiver changed. The retained conversion cannot be applied to another identity.",
+  intake_case_outcome_unknown: "The conversion outcome is uncertain. Review the original conversion; do not create another Case.",
+  intake_case_review_expired: "This Case review expired. Review the original conversion again.",
   matrix_account_timed_out: "The homeserver did not answer the account check in time. Your saved sign-in is retained. Try the review again once the server is responding.",
   intake_busy: "Another intake update is finishing. Refresh status before trying again.",
   intake_review_implementation_changed: "The Hub was updated after this review. Review your choices again.",
