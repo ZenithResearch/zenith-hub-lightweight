@@ -1,0 +1,32 @@
+{
+  "schema": "zenith.hub-brand-refresh-input-updates.v1",
+  "previousLedgerSha256": "ca657554214e52292c218d4cb0bf3dbb89862d1b53488ed8da8a57c2dbe4cdc9",
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "b7e80d802290094d9a006be19d068096aa4ec61d5c64fc3c6130fac80cfd22bb",
+        "sha256": "073fa3c3b97e3039102bd11e280e9a872251cf9a5772e0fd7e9e1f33dc6c080d",
+        "reason": "Reuse the committed shared Zenith symbol and centered refresh presentation without changing navigation, callbacks, stored contracts or authority.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/requests/security-ui.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "profiles/source-provenance.json",
+        "previousSha256": "b7e80d802290094d9a006be19d068096aa4ec61d5c64fc3c6130fac80cfd22bb",
+        "sha256": "073fa3c3b97e3039102bd11e280e9a872251cf9a5772e0fd7e9e1f33dc6c080d",
+        "reason": "Reuse the committed shared Zenith symbol and centered refresh presentation without changing navigation, callbacks, stored contracts or authority.",
+        "evidence": [
+          "docs/guided-setup/settings-inspector.md",
+          "tests/requests/security-ui.test.mjs",
+          "tests/hub/configuration-inspector-ui.test.mjs"
+        ]
+      }
+    ]
+  }
+}
