@@ -5,9 +5,9 @@ Active goal: implement the R1–R6 resolution plan completely. Started 2 Decembe
 
 ## Organization and source baseline
 
-Parent chat belongs in the existing **Light Hub and Service Broker** project.
-The user completed its required sidebar move. Subagents are repository-scoped
-subtasks of this chat, not competing user-owned chats.
+The original consolidation ran in the **Light Hub and Service Broker** project.
+The current implementation continues in the user's projectless chat with
+repository-scoped subtasks and one integrator for saved installation changes.
 
 | Workstream | Checkout / branch | Responsibility |
 | --- | --- | --- |
@@ -43,6 +43,11 @@ Existing release-policy approval does not become authority for Matrix senders.
 | R5/R6 graph/semantic bindings | Owner implementation and read composition integrated | Service `cf1f95b` / `8e44986` retain exact typed objects and mappings. Hub separates Service-retained topology from optional current Runtime observations |
 | Anima execution qualification | Pending | Actual seat/subskill/adapter coverage and reviewed synthetic version; production forwarding stays disabled |
 | Saved-root cutover / live acceptance | Complete | Both sealed activation reviews and the separate resume review applied. Verified the saved Case and a successful poll by the original receiver |
+| Procedure source and publication | Runtime source and CLI composition qualified in disposable stores | Runtime `1eef7a4` and `219d048` preserve immutable original files, recovery and pinned Frank composition. Native Procedure issuance is pending |
+| Generated proposals | Service and Frank exact paired source tested | Service `0f447e1` and Frank `2199c6a` retain owner-verified Procedure provenance and authored support pairs. Production guarded Service v2 issuance and Anima qualification remain pending |
+| Native Runtime observations | Matched disposable signed reads verified | secS `04726037` and Wallet `20498bf`, with 14 receiver checks on each of two verifier pins. Reviewed owner renewal and installed rollout are separate gates |
+| Native Service read visibility | Source composition and focused checks passed | Service `4e3e1f9` scopes visibility to the verified subject and exact Store, epoch and activation. Qualified Service v2 proof issuance is pending |
+| Initial release host | Disposable generated-proposal rehearsal passed | Explicit Apply retained one Service release and outbox entry. Original-result read recovered the exact release after a simulated lost reply. Provisioned proposal discovery and mutation authority remain open |
 
 ## Verified implementation checks
 
