@@ -42,7 +42,7 @@ Existing release-policy approval does not become authority for Matrix senders.
 | R3/R4 guarded decisions | Service owner implementation committed; Hub controls/qualification pending | Service `64c0dfa` plus follow-ups implement guarded lanes, initial release, replacement and exact recovery. No new live release controls are exposed |
 | R5/R6 graph/semantic bindings | Owner implementation and read composition integrated | Service `cf1f95b` / `8e44986` retain exact typed objects and mappings. Hub separates Service-retained topology from optional current Runtime observations |
 | Anima execution qualification | Pending | Actual seat/subskill/adapter coverage and reviewed synthetic version; production forwarding stays disabled |
-| Saved-root cutover / live acceptance | Saved source accepted; receiver resume pending | Both sealed activation reviews applied. Verified the saved Case and continuity of the paused receiver |
+| Saved-root cutover / live acceptance | Complete | Both sealed activation reviews and the separate resume review applied. Verified the saved Case and a successful poll by the original receiver |
 
 ## Verified implementation checks
 
@@ -107,8 +107,10 @@ The saved intake Cases source and its namespace-scoped reader are active after
 reviewed backup, identity and compatible receiver cutover. Browser qualification
 verified the original Case, linked Request, owner activity, unplanned state and
 selection after navigation and reload. An authorized empty result and simulated
-denied and unavailable responses displayed distinctly. The original Requests
-receiver remains paused pending a fresh, separately approved resume review.
+denied and unavailable responses displayed distinctly. The separate reviewed
+resume preserved the receiver namespace, first resumed cursor, room, account,
+device and key, and completed a fresh poll. Both original Requests and the
+original open Case remained present, with zero plan revisions or outbox entries.
 
 The reviewed backup CLI for current v2 intake passes 44 related checks plus a
 focused schema5-completeness check. It derives paused receivers, captures complete

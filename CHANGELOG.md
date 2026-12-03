@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Record verified saved intake resume — preserve acceptance evidence for the original receiver, initial cursor, current policy and first successful poll.
+
 ### Fixed
 - Stream verification of reviewed SQLite snapshots — existing Hub databases can exceed the small-file limit used for private JSON and receipt files.
 
