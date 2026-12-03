@@ -54,6 +54,15 @@ Established user decisions for later delivery:
   key stores, wallet/keys and data. Keep Devgraph untouched and production website
   forwarding disabled.
 
+Later founder-authored intake fixture (planning handoff, 3 December): community
+signup is a Request to join Zenith through website intake, tracked in
+[Hub #25](https://github.com/ZenithResearch/zenith-hub-lightweight/issues/25).
+The team will write its test SOP; the planned Frank authoring role will produce
+and save its reviewed DAG through the Hub. No such SOP or qualified planner is
+assumed today. The earlier waitlist database/Resources API direction is withdrawn.
+This handoff authorizes no activation, applicant-data transfer or automatic
+execution and does not interrupt the current Cases implementation.
+
 ## 2. Current source and ownership boundaries
 
 Inspected local sources are a mixed-age stack. Cached upstream refs are not a

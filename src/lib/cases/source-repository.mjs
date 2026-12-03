@@ -2,7 +2,7 @@
 import {ApplicationCompiler} from '../application/compiler.mjs';
 import {stableJSON} from '../objects/bundle.mjs';
 import {reject} from '../objects/registry.mjs';
-import {caseSourceKey,validateCaseSource} from './sources.mjs';
+import {caseSourceKey,validateCaseSource,caseSourceTransitionKey,validateCaseSourceTransition} from './sources.mjs';
 export class CaseSourceRepository{
  constructor(app){this.app=app;}
  async read(){
@@ -41,6 +41,16 @@ export class CaseSourceRepository{
    if(old.revision!==expectedRevision)reject('case_source_changed',409);
    const value=validateCaseSource({...old.value,...(label!==undefined?{label}:{}),...(readerRef!==undefined?{readerRef}:{}),...(retired!==undefined?{retired}:{})});
    compiler.document(key,'application',value);return structuredClone(value);
+  });
+ }
+ async reconcile(transition,{guard}={}){
+  validateCaseSourceTransition(transition);
+  return this.update(async(read,compiler)=>{
+   if(guard)await guard(read);
+   const key=caseSourceKey(transition.workspaceId,transition.sourceKey),record=read.state.documents.find(d=>d.key===key),edgeKey=caseSourceTransitionKey(transition.id),existing=read.state.documents.find(d=>d.key===edgeKey);
+   if(existing){if(stableJSON(existing.value)!==stableJSON(transition))reject('case_source_transition_conflict',409);return structuredClone(existing.value.after);}
+   if(read.state.repositoryId!==transition.workspaceId||!record||record.revision!==transition.sourceRevision||stableJSON(record.value)!==stableJSON(transition.before))reject('case_source_changed',409);
+   compiler.document(edgeKey,'application',structuredClone(transition));compiler.document(key,'application',structuredClone(transition.after));return structuredClone(transition.after);
   });
  }
 }

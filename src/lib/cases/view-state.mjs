@@ -23,3 +23,11 @@ export function selectCaseSource(view,sourceKey){
  if(!valid(view)||!source(sourceKey))throw Error('invalid_case_view');
  return view.sourceKey===sourceKey?structuredClone(view):{...view,sourceKey,selectedCaseId:'',section:'overview'};
 }
+export function restoreCasesView(saved,{sourceKey='',caseId:requestedCase='',defaultSourceKey=''}={}){
+ if(!valid(saved)||!source(sourceKey)||!source(defaultSourceKey)||!caseId(requestedCase))throw Error('invalid_case_view');
+ const selectedSource=sourceKey||saved.sourceKey||defaultSourceKey;
+ // An explicit source-only route requests its directory, never a saved Case
+ // from that source or another source with an equal native ID.
+ const selectedCase=requestedCase||(!sourceKey&&saved.sourceKey===selectedSource?saved.selectedCaseId:'');
+ return {...saved,sourceKey:selectedSource,selectedCaseId:selectedCase,section:selectedSource===saved.sourceKey&&selectedCase===saved.selectedCaseId?saved.section:'overview'};
+}

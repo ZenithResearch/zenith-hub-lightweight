@@ -5,11 +5,18 @@ import {publicCaseSource,validateCaseSource} from './sources.mjs';
 import {caseViewScope} from './view-cache.mjs';
 const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._-]{0,127}$/.test(v);
 const closed=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
-const operations=new Set(['case.list','case.inspect','case.activity','request.inspect']);
+const guardedPayloads={'case.handling.inspect':null,'case.object.read':'ref','case.plan.inspect':'plan_id','case.release.inspect':'release_id','case.replacement.inspect':'intent_id','case.execution-map.inspect':'map_ref','case.execution-map.list':'map_list'};
+const operations=new Set(['case.list','case.inspect','case.activity','request.inspect',...Object.keys(guardedPayloads)]);
 function query(value){
  if(!closed(value,['sourceKey','operation','resourceId','payload'])||typeof value.sourceKey!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(value.sourceKey)||!operations.has(value.operation))reject('invalid_case_read',400);
  if(value.operation==='case.list'){
   if(value.resourceId!==null||!closed(value.payload,['limit','cursor','state'])||!Number.isSafeInteger(value.payload.limit)||value.payload.limit<1||value.payload.limit>100||(value.payload.cursor!==null&&(typeof value.payload.cursor!=='string'||!value.payload.cursor.length||value.payload.cursor.length>8192))||(value.payload.state!==null&&!['open','planned','closed'].includes(value.payload.state)))reject('invalid_case_read',400);
+ }else if(Object.hasOwn(guardedPayloads,value.operation)){
+  const key=guardedPayloads[value.operation];
+  if(!id(value.resourceId))reject('invalid_case_read',400);
+  if(key==='map_list'){
+   if(!closed(value.payload,['plan_ref','limit','cursor'])||!Number.isSafeInteger(value.payload.limit)||value.payload.limit<1||value.payload.limit>100||value.payload.cursor!==null&&(typeof value.payload.cursor!=='string'||value.payload.cursor.length>8192)||!value.payload.plan_ref||typeof value.payload.plan_ref!=='object')reject('invalid_case_read',400);
+  }else if(!closed(value.payload,key?[key]:[])||key&&!['ref','map_ref'].includes(key)&&!id(value.payload[key])||['ref','map_ref'].includes(key)&&(!value.payload[key]||typeof value.payload[key]!=='object'||Array.isArray(value.payload[key])))reject('invalid_case_read',400);
  }else if(!id(value.resourceId)||(value.operation==='case.activity'?!closed(value.payload,['limit','cursor'])||!Number.isSafeInteger(value.payload.limit)||value.payload.limit<1||value.payload.limit>100||(value.payload.cursor!==null&&(typeof value.payload.cursor!=='string'||!value.payload.cursor.length||value.payload.cursor.length>8192)):!closed(value.payload,[])))reject('invalid_case_read',400);
  return structuredClone(value);
 }

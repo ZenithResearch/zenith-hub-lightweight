@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {privateDirectory} from '../setup/state.mjs';
 const error=code=>Object.assign(Error(code),{code,status:409});
-export async function withIntakeLock({root,env=process.env},fn){
+export async function withIntakeLock({root,env=process.env,allowCutoverRecovery=false},fn){
  if(typeof fn!=='function')throw error('intake_lock_invalid_callback');
  await privateDirectory(root);const directory=path.join(root,'request-intake');await privateDirectory(directory);
  const helper=path.resolve('profiles/request-intake/receiver-lock.py');
@@ -44,6 +44,7 @@ export async function withIntakeLock({root,env=process.env},fn){
  }
  try{
   await started;if(loss||exited)throw loss||error('intake_lock_lost');
+  if(!allowCutoverRecovery){try{await fs.lstat(path.join(directory,'receiver-cutover-pending.json'));throw error('intake_cutover_recovery_required');}catch(e){if(e.code!=='ENOENT')throw e;}}
   let result;
   // A signal permits cooperative fencing. Arbitrary JS callbacks cannot be forcibly rolled back.
   try{result=await fn(abort.signal);}catch(cause){throw loss||cause;}

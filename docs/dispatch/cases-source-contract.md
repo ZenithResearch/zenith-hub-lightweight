@@ -18,9 +18,26 @@ rejected, even with another endpoint. Retirement retains historical bindings.
 
 Registration is an explicit server operation. GET/navigation does not register,
 migrate, scan software, acquire permission or modify a Case. Immutable identity
-fields cannot be changed through a raw application batch. Reviewed move/restore
-reconciliation remains a separate contract before saved-root cutover; callers
-cannot silently relabel a dataset replacement as the same observation.
+fields cannot be changed through a raw application batch. The explicit
+[move/restore reconciliation](../guided-setup/case-source-reconciliation.md)
+retains the same source key and adds a validated immutable transition in the same
+commit as the new binding. It requires an installed-owner inspection of the exact
+already-activated transition and an immutable private verification receipt.
+Callers cannot silently relabel a dataset replacement as the same observation.
+
+The separate closed `zenith.hub-case-source-transition.v1` record contains exactly
+`schema`, `id`, `workspaceId`, `sourceKey`, `sourceRevision`, `operation`, `before`,
+`after`, `owner`, `evidenceSha256` and `preparedAt`. `before`/`after` retain the
+complete v1 source snapshots; `sourceRevision` names the exact predecessor.
+`owner` contains only `planId`, `planSha256` and `inspectionSha256`. The installed
+owner's closed `owner.identity-transition-inspection.v1` read supplies the
+validated before/after metadata and plan/journal/lineage/activation digests.
+`evidenceSha256` binds the full immutable private receipt, including exact
+publication byte hashes and captured file identities. Review self-hashes bind
+content but do not establish provenance; trusted installed-owner readback and the
+private receipt boundary are required. This is local verification, not a signed
+remote attestation. No path, policy, key or new ontology type is added to the
+public Case-source directory. Earlier snapshots without transitions are unchanged.
 
 Read composition accepts only `case.list`, `case.inspect`, `case.activity` and
 `request.inspect`, bounded payloads and a configured source key. It accepts no

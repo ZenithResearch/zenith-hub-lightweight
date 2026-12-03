@@ -3,11 +3,21 @@
 ## [Unreleased]
 
 ### Added
+- Add explicit reviewed backups for current Request inboxes with consistent snapshots and exact recovery — the legacy-only backup path cannot prepare a complete rollback for native Case inspection, and read-only planning must preserve closed SQLite source files.
+- Add explicitly reviewed Case-source move/restore reconciliation with owner readback, immutable lineage and final file/permission fencing — supported dataset transitions must preserve historical identity without automatic adoption, stale authority or broader read grants.
+- Add lazy complete CasePlan inspection with bounded, revision-bound chunks — operators must be able to inspect every retained field without rendering partial content or reusing another Case's access scope.
+- Distinguish Service-retained executable topology from optional live Runtime observations — an offline Runtime must not hide reviewed mappings or imply current execution, delivery or accepted review evidence.
+- Add reviewed receiver software and owner cutover — preserve intake identity across owner promotion without reviving legacy writers or expanding Case read authority.
+- Add explicit reviewed Case reader preparation, immutable package proof and separate source/read scopes — saved data and installation provenance must be verified before an operator enables inspection, with no setup effects on navigation.
+- Compose bounded retained Case-plan graphs, full node inspection and activity continuation from authorized owner reads — preserve exact historical evidence and declared Entity/Matrix responsibility without inferring review acceptance or execution mappings.
+- Add a store-scoped Cases page and separately admitted local reader — companies need current Case inspection without requiring Runtime, Frank or a Matrix receipt, while source registration and access remain explicit.
+- Package the offline Cases schema closure and native read bridge with standalone builds — a successful development import must also work in the installed application without remote schema fetching.
 - Add closed owner identity decoding, a local read-only Cases transport and workspace-scoped navigation preferences — the browser must establish the admitted dataset before showing cached content and retain navigation without storing private Case snapshots.
 - Add a pre-hydration-scoped Cases display cache with access-failure invalidation — late responses, dataset restores and authority changes must not revive private observations from another scope.
 - Add a validated Case-source directory and narrow read composition with post-read reauthorization — connections and receipt indexes must not silently grant store-wide access or return content after revocation.
 
 ### Changed
+- Count native pipe output in UTF-8 bytes and allow a separate bounded Case-reader budget — valid large retained plans must remain readable while ordinary intake keeps its existing output limit.
 - Model graph assignments and reviews as Entity-recipient work with SOP-owned Matrix routing — people and agents share the same dispatch contract, and local subagents are only one delivery adapter.
 
 ### Added
@@ -21,6 +31,7 @@
 - Record the reviewed synthetic website Request-to-Case walkthrough and isolated recovery qualification — an open unplanned Case must be demonstrable without SOPs, Runtime or Frank and remain linked after refresh.
 
 ### Fixed
+- Include the raw filesystem-witness implementation in standalone packages — inspection fingerprints read those exact source bytes and must not fail when the compiled application is launched outside the repository.
 - Separate Case review storage, response fields and apply/cancel actions from intake reviews — older cached clients must retain their inbox, and a Case decision must not replace an independent room setup review.
 
 ### Fixed

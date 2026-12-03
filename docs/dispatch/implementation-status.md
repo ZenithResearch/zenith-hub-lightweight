@@ -34,34 +34,114 @@ Existing release-policy approval does not become authority for Matrix senders.
 
 | Gate | State | Evidence / next requirement |
 | --- | --- | --- |
-| D0/R1–R6 design review | Passed baseline plus explicit recipient amendment | Resolution review; no implementation qualification implied |
-| R1 Service identity | In progress | Owner workstream; saved-data migration remains unapplied |
-| R2 owner reads/source directory | In progress | Hub directory/read-composition foundations tested; owner wire contract and live grant/cutover pending |
-| Shared Cases UI | In progress | Library-first commit required before dependent Hub commit |
-| Runtime identity/retirement/effect settlement | In progress | Owner workstream; no live activation |
-| R3/R4 guarded release/policy lanes | Pending dependent contracts | No new release controls exposed |
-| R5/R6 graph/semantic bindings | Pending dependent contracts | Entity/Matrix clarification included |
-| Anima execution qualification | Pending | Real seat/subskill/adapter coverage; production forwarding stays disabled |
-| Saved-root cutover / live acceptance | Pending | Concrete backup/migration/grant review after disposable qualification |
+| D0/R1–R6 design review | Passed with explicit recipient amendment | Resolution review is a design baseline, not live qualification |
+| R1 Service identity | Owner and Hub reconciliation implemented; saved setup pending | Service `ab29685` adds read-only completed-transition inspection. Hub lineage and same-scope readmission pass actual installed move/restore tests; saved-data rehearsal remains |
+| R2 owner reads/source directory | Native reader and compact Cases view integrated; live setup pending | Separate reviewed installation, identity, source and namespace-limited read permission. GET creates no setup or grants |
+| Shared Cases UI | Committed and imported | Zenith UI `2b82ac7`, `564d023`, `e0d3379`, `ebc77c0`, `2fb9955`: list, no-plan view, complete node/content inspection, graph and map selection |
+| Runtime identity/settlement/graph | Owner contracts committed; live adapter pending | Runtime `19c5bb3` includes identity, exact handoff/retirement and graph/run observations. No production native helper activation is claimed |
+| R3/R4 guarded decisions | Service owner implementation committed; Hub controls/qualification pending | Service `64c0dfa` plus follow-ups implement guarded lanes, initial release, replacement and exact recovery. No new live release controls are exposed |
+| R5/R6 graph/semantic bindings | Owner implementation and read composition integrated | Service `cf1f95b` / `8e44986` retain exact typed objects and mappings. Hub separates Service-retained topology from optional current Runtime observations |
+| Anima execution qualification | Pending | Actual seat/subskill/adapter coverage and reviewed synthetic version; production forwarding stays disabled |
+| Saved-root cutover / live acceptance | Pending | Concrete backup/identity/reader/receiver-cutover review after disposable qualification |
 
 ## Verified implementation checks
 
-- `node24 --test tests/cases/*.test.mjs`: 30 passed across cache, directory,
-  identity decoder, read transport, navigation preferences and
-  read composition. Tests cover scope
-  establishment before hydration, each identity dimension, forbidden invalidation,
-  late completions, bounded stale retention, mutation isolation and size/LRU bounds.
-  The directory tests use real disposable Hub repositories and verify restart,
-  identity/duplicate rejection and revision CAS. Read-composition tests cover
-  equal IDs across sources, denied access and revocation/restore during an
-  in-flight response. These are not complete Cases UI or owner qualification.
-- Hub TypeScript `tsc --noEmit`: passed at this foundation checkpoint. A Cases
-  route/shared UI import and native adapter still require dependent owner/UI work.
-- `node24 --test --test-concurrency=2 tests/application/database.test.mjs
-  tests/requests/case-conversion.test.mjs tests/objects/read-cache.test.mjs`:
-  42 passed. Existing setup projections, immutable conversion receipts, lost-ACK
-  recovery and validated repository caching remain covered.
+- The Hub Cases suite passes 114 checks with 13 installed-package scenarios skipped
+  in that run. A focused regression also passes for expired/changed
+  execution-map cursors: the browser receives a resettable continuation failure
+  and can read the first page again. Tests cover scope admission, post-read
+  reauthorization, source selection, visibility-bound cursors, cache invalidation,
+  handling/executable graph associations, full node content and lazy chunk reads.
+- The complete Service owner suite at `ab29685` passes 407 tests with ten optional
+  checks skipped. The strict Ajv2020 consumer compiles all five v2 wire schemas
+  and validates actual retained producer fixtures plus malformed map negatives.
+  Nested wire-resource IDs are made portable without rewriting immutable semantic
+  definition files. An absent/incompatible optional Runtime SDK rejects execution-
+  map setup before any plan, backup or extension write.
+- Runtime owner graph/identity focused qualification passes 58 checks. The full
+  producer result is 254 checks with 21 optional native checks skipped; this does
+  not qualify production native helper operation mappings or grants.
+- Shared UI build, provenance and all 42 Case component tests pass. The complete
+  content fixture checks all 200 original JSON leaves and types. Host accumulation
+  checks contiguous chunks, exact scope/Case/plan/full-reference association,
+  Unicode byte counts, size bounds, resets and late completions. No partial body
+  becomes a completed plan and no private body is stored in browser preferences.
+- One real installed R5 qualification passes with zero skips using the committed
+  Service `8e44986` and Runtime `19c5bb3` wheel closure. It verifies explicit SDK/
+  extension admission, map list/inspect, two-page discovery, tampered-reference
+  rejection and a 2,349,040-byte native response preserving Unicode exactly. The
+  normal 2-MiB pipe rejects that response; the private Case reader's bounded 8-MiB
+  pipe succeeds. No Runtime daemon runs. Build provenance remains unattested.
+  The large proposal was published through the trusted owner artifact API; the
+  existing public mutation ingress remains limited to 64 KiB.
+- Two real installed source-reconciliation tests pass with zero skips at Service
+  `ab29685`. Supported owner move/restore preserves two canonical Cases and their
+  IRIs, rejects old reader authority and rejects a pre-restore cursor. The original
+  permission-substitution probe was rerun independently: final admission rejects
+  it and leaves the source unchanged. Complete private receipts are hash-bound in
+  immutable transition records and included in supported backups.
+- All ten installed setup/recovery scenarios pass with zero skips at Service
+  `ab29685`, including actual offline installation, metadata/alias
+  promotion, schema5 semantic reads, empty configured/legacy intake, explicit
+  never-used store initialization and exact lost-acknowledgement recovery. These
+  fixtures preserve namespace bases, pending IDs and zero business objects for
+  empty intake; they do not authorize live migration.
+- Receiver cutover has independent review and disposable installed-wheel coverage
+  for old Request/Case IRIs, key/cursor preservation, exact retry, stale activation
+  rejection and new same-namespace intake. A partial policy publication stays
+  fenced until exact reviewed recovery. Resume is a separate reviewed step.
+- Hub TypeScript and imported source provenance pass. An isolated Node24 webpack
+  production build passes. The final standalone API check passes against that isolated source snapshot,
+  including explicit migration, startup/restart, retained setup/connections and
+  no-write Cases admission. It is separate from visual acceptance.
 
-No stored setup, connections, Requests/Cases, sessions, keys, room/device identity,
-Wallet data, production forwarding or Devgraph state has been changed by this
-implementation checkpoint. New code is qualified with disposable fixtures first.
+## Review closure and outstanding qualification
+
+Independent probes closed effective-policy cache reuse, cross-source selection,
+activation changes at reader construction, nested owner references, raw map
+substitution and expired map-continuation recovery. Full Case content retains its
+original owner reference while being labelled as a typed-content projection;
+its pretty-printed text is not claimed to be original JSON-LD bytes.
+
+The running development Hub exposes `/hub/cases` without registering sources or
+granting access. It correctly reports that sources are not registered. Browser
+qualification of disposable four-Case fixtures stalled in the browser tool and
+remains unverified; a successful build is not visual acceptance.
+
+The reviewed backup CLI for current v2 intake passes 44 related checks plus a
+focused schema5-completeness check. It derives paused receivers, captures complete
+Hub/Service snapshots and private files, rejects changes/partial overwrites, and
+recovers the exact completed backup. Closed WAL sources use fenced immutable
+reads; only fresh copies change journal mode. A never-used/missing-Service
+Hub-only backup mode remains pending full-goal work.
+
+Before saved-root activation: complete the saved-data rehearsal, preserve legacy IRI namespace
+bases, and review the exact source/read permission and paused receiver cutover.
+Before guarded operations: qualify production native operation compatibility,
+policy activation and end-to-end release/replacement. No unplanned Case requires
+Runtime. The current Hub composition has no production Runtime read adapter;
+live availability stays explicitly unavailable while saved topology is readable.
+
+Saved setup, connections, Requests/Cases, sessions, keys, room/device identity,
+Wallet data, production forwarding and Devgraph have not been migrated or granted
+new authority. The development Hub was restarted only to relocate its generated
+Next cache to private external storage while retaining its original cache path.
+Production builds use disposable external roots; native tests use disposable
+local/external roots. No qualification root is a live receiver or execution service. No saved application state was moved or deleted.
+
+## Community membership intake handoff (planning only)
+
+Per the founder's corrected handoff, community signup is a Request to join Zenith,
+submitted through website intake and processed by the Hub. The current direction
+is tracked in [Hub issue #25](https://github.com/ZenithResearch/zenith-hub-lightweight/issues/25).
+The prior private waitlist database/Resources API requirement is withdrawn; the
+landing chat reports PR #65 closed unmerged. Do not implement both directions.
+
+The team will author the test SOP. The planned Frank authoring role will turn its
+retained, reviewed content into a DAG saved through the Hub, following the same
+Case-plan/release boundaries as other Requests. No membership SOP or planner
+capability is claimed to exist today. This is a later website-intake/SOP fixture,
+not a new resource type or an automatically accepted Case.
+
+This correction is planning only. It requests no activation, applicant-data
+transfer, synthetic send, provisioning or interruption of the current Cases work.

@@ -1,14 +1,15 @@
 /** Local read-only transport. Public callers never choose a store path or proof. */
 import {reject} from '../objects/registry.mjs';
-const allowed=new Set(['source','operation','id','limit','cursor','state']);
+const allowed=new Set(['source','operation','id','limit','cursor','state','plan','node','map','mapCursor','executionCursor']);
 const single=(params,key)=>{if(params.getAll(key).length>1)reject('invalid_case_read',400);return params.get(key);};
 const only=(params,keys)=>{if([...params.keys()].some(key=>!keys.includes(key)))reject('invalid_case_read',400);};
 const limit=value=>{if(value===null)return 25;if(!/^[1-9][0-9]{0,2}$/.test(value)||Number(value)>100)reject('invalid_case_read',400);return Number(value);};
-export function createCasesController({reader,env=process.env}){
+export function admitCaseReadRequest(request,env=process.env){
  const origin=env.ZENITH_OPERATOR_ORIGIN||'http://127.0.0.1:4208';
- function admit(request){
-  if(env.ZENITH_LOCAL_OPERATOR!=='1'||env.ZENITH_GUIDED_SETUP!=='1'||new URL(request.url).origin!==origin||request.headers.get('host')!==new URL(origin).host||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==origin)reject('case_read_wrong_origin',403);
- }
+ if(env.ZENITH_LOCAL_OPERATOR!=='1'||env.ZENITH_GUIDED_SETUP!=='1'||new URL(request.url).origin!==origin||request.headers.get('host')!==new URL(origin).host||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==origin)reject('case_read_wrong_origin',403);
+}
+export function createCasesController({reader,graphs,env=process.env}){
+ const admit=request=>admitCaseReadRequest(request,env);
  return {admit,async get(request){
   admit(request);const params=new URL(request.url).searchParams;
   if([...params.keys()].some(key=>!allowed.has(key)))reject('invalid_case_read',400);
@@ -16,6 +17,28 @@ export function createCasesController({reader,env=process.env}){
   if(!sourceKey){only(params,[]);return reader.directory();}
   if(!operation||operation==='scope'){only(params,['source','operation']);return reader.scope(sourceKey);}
   const resourceId=single(params,'id'),cursor=single(params,'cursor');let action;
+  if(['graph','content','node'].includes(operation)){
+   only(params,['source','operation','id','plan','cursor',...(operation==='node'?['node']:[]),...(operation==='graph'?['map','mapCursor','executionCursor']:[])]);
+   const plan=single(params,'plan'),node=single(params,'node'),id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._-]{0,127}$/.test(v);
+   if(!id(resourceId)||plan!==null&&!id(plan)||operation==='node'&&!id(node)||cursor!==null&&(cursor.length>2048||!/^[A-Za-z0-9_-]+$/.test(cursor)))reject('invalid_case_read',400);
+   if(!graphs)reject('case_read_unsupported',409);
+   const admitted=await reader.scope(sourceKey),options={scope:admitted.scope,caseId:resourceId,...(plan?{casePlanId:plan}:{}),cursor};
+   if(operation==='graph'){
+    const map=single(params,'map'),mapCursor=single(params,'mapCursor'),executionCursor=single(params,'executionCursor');let mapRef;
+    if(map!==null){
+     if(map.length>8192||!/^[A-Za-z0-9_-]+$/.test(map))reject('invalid_case_read',400);
+     try{mapRef=JSON.parse(Buffer.from(map,'base64url').toString('utf8'));}catch{reject('invalid_case_read',400);}
+     // Full reference validation occurs only after local admission, against the
+     // selected source. No raw path, endpoint or caller authority is accepted.
+     const {serviceReadQuery}=await import('./service-protocol.mjs');
+     serviceReadQuery({store:{storeId:admitted.scope.storeId,datasetEpoch:admitted.scope.datasetEpoch}},{operation:'case.execution-map.inspect',resourceId,payload:{map_ref:mapRef}});
+    }
+    if(mapCursor!==null&&(mapCursor.length>8192||!mapCursor.length)||executionCursor!==null&&(executionCursor.length>2048||!/^[A-Za-z0-9_-]+$/.test(executionCursor)))reject('invalid_case_read',400);
+    return graphs.read({...options,...(mapRef?{mapRef}:{}),...(mapCursor?{mapCursor}:{}),...(executionCursor?{executionCursor}:{})});
+   }
+   if(operation==='content')return graphs.readContent(options);
+   return graphs.readNode({...options,nodeId:node});
+  }
   if(operation==='list'){
    only(params,['source','operation','limit','cursor','state']);
    action={sourceKey,operation:'case.list',resourceId:null,payload:{limit:limit(single(params,'limit')),cursor,state:single(params,'state')}};
@@ -31,6 +54,8 @@ export function createCasesController({reader,env=process.env}){
 }
 export function caseReadFailure(error){
  if(error?.code==='invalid_owner_identity_result')return {status:502,body:{error:'case_read_invalid_result'}};
+ if(error?.code==='unsupported_capability')return {status:409,body:{error:'case_read_unsupported'}};
+ if(error?.code==='invalid_cursor')return {status:400,body:{error:'invalid_case_read'}};
  const known={invalid_case_read:[400,'invalid_case_read'],case_read_wrong_origin:[403,'case_read_wrong_origin'],case_read_access_required:[403,'case_read_access_required'],case_read_forbidden:[403,'case_read_forbidden'],forbidden:[403,'case_read_forbidden'],expired:[403,'case_read_forbidden'],case_source_not_found:[404,'case_not_available'],not_found:[404,'case_not_available'],case_source_identity_mismatch:[409,'case_source_identity_mismatch'],store_identity_mismatch:[409,'case_source_identity_mismatch'],case_read_scope_changed:[409,'case_read_scope_changed'],case_read_unsupported:[409,'case_read_unsupported'],case_read_invalid_result:[502,'case_read_invalid_result'],cursor_stale:[409,'cursor_stale'],store_identity_migration_required:[409,'case_source_migration_required'],store_activation_required:[409,'case_source_migration_required']};
  const [status,code]=known[error?.code]||[503,'case_read_unavailable'];return {status,body:{error:code}};
 }

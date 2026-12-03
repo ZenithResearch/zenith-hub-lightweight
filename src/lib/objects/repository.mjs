@@ -20,6 +20,7 @@ import {exportBundle,importBundle,validateBundle,stableJSON} from './bundle.mjs'
 import {processDataset} from './codec.mjs';
 import {validateRequestsDocuments} from '../requests/documents.mjs';
 import {validateCaseSourceDocuments} from '../cases/sources.mjs';
+import {loadCaseSourceEvidence} from '../cases/source-evidence.mjs';
 import {sha256,reject,absoluteIRI,closed} from './registry.mjs';
 const APP_ID=0x5a484f42,key=(id,revision)=>id+'|'+revision;
 const normalize=kind=>kind==='HermesConfigurationProfile'?'ConfigurationProfile':kind;
@@ -73,7 +74,7 @@ export class HubRepository {
     }
     return {objects,units,inspections,references,documents,selection:state.commits.at(-1)?.result.manifest.selection||{objects:[],units:[]}};
   }
-  async #validateState(state,encoded=[]) {
+  async #validateState(state,encoded=[],sourceAdmissions=[]) {
     for(const o of state.objects)if(o.definitionSetId&&o.definitionSetId!==this.definitionSetId)reject('definition_migration_required',503);
     const representationWitness=[],readCache=new Map(),pending=new Map(encoded.map(e=>[e.ref.storageKey,e])),trusted=timeEntrySync('repository.commitHistory',()=>this.#trusted(state)),snapshot=snapshotFrom(state,this.#definitions,this.settingsId);
     if(trusted.objects.size!==state.objects.length||trusted.units.size!==state.units.length||trusted.inspections.size!==state.inspections.length)reject('repository_commit_incomplete',503);
@@ -83,7 +84,7 @@ export class HubRepository {
     for(const r of state.referenceBindings)if(trusted.references.get(stableJSON([r.ownerKind,r.ownerRef,r.ownerRevision,r.field,r.targetRef]))!==stableJSON(r))reject('reference_commit_mismatch',503);
     const readObject=async ref=>{const cacheKey=stableJSON(ref);if(!readCache.has(cacheKey))readCache.set(cacheKey,(async()=>{const p=pending.get(ref.storageKey);if(p){if(stableJSON(p.ref)!==stableJSON(ref))reject('representation_integrity_mismatch',422);return JSON.parse(p.bytes);}return this.#representations.read(ref,{verified:files=>representationWitness.push(...files)});})());return readCache.get(cacheKey);};
     await Promise.all(this.#definitionRefs.map(readObject));
-    const validation=await timeEntry('repository.graphValidation',()=>this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units}));timeEntrySync('repository.requestValidation',()=>validateRequestsDocuments(state,validation,this.#definitions));validateCaseSourceDocuments(state);const documents=new Map(await Promise.all(state.objects.map(async o=>[o.jsonldFile.artifact.sha256,await readObject(o.jsonldFile)])));return {snapshot,validation,representationWitness,documents};
+    const validation=await timeEntry('repository.graphValidation',()=>this.#validate(snapshot,{readObject,committedVersions:trusted.objects,committedAtomicUnits:trusted.units}));timeEntrySync('repository.requestValidation',()=>validateRequestsDocuments(state,validation,this.#definitions));const sourceEvidence=await loadCaseSourceEvidence(this.dataDir,state,{admitting:sourceAdmissions,now:this.clock()});validateCaseSourceDocuments(state,sourceEvidence);representationWitness.push(...sourceEvidence.witnesses);const documents=new Map(await Promise.all(state.objects.map(async o=>[o.jsonldFile.artifact.sha256,await readObject(o.jsonldFile)])));return {snapshot,validation,representationWitness,documents,sourceAdmissionExpiresAt:sourceEvidence.admissionExpiresAt};
   }
   #invalidateReads(){this.#readEpoch++;this.#readCache=undefined;this.#readPending=undefined;this.#cacheStats.invalidations++;entryMeasure('repository.cacheInvalidated',entryNow());}
   #assertReadable(){if(this.#closed)reject('repository_closed',503);if(this.#storageUncertain)reject('repository_storage_changed',503);}
@@ -250,7 +251,8 @@ export class HubRepository {
     const liveAppOwners=new Set(next.rows.map(r=>r.value.id+'|'+r.value.revision));next.referenceBindings=next.referenceBindings.filter(b=>b.ownerKind==='object'||liveAppOwners.has(b.ownerRef+'|'+b.ownerRevision));next.referenceBindings.push(...batch.referenceBindings);
     const commitId='urn:zenith:hub:commit:'+randomUUID(),result={commitId,generation:state.generation+1,objectVersions:preparedObjects.map(o=>({objectId:o.id,objectRevision:o.objectRevision})),recordRevisions:appWrites.map(w=>({kind:w.kind,id:w.value.id,revision:w.value.revision})),replayed:false};
     const manifest={objects:preparedObjects,units:preparedUnits.map(({canonical,...u})=>u),inspections:batch.inspectionWrites,documents:documentWrites,referenceBindings:batch.referenceBindings,selection:{objects:next.selectedObjects,units:next.selectedUnits}},saved={result,operation,manifest};next.commits.push({result:saved});
-    await timeEntry('repository.validateWrite',()=>this.#validateState(next,encoded));await timeEntry('persistence.representations',()=>this.#representations.publish(encoded));await this.fault('before-database');await this.#checkWriteFence(writeFence);
+    const validatedWrite=await timeEntry('repository.validateWrite',()=>this.#validateState(next,encoded,(batch.documentWrites||[]).filter(d=>d.key.startsWith('cases:source-transition:')).map(d=>d.value.id)));await timeEntry('persistence.representations',()=>this.#representations.publish(encoded));await this.fault('before-database');await checkWitness({files:validatedWrite.representationWitness});await this.#checkWriteFence(writeFence);
+    if(this.clock()>=validatedWrite.sourceAdmissionExpiresAt)reject('case_source_review_expired',409);
     const persistenceAt=entryNow();this.#db.exec('BEGIN IMMEDIATE');let committed=false;
     try{if(!this.#versionEqual(writeFence.version,this.#entryVersion()))reject('stale_generation',409);const again=this.#replay(batch.idempotencyKey,digest,!!operation);if(again){this.#db.exec('ROLLBACK');return again;}if(this.generation()!==batch.expectedGeneration)reject('stale_generation',409);for(const write of input.inspectionWrites)this.#authority.authorize(write);
       this.#db.prepare('INSERT INTO hub_commits VALUES(?,?,?,?,?,?)').run(commitId,batch.idempotencyKey,digest,result.generation,JSON.stringify(saved),new Date(this.clock()).toISOString());this.#insertFiles(encoded);

@@ -4,6 +4,7 @@ import {HubNavigationLink, type HubNavigate} from "./HubNavigation.tsx";
 import "./HubSidebar.css";
 const destinations = [
   {href:"/hub/requests", label:"Requests", icon:"requests"},
+  {href:"/hub/cases", label:"Cases", icon:"work"},
   {href:"/settings", label:"Configuration & settings", icon:"settings"},
   {href:"/help",label:"Help",icon:"help"}
 ];

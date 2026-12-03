@@ -29,6 +29,7 @@ jobs:
       - run: npm run test:hub
       - run: npm run test:matrix-chat
       - run: npm run test:application
+      - run: npm run test:cases
       - run: npm run test:requests
       - run: npm run test:catalog
       - run: node scripts/verify-infrastructure.mjs

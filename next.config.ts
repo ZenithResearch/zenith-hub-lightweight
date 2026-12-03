@@ -13,9 +13,10 @@ const nextConfig: NextConfig = {
     ]}];
   },
   output: "standalone",
-  serverExternalPackages: ["jsonld", "rdf-canonize", "ajv", "ajv-formats", "@vector-im/matrix-bot-sdk", "@matrix-org/matrix-sdk-crypto-nodejs"],
+  serverExternalPackages: ["jsonld", "rdf-canonize", "ajv", "ajv-formats", "ajv-formats-draft2019", "@vector-im/matrix-bot-sdk", "@matrix-org/matrix-sdk-crypto-nodejs"],
   outputFileTracingIncludes: {
-    "/*": ["./src/lib/requests/*.mjs", "./profiles/request-intake/**/*", "./cms/**/*", "./src/lib/catalog/*.mjs", "./profiles/catalog/**/*", "./profiles/setup/component-contracts.json", "./profiles/process-macos/release.v1.json"],
+    "/api/cases": ["./src/lib/cases/*.mjs", "./profiles/cases/**/*", "./profiles/application-db/**/*", "./profiles/object-store/**/*", "./profiles/setup/**/*", "./src/lib/application/*.mjs", "./src/lib/objects/codec-worker.mjs"],
+    "/*": ["./src/lib/requests/*.mjs", "./src/lib/objects/file-witness.mjs", "./profiles/request-intake/**/*", "./profiles/cases/**/*", "./cms/**/*", "./src/lib/catalog/*.mjs", "./profiles/catalog/**/*", "./profiles/setup/component-contracts.json", "./profiles/process-macos/release.v1.json"],
     "/api/requests": ["./profiles/request-intake/**/*", "./profiles/process-example/existing.py", "./profiles/process-macos/{installer.v1.json,release.v1.json,installer_bundle.py,process_mac.py}", "./profiles/application-db/**/*", "./profiles/object-store/**/*", "./profiles/setup/**/*", "./src/lib/matrix/*.mjs", "./src/lib/setup/*.mjs", "./src/lib/application/*.mjs", "./src/lib/objects/codec-worker.mjs", "./node_modules/@vector-im/matrix-bot-sdk/**/*", "./node_modules/@matrix-org/matrix-sdk-crypto-nodejs/**/*"],
     "/api/requests/inboxes": ["./profiles/request-intake/**/*", "./profiles/process-example/existing.py", "./profiles/process-macos/{installer.v1.json,release.v1.json,installer_bundle.py,process_mac.py}", "./profiles/application-db/**/*", "./profiles/object-store/**/*", "./profiles/setup/**/*", "./src/lib/matrix/*.mjs", "./src/lib/setup/*.mjs", "./src/lib/application/*.mjs", "./src/lib/objects/codec-worker.mjs", "./node_modules/@vector-im/matrix-bot-sdk/**/*", "./node_modules/@matrix-org/matrix-sdk-crypto-nodejs/**/*"],
     "/api/hub/inspections": ["./profiles/application-db/**/*", "./profiles/setup/**/*", "./profiles/object-store/**/*", "./src/lib/application/*.mjs", "./src/lib/objects/codec-worker.mjs"],
@@ -40,6 +41,8 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingExcludes: {
     "/*": [
+      "./profiles/**/__pycache__/**",
+      "./profiles/**/*.pyc",
       "./.next-preview/**",
       "./.next-messaging-check/**",
       "./docs/guided-setup/evidence/**",

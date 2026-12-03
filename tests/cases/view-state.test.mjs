@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaultCasesView,readCasesView,saveCasesView,selectCaseSource} from '../../src/lib/cases/view-state.mjs';
+import {defaultCasesView,readCasesView,restoreCasesView,saveCasesView,selectCaseSource} from '../../src/lib/cases/view-state.mjs';
 const storage=()=>{const values=new Map();return {values,getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)};};
 test('refresh restores only same-workspace source, selection, filter and inspector preferences',()=>{
  const s=storage(),view={sourceKey:'intake',selectedCaseId:'case-one',stateFilter:'open',section:'activity'};
@@ -16,4 +16,11 @@ test('unknown/private fields, malformed storage and unavailable storage cannot h
  for(const value of ['{',JSON.stringify({schema:'zenith.hub-cases-view.v1',workspaceId:'other',view:defaultCasesView()}),JSON.stringify({schema:'zenith.hub-cases-view.v1',workspaceId:'workspace',view:{...defaultCasesView(),credential:'secret'}})]){s.values.set(key,value);assert.deepEqual(readCasesView(s,'workspace'),defaultCasesView());}
  assert.deepEqual(readCasesView({getItem(){throw Error('unavailable');}},'workspace'),defaultCasesView());
  assert.throws(()=>saveCasesView(s,'workspace',{...defaultCasesView(),case:{details:'private'}}),/invalid_case_view/);
+});
+test('source-only routes cannot restore a saved selection from another inbox or source',()=>{
+ const saved={...defaultCasesView(),sourceKey:'source-a',selectedCaseId:'equal-id',section:'plan'};
+ assert.equal(restoreCasesView(saved,{sourceKey:'source-b'}).selectedCaseId,'');
+ assert.equal(restoreCasesView(saved,{sourceKey:'source-a'}).selectedCaseId,'');
+ assert.equal(restoreCasesView(saved).selectedCaseId,'equal-id');
+ assert.deepEqual(restoreCasesView(saved,{sourceKey:'source-b',caseId:'equal-id'}),{...saved,sourceKey:'source-b',section:'overview'});
 });

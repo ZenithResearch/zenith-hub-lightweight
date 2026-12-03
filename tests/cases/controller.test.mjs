@@ -22,3 +22,12 @@ test('public failures omit hidden existence, paths, proof bytes and arbitrary ow
  assert.deepEqual(caseReadFailure({code:'unexpected',message:'/private/key',detail:{proof:'secret'}}),{status:503,body:{error:'case_read_unavailable'}});
  assert.equal(caseReadFailure({code:'store_identity_mismatch'}).body.error,'case_source_identity_mismatch');
 });
+
+test('graph and complete content reads establish scope and expose no arbitrary object or authority parameters',async()=>{
+ const scope={workspaceId:'w',sourceKey:'intake',storeId:'s',datasetEpoch:'e',viewerId:'v',authorityEpoch:'a'},calls=[];
+ const controller=createCasesController({env,reader:{scope:async key=>{calls.push(['scope',key]);return {scope};}},graphs:{read:async opts=>{calls.push(['graph',opts]);return {model:{}};},readContent:async opts=>{calls.push(['content',opts]);return {};},readNode:async opts=>{calls.push(['node',opts]);return {};}}});
+ await controller.get(request('?source=intake&operation=graph&id=case-one&plan=plan-one'));
+ assert.deepEqual(calls,[['scope','intake'],['graph',{scope,caseId:'case-one',casePlanId:'plan-one',cursor:null}]]);
+ for(const query of ['?source=intake&operation=graph&id=case-one&ref=raw','?source=intake&operation=node&id=case-one','?source=intake&operation=graph&id=case-one&plan=../path','?source=intake&operation=content&id=case-one&cursor=../path'])await assert.rejects(controller.get(request(query)),{code:'invalid_case_read'});
+ assert.equal(calls.length,2);
+});

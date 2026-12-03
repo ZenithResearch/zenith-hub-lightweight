@@ -16,7 +16,7 @@ import {
 type Snapshot = RequestsModel & {
   schema: "zenith.hub-inboxes.v2";
   csrf: string;
-  result?: {kind: IntakeReview["kind"]; inboxId: string};
+  result?: {kind: IntakeReview["kind"]; inboxId: string; caseReadAccess?: {state: "separate-permission-required"; namespaceId: string}};
 };
 type View = {selectedId: string; filter: string; draft: InboxDraft};
 const endpoint = "/api/requests/inboxes";
@@ -246,7 +246,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
             setNotice(inbox.label + " is ready. Review receiving when you want to enable it.");
           } else if (inbox) {
             setView(old => ({...old, draft: {...newInboxDraft}}));
-            setNotice("Receiving enabled for " + inbox.label + ".");
+            setNotice("Receiving enabled for " + inbox.label + "." + (result?.caseReadAccess ? " Review Case read access for this inbox to include its Cases." : ""));
           }
         }
       }
