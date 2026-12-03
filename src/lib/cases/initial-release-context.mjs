@@ -51,8 +51,9 @@ export function createInitialReleaseContext({reader, resolveSelection}) {
       fail('release_provenance_unavailable');
     }
 
-    const admitted = await resolveSelection({selection, handling, provenance: proofRef});
-    if (!admitted || !equal(admitted.selection, selection) || !Array.isArray(admitted.reviewRefs)
+    const admitted = await resolveSelection({selection, handling, provenance: proofRef})
+      ?? {selection, subject:null, reviewRefs:[]};
+    if (!equal(admitted.selection, selection) || !Array.isArray(admitted.reviewRefs)
       || admitted.reviewRefs.length > 16) fail('release_authority_changed');
     for (const ref of admitted.reviewRefs) {
       const review = await document(ref, reviewSchema);

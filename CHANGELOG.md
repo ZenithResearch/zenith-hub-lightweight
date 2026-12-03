@@ -10,6 +10,7 @@
 - Stream verification of reviewed SQLite snapshots — existing Hub databases can exceed the small-file limit used for private JSON and receipt files.
 
 ### Added
+- Prepare, apply and recover the exact initial Case release — keep review separate from mutation and reconcile uncertain outcomes with the original command identity.
 - Open generated proposals directly from the selected Case’s Plan tab — discover exact Service-owned revisions through the separately scoped read grant.
 - Display an exact retained generated proposal inside the selected Case — inspect owner-verified Procedure and support evidence through the existing scoped reader before any release review.
 - Compose scoped Runtime observations with Cases and recheck Case access after the owner responds — an old, denied or mismatched Runtime result must never supply current execution state or bypass a revoked Case view.

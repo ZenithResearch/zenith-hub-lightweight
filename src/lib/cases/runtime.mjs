@@ -1,5 +1,6 @@
 /** One read-only composition per activated Hub root/server instance. */
 import process from 'node:process';
+import {isDeepStrictEqual as equal} from 'node:util';
 import {applicationForEnv} from '../application/owner.mjs';
 import {CaseSourceRepository} from './source-repository.mjs';
 import {createCaseReader} from './reader.mjs';
@@ -10,13 +11,15 @@ import {createCaseExecutionOverlayReader} from './execution-overlay.mjs';
 import {createRuntimeObservationReader} from './runtime-observation-reader.mjs';
 import {createRuntimeObservationAccess} from './runtime-observation-access.mjs';
 import {createInitialReleaseContext} from './initial-release-context.mjs';
+import {createInitialReleaseController} from './initial-release-controller.mjs';
+import {createGuardedServiceAccess} from './guarded-service-access.mjs';
 import {caseGraphEvidenceRef} from './handling-graph.mjs';
 import {caseViewScope} from './view-cache.mjs';
 import {reject} from '../objects/registry.mjs';
 const owners=process[Symbol.for('zenith.hub.cases.readers.v1')] ||= new Map();
 
 /** The owner can supply a provisioned access resolver at server composition time. */
-export function createCasesRuntime({reader,root,env,resolveRuntimeAccess=root?createRuntimeObservationAccess({root,env,resolveSdk:scope=>reader.runtimeSdk(scope)}):undefined,clock=Date.now}){
+export function createCasesRuntime({reader,root,env,repo,guardedService=root&&repo?createGuardedServiceAccess({root,resolveSdk:scope=>reader.runtimeSdk(scope)}):undefined,resolveRuntimeAccess=root?createRuntimeObservationAccess({root,env,resolveSdk:scope=>reader.runtimeSdk(scope)}):undefined,clock=Date.now}){
  const runtime=resolveRuntimeAccess===undefined?null:createRuntimeObservationReader({resolveAccess:resolveRuntimeAccess,clock});
  const readRuntime=runtime?async(operation,payload,binding)=>{
   try{return await runtime.read(operation,payload,binding);}
@@ -29,13 +32,28 @@ export function createCasesRuntime({reader,root,env,resolveRuntimeAccess=root?cr
   }
  }:undefined;
  const graphs=createCaseExecutionOverlayReader({read:action=>reader.read(action),readRuntime,clock});
- const loadProposal=createInitialReleaseContext({reader,resolveSelection:({selection})=>({selection,subject:null,reviewRefs:[]})});
+ const loadProposal=createInitialReleaseContext({reader,async resolveSelection(binding){
+  try{return await guardedService?.resolveSelection(binding)??null;}
+  catch(error){if(error?.code==='release_authority_changed')return null;throw error;}
+ }});
+ const initialRelease=guardedService&&repo?createInitialReleaseController({repo,reviewContext:loadProposal,clock,...guardedService}):undefined;
  const readProposal=async selection=>{
-  const {proposal}=await loadProposal(selection);
-  return {scope:selection.scope,caseId:selection.caseId,proposal:{reference:caseGraphEvidenceRef(proposal.ref),content:proposal.content},
-   action:{state:'inspect-only'}};
+  const {proposal,handling,reviewRefs,subject}=await loadProposal(selection);
+  const view={scope:selection.scope,caseId:selection.caseId,proposal:{reference:caseGraphEvidenceRef(proposal.ref),content:proposal.content}};
+  if(!initialRelease||!subject)return {...view,action:{state:'inspect-only'}};
+  const review=await initialRelease.inspect(selection);
+  if(review&&['applying','unknown'].includes(review.state))return {...view,action:{state:'outcome-unknown',original:review.original}};
+  const current={caseVersion:handling.case.version,requestId:handling.source_request.id,requestVersion:handling.source_request.version,
+    selectedPlanId:handling.case.current_plan_revision_id};
+  if(handling.lane!=='guarded_v2'||!handling.policy_ref||handling.case.state!=='open'||current.selectedPlanId!==null
+    ||handling.selected_release_id!==null||handling.active_replacement_intent_id!==null||proposal.ref.dataset_epoch!==selection.scope.datasetEpoch
+    ||!equal(proposal.content.case_ref,handling.case_ref)||!equal(proposal.content.request_ref,handling.source_request_ref)){
+   return {...view,action:{state:'inspect-only'},...(review?.state==='complete'?{review}: {})};
+  }
+  return {...view,current,review:review?.state==='prepared'&&review.expiresAt>clock()?review:null,
+    action:{state:'reviewable',policyRef:caseGraphEvidenceRef(handling.policy_ref),reviewRefs:reviewRefs.map(caseGraphEvidenceRef)}};
  };
- return createCasesController({reader,graphs,readProposal,env});
+ return createCasesController({reader,graphs,readProposal,initialRelease,env});
 }
 
 export async function casesControllerForEnv(env=process.env){
@@ -45,7 +63,8 @@ export async function casesControllerForEnv(env=process.env){
   const reader=createCaseReader({sourceRepository,...access,validateResult(value,{source,action}){
    validateServiceReadResult(value,serviceReadQuery(source,action,value.request_id));return true;
   }});
-  owners.set(key,createCasesRuntime({reader,root:app.root,env}));
+  const repo={read:()=>app.repository.applicationState({scope:'application'}),update:(...args)=>sourceRepository.update(...args)};
+  owners.set(key,createCasesRuntime({reader,root:app.root,env,repo}));
  }
  return owners.get(key);
 }

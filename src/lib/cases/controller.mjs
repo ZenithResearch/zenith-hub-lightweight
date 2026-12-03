@@ -9,13 +9,37 @@ function encodedReference(value){
  if(typeof value!=='string'||value.length>8192||!/^[A-Za-z0-9_-]+$/.test(value))reject('invalid_case_read',400);
  try{return JSON.parse(Buffer.from(value,'base64url').toString('utf8'));}catch{reject('invalid_case_read',400);}
 }
+const commandDigest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+const closed=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 export function admitCaseReadRequest(request,env=process.env){
  const origin=env.ZENITH_OPERATOR_ORIGIN||'http://127.0.0.1:4208';
  if(env.ZENITH_LOCAL_OPERATOR!=='1'||env.ZENITH_GUIDED_SETUP!=='1'||new URL(request.url).origin!==origin||request.headers.get('host')!==new URL(origin).host||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==origin)reject('case_read_wrong_origin',403);
 }
-export function createCasesController({reader,graphs,readProposal,env=process.env}){
+export function createCasesController({reader,graphs,readProposal,initialRelease,env=process.env}){
  const admit=request=>admitCaseReadRequest(request,env);
- return {admit,async get(request){
+ async function selectedProposal(sourceKey,caseId,encoded){
+  if(typeof sourceKey!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(sourceKey)||!id(caseId))reject('invalid_case_read',400);
+  const proposalRef=encodedReference(encoded),{scope}=await reader.scope(sourceKey);
+  const {serviceReadQuery}=await import('./service-protocol.mjs');
+  serviceReadQuery({store:{storeId:scope.storeId,datasetEpoch:scope.datasetEpoch}},{operation:'case.object.read',resourceId:caseId,payload:{ref:proposalRef}});
+  return {scope,caseId,proposalRef};
+ }
+ return {admit,async initialRelease(request,action){
+  admit(request);
+  if(request.headers.get('origin')!==new URL(request.url).origin)reject('case_read_wrong_origin',403);
+  if(!initialRelease)reject('case_read_unsupported',409);
+  const common=['operation','source','caseId','proposal'];
+  const fields=action?.operation==='prepare'?['reason']:action?.operation==='recover'?['original']:['reviewId'];
+  if(!closed(action,[...common,...fields])||!['prepare','apply','decline','recover'].includes(action.operation))reject('invalid_case_read',400);
+  const selected=await selectedProposal(action.source,action.caseId,action.proposal);
+  if(action.operation==='prepare')return initialRelease.prepare(selected,action.reason);
+  if(action.operation==='recover'){
+   if(!closed(action.original,['requestId','commandDigest'])||!id(action.original.requestId)||!commandDigest(action.original.commandDigest))reject('invalid_case_read',400);
+   return initialRelease.recover(selected,action.original);
+  }
+  if(!id(action.reviewId))reject('invalid_case_read',400);
+  return action.operation==='apply'?initialRelease.apply(selected,action.reviewId):initialRelease.declineReview(selected,action.reviewId);
+ },async get(request){
   admit(request);const params=new URL(request.url).searchParams;
   if([...params.keys()].some(key=>!allowed.has(key)))reject('invalid_case_read',400);
   const sourceKey=single(params,'source'),operation=single(params,'operation');
@@ -24,14 +48,8 @@ export function createCasesController({reader,graphs,readProposal,env=process.en
   const resourceId=single(params,'id'),cursor=single(params,'cursor');let action;
   if(operation==='proposal'){
    only(params,['source','operation','id','proposal']);
-   if(!id(resourceId))reject('invalid_case_read',400);
    if(!readProposal)reject('case_read_unsupported',409);
-   const proposalRef=encodedReference(single(params,'proposal'));
-   const {scope}=await reader.scope(sourceKey);
-   const {serviceReadQuery}=await import('./service-protocol.mjs');
-   serviceReadQuery({store:{storeId:scope.storeId,datasetEpoch:scope.datasetEpoch}},
-    {operation:'case.object.read',resourceId,payload:{ref:proposalRef}});
-   return readProposal({scope,caseId:resourceId,proposalRef});
+   return readProposal(await selectedProposal(sourceKey,resourceId,single(params,'proposal')));
   }
   if(['graph','content','node'].includes(operation)){
    only(params,['source','operation','id','plan','cursor',...(operation==='node'?['node']:[]),...(operation==='graph'?['map','mapCursor','executionCursor']:[])]);
@@ -71,6 +89,9 @@ export function createCasesController({reader,graphs,readProposal,env=process.en
  }};
 }
 export function caseReadFailure(error){
+ if(error?.code==='invalid_request')return {status:400,body:{error:'invalid_case_read'}};
+ if(error?.code==='request_too_large'||error?.code==='request_timeout')return {status:error.code==='request_too_large'?413:408,body:{error:error.code}};
+ if(['release_authority_changed','release_journal_changed','release_review_changed','release_review_expired','release_review_pending','release_review_unavailable','release_original_required','release_result_unavailable'].includes(error?.code))return {status:409,body:{error:error.code}};
  if(['release_selection_changed','release_provenance_unavailable'].includes(error?.code))return {status:409,body:{error:'case_proposal_unavailable'}};
  if(error?.code==='invalid_owner_identity_result')return {status:502,body:{error:'case_read_invalid_result'}};
  if(error?.code==='unsupported_capability')return {status:409,body:{error:'case_read_unsupported'}};

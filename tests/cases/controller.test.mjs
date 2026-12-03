@@ -16,6 +16,30 @@ test('proposal discovery delegates a closed bounded read for the selected Case',
  await assert.rejects(controller.get(request('?source=intake&operation=proposals&id=case-one&proposal=forged')),{code:'invalid_case_read'});
  assert.equal(calls.length,1);
 });
+
+test('initial release review applies or recovers only through an admitted POST action',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const fixture=JSON.parse(await readFile(new URL('./fixtures/handling-graph-owner.v1.json',import.meta.url),'utf8'));
+ const retained=fixture.observations.object.result.data.object_ref;
+ const proposal=Buffer.from(JSON.stringify(retained)).toString('base64url');
+ const scope={workspaceId:'fixture',sourceKey:'intake',storeId:retained.store_id,datasetEpoch:retained.dataset_epoch,viewerId:'reader',authorityEpoch:'epoch'};
+ const calls=[];
+ const controller=createCasesController({env,reader:{scope:async()=>({scope})},initialRelease:{
+  async prepare(...args){calls.push(['prepare',...args]);},async apply(...args){calls.push(['apply',...args]);},
+  async recover(...args){calls.push(['recover',...args]);},
+ }});
+ const selection={scope,caseId:'case-one',proposalRef:retained};
+ const target={source:'intake',caseId:'case-one',proposal};
+ await assert.rejects(controller.initialRelease(request(),{...target,operation:'prepare',reason:'Approved'}),{code:'case_read_wrong_origin'});
+ await assert.rejects(controller.initialRelease(request('',{origin}),{...target,operation:'apply',reviewId:'approved',subject:'owner'}),{code:'invalid_case_read'});
+ assert.deepEqual(calls,[]);
+ const admitted=request('',{origin});
+ const original={requestId:'original',commandDigest:'f'.repeat(64)};
+ await controller.initialRelease(admitted,{...target,operation:'prepare',reason:'Approved'});
+ await controller.initialRelease(admitted,{...target,operation:'apply',reviewId:'approved'});
+ await controller.initialRelease(admitted,{...target,operation:'recover',original});
+ assert.deepEqual(calls,[['prepare',selection,'Approved'],['apply',selection,'approved'],['recover',selection,original]]);
+});
 test('paths, authority overrides, ambiguous params and mutations are rejected by transport',async()=>{
  const f=fixture();for(const query of ['?path=/private/store','?source=a&source=b','?source=a&operation=close','?source=a&operation=list&limit=101','?source=a&operation=inspect&id=one&viewer=owner','?source=a&operation=inspect&id=one&id=two','?operation=list'])await assert.rejects(f.controller.get(request(query)),{code:'invalid_case_read'});
  assert.equal(f.calls.length,0);

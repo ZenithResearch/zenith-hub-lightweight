@@ -10,6 +10,34 @@ import "./CaseInitialReleaseReview.css";
 
 type Proposal = {reference:CaseGraphEvidenceRef;content:CasePlanJsonValue};
 type OriginalCommand = {requestId:string;commandDigest:string};
+export type CasePreparedRelease = {reviewId:string;expiresAt:number;reason:string;original:OriginalCommand};
+type ReleaseConfirmationProps = {
+  prepared:CasePreparedRelease|null;reason:string;busy:boolean;
+  onReasonChange:(reason:string)=>void;onPrepare:()=>void;onApply:()=>void;onDecline:()=>void;
+};
+
+export function CaseReleaseConfirmation({prepared,reason,busy,onReasonChange,onPrepare,onApply,onDecline}:ReleaseConfirmationProps) {
+  return <section className="zn-case-release zn-casecontent" aria-label="Confirm initial release" aria-busy={busy}>
+    <h3>Confirm initial release</h3>
+    {prepared ? <>
+      <p>{prepared.reason}</p>
+      <dl className="zn-case-release__facts">
+        <dt>Review expires</dt><dd><time dateTime={new Date(prepared.expiresAt).toISOString()}>{new Date(prepared.expiresAt).toLocaleString()}</time></dd>
+        <dt>Original command</dt><dd><code>{prepared.original.requestId}</code></dd>
+        <dt>Command digest</dt><dd><code>{prepared.original.commandDigest}</code></dd>
+      </dl>
+      <div className="zn-case-release__actions">
+        <button type="button" disabled={busy} onClick={onApply}>Apply initial release</button>
+        <button type="button" disabled={busy} onClick={onDecline}>Discard review</button>
+      </div>
+    </> : <>
+      <label>Reason for release<textarea rows={3} maxLength={4096} value={reason} disabled={busy} onChange={event=>onReasonChange(event.target.value)}/></label>
+      <div className="zn-case-release__actions">
+        <button type="button" disabled={busy||!reason.trim()} onClick={onPrepare}>Prepare review</button>
+      </div>
+    </>}
+  </section>;
+}
 export type CaseGeneratedProposal = {
   href:string;reference:CaseGraphEvidenceRef;procedureId:string;processVersion:string;initialReleaseCandidate:boolean;
 };
