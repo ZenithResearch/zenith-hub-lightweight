@@ -6,6 +6,7 @@
 - Stream verification of reviewed SQLite snapshots — existing Hub databases can exceed the small-file limit used for private JSON and receipt files.
 
 ### Added
+- Compose scoped Runtime observations with Cases and recheck Case access after the owner responds — an old, denied or mismatched Runtime result must never supply current execution state or bypass a revoked Case view.
 - Add explicitly reviewed Hub-only backups for never-used Requests intake — preserve rollback evidence before first Service initialization and reject damaged or previously used stores.
 - Add explicit reviewed backups for current Request inboxes with consistent snapshots and exact recovery — the legacy-only backup path cannot prepare a complete rollback for native Case inspection, and read-only planning must preserve closed SQLite source files.
 - Add explicitly reviewed Case-source move/restore reconciliation with owner readback, immutable lineage and final file/permission fencing — supported dataset transitions must preserve historical identity without automatic adoption, stale authority or broader read grants.

@@ -60,6 +60,12 @@ export function createCaseReader({sourceRepository,resolveReader,resolveAdapter,
    const after=await stillAdmitted(initial,before);
    return {schema:'zenith.hub-cases-scope.v1',scope:after.scope,admittedUntil:Math.min(after.reader.expiresAt,clock()+60000)};
   },
+  async runtimeSdk(scope){
+   const {source}=await sourceFor(scope.sourceKey),current=await admitted(source);
+   if(caseViewScope(current.scope)!==caseViewScope(scope))reject('case_read_scope_changed',409);
+   const {software,softwareWitness}=current.reader.binding??{};
+   return software&&softwareWitness?{python:software.python,softwareWitness:structuredClone(softwareWitness)}:null;
+  },
   async read(raw){
    const action=query(raw),initial=await sourceFor(action.sourceKey),{source}=initial,before=await admitted(source);
    const adapter=await resolveAdapter(source.bindingRef,source.adapter);

@@ -72,3 +72,24 @@ clears selection even when another store has an equal native Case ID.
 The dependency-injected reader is a composition boundary, not the native Service
 authorization verifier. Producer authorization and the private adapter remain
 mandatory even when this boundary has validated the selected source.
+
+The Cases server composition can receive a provisioned Runtime access resolver.
+It binds each graph or correlated run observation to the admitted Case and plan,
+the retained Runtime dataset and process pin, and the provisioned current
+activation. After Runtime returns, the server rechecks the Cases read scope
+before returning any graph. With no provisioned authority, the retained Service
+graph remains readable. The optional `runtimeObservation` status distinguishes
+`stale` and `wrong-store` as well as `forbidden` and `unavailable`. A stale
+result includes its observation time when known and contributes no live state.
+
+The local Hub looks for the fixed owner-private file
+`case-readers/runtime-observation-bindings.json` in its activated setup root.
+Only an explicitly provisioned `zenith.hub-runtime-observation-bindings.v1`
+record for the full admitted Cases scope can connect the port. A record pins the
+current Runtime identity, loopback endpoint, Hub bridge and native Wallet query
+executable/configuration digests. The SDK comes from the Cases permission's
+already verified local package, with no package scan during navigation. Native issuer and Runtime receiver
+permission must already admit the exact owner read operations. A missing file or
+scope leaves Runtime unavailable. Replacing or removing the file while a query
+is in flight discards the late result. Browser routes supply no deployment paths,
+credentials or issuer inputs beyond the bounded, owner-bound query.

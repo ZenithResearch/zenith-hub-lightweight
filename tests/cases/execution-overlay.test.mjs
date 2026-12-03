@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {mkdir,mkdtemp,rm,unlink,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import path from 'node:path';
 import {createCaseExecutionOverlayReader} from '../../src/lib/cases/execution-overlay.mjs';
+import {createCasesRuntime} from '../../src/lib/cases/runtime.mjs';
+import {metadataWitness} from '../../src/lib/objects/file-witness.mjs';
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/execution-overlay-owner.v1.json',import.meta.url),'utf8'));
 const runtimeFixture=JSON.parse(readFileSync(new URL('./fixtures/runtime-graph-owner.v1.json',import.meta.url),'utf8'));
 const clone=()=>structuredClone(fixture);
@@ -20,7 +26,7 @@ function port(f=clone(),{change,readRuntime,clock=()=>1000}={}){
   if(change)await change(result,action);
   return result;
  };
- return {f,actions,reader:createCaseExecutionOverlayReader({read,readRuntime,clock})};
+ return {f,actions,read,reader:createCaseExecutionOverlayReader({read,readRuntime,clock})};
 }
 function correlatedRun(f,state='succeeded'){
  const r=f.observations.release.result.data;r.delivery.run_id='run-fixture';r.delivery.state='started';
@@ -159,6 +165,114 @@ test('saved graph activation is historical; explicitly pinned current same-datas
  const result=await port(f,{readRuntime:async()=>current}).reader.read(options(f));
  assert.equal(result.runtimeObservation.state,'available');assert.equal(result.model.execution.runtimeObservation.activationId,graph(f).data.store.activation_id);
  assert.equal(result.runtimeObservation.graph.activationId,current.data.store.activation_id);
+});
+
+test('Cases HTTP composition validates Runtime identity and classifies observations without replacing the saved graph',async()=>{
+ const f=clone(),run=correlatedRun(f),store=map(f).runtime_store,calls=[];
+ const origin='http://127.0.0.1:4318';
+ const env={ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin};
+ const {read}=port(f);
+ const request=new Request(origin+'/api/cases?source='+f.scope.sourceKey+'&operation=graph&id=case-1',{headers:{host:new URL(origin).host}});
+ const cases=({resolveRuntimeAccess,scope=async()=>({scope:f.scope}),clock=()=>1000}={})=>createCasesRuntime({reader:{read,scope},env,resolveRuntimeAccess,clock});
+ const access={store,async ownerQuery(query){
+  calls.push(query.operation);
+  if(query.operation==='store.describe')return {schema:'owner.store-info.v1',service:'process-runtime',request_id:query.request_id,...store,capabilities:['version.graph','run.observation']};
+  const result=structuredClone(query.operation==='version.graph'?graph(f):run);
+  return {...result,request_id:query.request_id};
+ }};
+ const result=await cases({resolveRuntimeAccess:async binding=>{assert.deepEqual(binding.planRef,map(f).plan_ref);return access;}}).get(request);
+ assert.deepEqual(calls,['store.describe','version.graph','store.describe','run.observation']);
+ assert.equal(result.runtimeObservation.run.state,'available');
+ assert.equal(result.model.execution.graph.nodes[0].execution.state,'succeeded');
+ assert.equal((await cases().get(request)).runtimeObservation.state,'unavailable');
+
+ const scenarios=[
+  ['unavailable',{resolveRuntimeAccess:async()=>null}],
+  ['forbidden',{resolveRuntimeAccess:async()=>{throw Object.assign(Error('private denial'),{status:403});}}],
+  ['wrong-store',{resolveRuntimeAccess:async()=>({...access,store:{...store,dataset_epoch:'44444444-4444-4444-8444-444444444444'}})}],
+  ['stale',{resolveRuntimeAccess:async()=>access,clock:()=>100000}],
+ ];
+ for(const [state,ports] of scenarios){
+  const result=await cases(ports).get(request);
+  assert.equal(result.runtimeObservation.state,state);
+  assert.equal(result.model.execution.referenceRole,'retained-runtime-graph');
+  assert.equal(result.model.handling.state,'available');
+  assert.deepEqual(result.executionSupport,[]);
+  assert.equal(result.runtimeObservation.message.includes('private denial'),false);
+  if(state==='stale')assert.equal(result.runtimeObservation.observedAt,new Date(1000).toISOString());
+ }
+
+ let revoked=false;
+ const late=cases({
+  scope:async()=>{if(revoked)throw Object.assign(Error('revoked'),{code:'case_read_forbidden'});return {scope:f.scope};},
+  resolveRuntimeAccess:async()=>({...access,async ownerQuery(query){
+   const result=await access.ownerQuery(query);
+   if(query.operation==='version.graph')revoked=true;
+   return result;
+  }}),
+ });
+ await assert.rejects(late.get(request),{code:'case_read_scope_changed'});
+});
+
+const installedPython=process.env.HUB_RUNTIME_OBSERVATION_TEST_PYTHON;
+test('Cases route reads only the provisioned local Runtime binding and fences a late response after revocation',{skip:!installedPython,timeout:90000},async t=>{
+ const root=await mkdtemp('/private/tmp/hub-case-runtime-binding-');
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const directory=path.join(root,'case-readers');await mkdir(directory,{mode:0o700});
+ const config=path.join(directory,'runtime-observation-bindings.json');
+ const f=clone(),run=correlatedRun(f),store=map(f).runtime_store;
+ const mockProofSource=`#!${process.execPath}
+ const fs = require('node:fs');
+ const crypto = require('node:crypto');
+ const [operation, option, file, hashOption, pin] = process.argv.slice(2);
+ if(operation !== 'query' || option !== '--config' || hashOption !== '--config-sha256' || crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== pin) process.exit(1);
+ const value = JSON.parse(fs.readFileSync(0, 'utf8'));
+ const packet_hex=Buffer.from(JSON.stringify({operation:value.operation, request_id:value.request_id})).toString('hex');
+ process.stdout.write(JSON.stringify({schema:'runtime.secs-envelope.v1',packet_hex,signed_context_hex:'00'}));
+ `;
+ const executable=path.join(directory,'fixture-wallet-query');await writeFile(executable,mockProofSource,{mode:0o700});
+ const authorityConfiguration=path.join(directory,'fixture-wallet-config.json'),authorityBytes='{}\n';
+ await writeFile(authorityConfiguration,authorityBytes,{mode:0o600});
+ const digest=value=>createHash('sha256').update(value).digest('hex');
+ let revoke=false;const operations=[];
+ const owner=createServer(async(req,res)=>{
+  try{
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);
+   const payload=JSON.parse(Buffer.concat(chunks)),query=payload.request;
+   const proof=JSON.parse(Buffer.from(payload.authority_base64,'base64').toString());
+   assert.deepEqual(JSON.parse(Buffer.from(proof.packet_hex,'hex')),{operation:query.operation,request_id:query.request_id});
+   operations.push(query.operation);
+   let result;
+   if(query.operation==='store.describe')result={schema:'owner.store-info.v1',service:'process-runtime',request_id:query.request_id,...store,capabilities:['version.graph','run.observation']};
+   else result={...structuredClone(query.operation==='version.graph'?graph(f):run),request_id:query.request_id};
+   if(revoke&&query.operation==='run.observation')await unlink(config);
+   res.setHeader('content-type','application/json');res.end(JSON.stringify(result));
+  }catch{res.writeHead(500).end();}
+ });
+ owner.listen(0,'127.0.0.1');await once(owner,'listening');
+ t.after(()=>new Promise(resolve=>owner.close(resolve)));
+ await writeFile(config,JSON.stringify({schema:'zenith.hub-runtime-observation-bindings.v1',bindings:[{
+  scope:f.scope,runtimeStore:store,endpoint:'http://127.0.0.1:'+owner.address().port,bridgeSha256:digest(readFileSync('profiles/cases/runtime_observation.py')),
+  issuer:{executable,executableSha256:digest(mockProofSource),configuration:authorityConfiguration,configurationSha256:digest(authorityBytes)},
+ }]}),{mode:0o600});
+ const {read}=port(f),origin='http://127.0.0.1:4318';
+ const env={...process.env,ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'};
+ const sdk={python:installedPython,softwareWitness:{files:[await metadataWitness(installedPython)]}};
+ const cases=createCasesRuntime({reader:{read,scope:async()=>({scope:f.scope}),runtimeSdk:async scope=>{assert.deepEqual(scope,f.scope);return sdk;}},root,env,clock:()=>1000});
+ const request=new Request(origin+'/api/cases?source='+f.scope.sourceKey+'&operation=graph&id=case-1',{headers:{host:new URL(origin).host}});
+ const admitted=await cases.get(request);
+ assert.deepEqual(operations,['store.describe','version.graph','store.describe','run.observation']);
+ assert.equal(admitted.runtimeObservation.run.state,'available');
+ assert.equal(admitted.executionSupport[0].state,'succeeded');
+ revoke=true;
+ const revoked=await cases.get(request);
+ assert.equal(revoked.runtimeObservation.run.state,'forbidden');
+ assert.equal(revoked.model.execution.referenceRole,'retained-runtime-graph');
+ assert.deepEqual(revoked.executionSupport,[]);
+ const offline=await cases.get(request);
+ assert.equal(offline.runtimeObservation.state,'unavailable');
+ assert.equal(offline.model.execution.referenceRole,'retained-runtime-graph');
+ assert.equal(operations.length,8);
 });
 
 test('stale canonical status remains visibly stale and cannot become recipient/review evidence',async()=>{

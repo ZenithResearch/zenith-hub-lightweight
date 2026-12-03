@@ -8,13 +8,13 @@ export type AuthorizedRuntimeRead=(operation:'version.graph'|'run.observation',p
 export type ExecutionReadOptions=CaseGraphReadOptions&{mapRef?:RetainedServiceRef;mapCursor?:string|null;mapLimit?:number;executionCursor?:string|null;
  releaseId?:string;runId?:string;expectedRunVersion?:number|null};
 export type RuntimeGraphProvenance={storeId:string;datasetEpoch:string;activationId:string;observedAt:string;sourceRevision:number;graphSha256:string};
-type Availability='available'|'unavailable'|'unsupported'|'forbidden'|'invalid';
+type Availability='available'|'unavailable'|'unsupported'|'forbidden'|'invalid'|'stale'|'wrong-store';
 export type ExecutionReadResult=Omit<CaseGraphReadResult,'model'|'retained'>&{
  model:Omit<CaseGraphModel,'execution'>&{execution:CaseGraphObservation&{referenceRole?:'retained-runtime-graph'|'runtime-graph-observation';runtimeObservation?:RuntimeGraphProvenance}};
  retained:null|(NonNullable<CaseGraphReadResult['retained']>&{executionMapRef?:RetainedServiceRef;runtimeGraphRef?:RetainedServiceRef});
  mapSelection:{state:'selected'|'absent'|'ambiguous'|'partial'|'unavailable'|'unsupported'|'forbidden'|'invalid';mapRefs:RetainedServiceRef[];
   selectedMapRef:RetainedServiceRef|null;coverage:null|{complete:boolean;nextCursor:string|null;visibilityRevision:string}};
- runtimeObservation:{state:Availability;message:string;graph?:RuntimeGraphProvenance;
+ runtimeObservation:{state:Availability;message:string;observedAt?:string;graph?:RuntimeGraphProvenance;
   run?:{state:Availability|'not-observed';message?:string;runId?:string;runVersion?:number;observedAt?:string;mechanicalState?:string;freshness?:'fresh'|'stale'}};
  executionSupport:{nodeId:string;stepIds:string[];aggregation:'all-success'|'any-success'|'observe-only';state:string;freshness:'fresh'|'stale';observedAt:string}[];
 };

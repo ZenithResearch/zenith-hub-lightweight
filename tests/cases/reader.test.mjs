@@ -44,3 +44,16 @@ test('scope hydration consults the exact owner identity and rechecks authorizati
  const f=fixture(),scope=await f.value.scope('intake');assert.equal(scope.scope.storeId,'store-one');assert.equal(scope.admittedUntil,1000);assert.equal(f.calls(),1);
  const resume=f.pause(),pending=f.value.scope('intake');while(f.calls()<2)await new Promise(r=>setImmediate(r));f.readers.delete('reader-intake');resume();await assert.rejects(pending,{code:'case_read_forbidden'});
 });
+test('Runtime borrows only the current scoped local SDK witness',async()=>{
+ const f=fixture(),authority=f.readers.get('reader-intake'),{scope}=await f.value.scope('intake');
+ assert.equal(await f.value.runtimeSdk(scope),null);
+ const software={python:'/private/installed/python'},softwareWitness={files:[{path:software.python,identity:'exact'}]};
+ authority.binding={software,softwareWitness,privateEvidence:'never forward'};
+ const sdk=await f.value.runtimeSdk(scope);
+ assert.deepEqual(sdk,{python:software.python,softwareWitness});
+ sdk.softwareWitness.files[0].identity='changed';
+ assert.equal(authority.binding.softwareWitness.files[0].identity,'exact');
+ await assert.rejects(f.value.runtimeSdk({...scope,viewerId:'another-viewer'}),{code:'case_read_scope_changed'});
+ f.readers.delete('reader-intake');
+ await assert.rejects(f.value.runtimeSdk(scope),{code:'case_read_forbidden'});
+});

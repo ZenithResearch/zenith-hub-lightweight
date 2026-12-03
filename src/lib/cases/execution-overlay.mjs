@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {createCaseHandlingGraphReader,caseGraphEvidenceRef,boundedCaseGraphPage} from './handling-graph.mjs';
 import {caseViewScope} from './view-cache.mjs';
+import {RuntimeObservationError} from './runtime-observation-reader.mjs';
 
 const MAP='urn:service-management:case-execution-map:v1',SOURCE='urn:service-management:source-evidence:v1';
 const HANDLING='urn:service-management:case-handling-plan:v1',ZN='https://zenith-research.ca/ontology/terms/';
@@ -25,6 +26,12 @@ function failure(e){
  if(['forbidden','expired','unauthenticated','case_read_forbidden','case_read_access_required'].includes(e?.code))return 'forbidden';
  if(['case_read_invalid_result','incompatible_version','runtime_contract','invalid_execution_map'].includes(e?.code))return 'invalid';
  return 'unavailable';
+}
+function runtimeFailure(error,label){
+ const state=error instanceof RuntimeObservationError?error.state:failure(error);
+ const observedAt=error instanceof RuntimeObservationError?error.observedAt:undefined;
+ const message=state==='wrong-store'?`${label} refers to a different Runtime store or activation.`:`${label} is ${state}${observedAt?` as of ${observedAt}`:''}.`;
+ return {state,message,...(observedAt?{observedAt}:{})};
 }
 function scopedPort(read,scope,caseId,observation){return async(operation,payload)=>{
  const v=await read({sourceKey:scope.sourceKey,operation,resourceId:caseId,payload});
@@ -168,7 +175,7 @@ export function createCaseExecutionOverlayReader({read,readRuntime,clock=Date.no
      if(saved){same(current,graph);if(liveGraph.data.source_revision!==saved.data.source_revision)invalid();}
      else graph=current;
      response.runtimeObservation={state:'available',message:'Exact authorized Runtime version observation.',graph:provenance(liveGraph)};
-    }catch(e){const state=failure(e);response.runtimeObservation={state,message:`Runtime graph observation is ${state}. Retained topology, when available, remains readable.`};liveGraph=null;}
+    }catch(e){response.runtimeObservation=runtimeFailure(e,'Runtime graph observation');liveGraph=null;}
    }
    const dto=saved||liveGraph;
    if(!dto||!graph){model.execution={state:response.runtimeObservation.state==='forbidden'?'forbidden':response.runtimeObservation.state==='unsupported'?'unsupported':response.runtimeObservation.state==='invalid'?'invalid':'unavailable',
@@ -206,7 +213,7 @@ export function createCaseExecutionOverlayReader({read,readRuntime,clock=Date.no
      state:aggregate(entry.step_ids.map(key=>steps.get(key).state),entry.aggregation),freshness,observedAt:new Date(observed.data.observed_at_ms).toISOString()}));
     const support=new Map(response.executionSupport.map(entry=>[entry.nodeId,entry]));
     for(const node of model.handling.graph?.nodes||[]){const observed=support.get(node.id);if(observed)node.execution={state:observed.state,freshness:observed.freshness,observedAt:observed.observedAt};}
-   }catch(e){const state=failure(e);response.runtimeObservation.run={state,message:`Correlated Runtime run observation is ${state}; no mechanical state overlay was applied.`};}
+   }catch(e){response.runtimeObservation.run=runtimeFailure(e,'Correlated Runtime run observation');}
    return response;
   }
  };
