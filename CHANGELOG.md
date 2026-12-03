@@ -10,6 +10,7 @@
 - Stream verification of reviewed SQLite snapshots — existing Hub databases can exceed the small-file limit used for private JSON and receipt files.
 
 ### Added
+- Pin the current Service Case read contracts — preserve the generated proposal and exact Matrix delivery query shapes used during review.
 - Review, apply and recover conditional Case replacements — retain the exact previous release, run version, disposition and carry-forward selectors.
 - Route authenticated Matrix Case replies through a durable inbox claim — keep them out of ordinary Requests and recover the exact response command.
 - Use the managed Matrix device for private Case evidence and outbound ciphertext — preserve exact account, room, event and reviewed dispatch intent.
