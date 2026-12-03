@@ -4,8 +4,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync,backup} from 'node:sqlite';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
 import {run} from '../../src/lib/requests/service.mjs';
 import {HubApplication} from '../../src/lib/application/database.mjs';
+import {closeApplication} from '../../src/lib/application/owner.mjs';
 import {emptySetup,emptyResources} from '../../src/lib/application/model.mjs';
 import {InboxRepository,inboxRequestId} from '../../src/lib/requests/inbox-repository.mjs';
 import {matrixIntent} from '../../src/lib/requests/controller.mjs';
@@ -17,6 +20,7 @@ import {withIntakeLock} from '../../src/lib/requests/operation-lock.mjs';
 import {createNativeCaseReaderBackup} from '../../src/lib/cases/reader-backup.mjs';
 import {CaseSourceRepository} from '../../src/lib/cases/source-repository.mjs';
 import {createLocalCaseAccess} from '../../src/lib/cases/local-access.mjs';
+import {casesControllerForEnv} from '../../src/lib/cases/runtime.mjs';
 import {retainedCaseReaderMappings} from '../../src/lib/cases/reader-setup.mjs';
 import {createNativeFreshCaseStoreSetup} from '../../src/lib/cases/fresh-store-setup.mjs';
 import {createCaseReaderNativePorts,createNativeCaseReaderSetup,retainedNativeCaseReaderState} from '../../src/lib/cases/reader-native.mjs';
@@ -273,6 +277,57 @@ test('installed R5 maps require explicit SDK admission and preserve full Unicode
  await assert.rejects(cappedAdapter.read({source,reader:cappedReader,action}),/service_intake_output_limit/);
  const full=await adapter.read({source,reader,action}),content=full.data.document.record.content.value,expected='界🙂'.repeat(110000);
  assert.ok(Buffer.byteLength(JSON.stringify(full),'utf8')>2*1024**2);assert.equal(content.inputs.unicodeLong,expected);assert.equal(sha(Buffer.from(content.inputs.unicodeLong)),seed.unicodeSha256);assert.equal(Buffer.byteLength(content.inputs.unicodeLong),seed.unicodeBytes);assert.equal(content.instructions,'Keep complete handling content – 読む 🙂');assert.equal(content.handling_graph.nodes[0].label,'Same label – 同じ 🙂');assert.deepEqual(content.source_refs,full.data.document.content.value.source_refs);assert.ok(limits.every(limit=>limit===8*1024**2));assert.deepEqual((await fs.readdir(semanticRoot)).sort(),files);
+ await verifyRuntimeEntry(t,f,source,reader,adapter,map.data.document.record,seed.mapRefs[0]);
  const db=new DatabaseSync(f.database,{readOnly:true,allowExtension:false});try{assert.equal(db.prepare('SELECT count(*) AS count FROM owner_execution_maps').get().count,2);assert.equal(db.prepare("SELECT count(*) AS count FROM service_outbox WHERE state='started'").get().count,0);}finally{db.close();}
  t.diagnostic(JSON.stringify({serviceWheel:closure.wheels.find(w=>w.filename.startsWith('service_management-')).sha256,runtimeWheel:closure.wheels.find(w=>w.filename.startsWith('process_runtime-')).sha256,buildProvenance:closure.buildProvenance,typedPlanBytes:seed.typedPlanBytes,bridgeResultBytes:Buffer.byteLength(JSON.stringify(full),'utf8'),unicodeBytes:seed.unicodeBytes,runtimeDaemon:false}));
 });
+
+async function verifyRuntimeEntry(t,f,source,reader,adapter,mapping,mapRef){
+ const graph=await adapter.read({source,reader,action:{operation:'case.object.read',resourceId:f.caseId,payload:{ref:mapping.runtime_graph_ref}}});
+ const retained=graph.data.document.record.body.observation;
+ const {dataDir,definitionSetId}=f.app.repository,{repositoryId}=await f.app.status();
+ await write(path.join(f.root,'application.json'),JSON.stringify({schema:'zenith.hub-application-activation.v1',setupRoot:f.root,dataDir,definitionSetId,repositoryId,resourcesFile:null}));
+ const origin='http://127.0.0.1:4318',env={...process.env,ZENITH_HUB_SETUP_DIR:f.root,ZENITH_HUB_DATA_DIR:dataDir,ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin};
+ const cases=await casesControllerForEnv(env);
+ try{
+  const get=params=>cases.get(new Request(origin+'/api/cases?'+new URLSearchParams({source:source.sourceKey,...params}),{headers:{host:new URL(origin).host}}));
+  const {scope}=await get({operation:'scope'});
+  const query={operation:'graph',plan:mapping.plan_ref.canonical_id,id:f.caseId,map:Buffer.from(JSON.stringify(mapRef)).toString('base64url')};
+  assert.equal((await get(query)).runtimeObservation.state,'unavailable');
+  const directory=path.join(f.root,'case-readers'),bindings=path.join(directory,'runtime-observation-bindings.json');
+  const executable=path.join(directory,'synthetic-wallet-command'),configuration=path.join(directory,'synthetic-wallet-config.json');
+  const script=`#!${process.execPath}\nrequire('node:fs').readFileSync(0);process.stdout.write(JSON.stringify({schema:'runtime.secs-envelope.v1',packet_hex:'00',signed_context_hex:'00'}));\n`;
+  await fs.writeFile(executable,script,{mode:0o700});await write(configuration,'{}');
+  let revoke=false;const operations=[];
+  const runtime=createServer(async(req,res)=>{
+   try{
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    const query=JSON.parse(Buffer.concat(chunks)).request;
+    operations.push(query.operation);
+    const info={schema:'owner.store-info.v1',service:'process-runtime',...retained.data.store,capabilities:['version.graph']};
+    const result=query.operation==='store.describe'?info:structuredClone(retained);
+    result.request_id=query.request_id;
+    if(result.data)result.data.observed_at_ms=Date.now();
+    if(revoke&&query.operation==='version.graph')await fs.unlink(bindings);
+    res.setHeader('content-type','application/json');res.end(JSON.stringify(result));
+   }catch{res.writeHead(500).end();}
+  });
+  runtime.listen(0,'127.0.0.1');await once(runtime,'listening');
+  t.after(()=>new Promise(resolve=>runtime.close(resolve)));
+  await write(bindings,JSON.stringify({schema:'zenith.hub-runtime-observation-bindings.v1',bindings:[{
+   scope,runtimeStore:retained.data.store,endpoint:'http://127.0.0.1:'+runtime.address().port,
+   bridgeSha256:sha(await fs.readFile('profiles/cases/runtime_observation.py')),
+   issuer:{executable,executableSha256:sha(script),configuration,configurationSha256:sha('{}')},
+  }]}));
+  const available=await get(query);
+  assert.equal(available.runtimeObservation.state,'available');
+  assert.equal(available.runtimeObservation.graph.graphSha256,retained.data.graph_sha256);
+  assert.deepEqual(operations,['store.describe','version.graph']);
+  assert.ok(!JSON.stringify(available).includes(executable));
+  revoke=true;
+  const denied=await get(query);
+  assert.equal(denied.runtimeObservation.state,'forbidden');
+  assert.equal(denied.model.execution.referenceRole,'retained-runtime-graph');
+  assert.equal(denied.runtimeObservation.graph,undefined);
+ }finally{await closeApplication(f.root);}
+}

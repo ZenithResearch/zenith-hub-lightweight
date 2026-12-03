@@ -7,6 +7,7 @@
 
 ### Added
 - Compose scoped Runtime observations with Cases and recheck Case access after the owner responds — an old, denied or mismatched Runtime result must never supply current execution state or bypass a revoked Case view.
+- Qualify the standard Cases server entry point with installed Service and Runtime SDK wheels — a revoked Runtime binding must fence a late graph response through the same application composition operators use.
 - Add explicitly reviewed Hub-only backups for never-used Requests intake — preserve rollback evidence before first Service initialization and reject damaged or previously used stores.
 - Add explicit reviewed backups for current Request inboxes with consistent snapshots and exact recovery — the legacy-only backup path cannot prepare a complete rollback for native Case inspection, and read-only planning must preserve closed SQLite source files.
 - Add explicitly reviewed Case-source move/restore reconciliation with owner readback, immutable lineage and final file/permission fencing — supported dataset transitions must preserve historical identity without automatic adoption, stale authority or broader read grants.

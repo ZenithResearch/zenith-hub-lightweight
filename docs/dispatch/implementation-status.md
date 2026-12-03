@@ -35,14 +35,14 @@ Existing release-policy approval does not become authority for Matrix senders.
 | Gate | State | Evidence / next requirement |
 | --- | --- | --- |
 | D0/R1–R6 design review | Passed with explicit recipient amendment | Resolution review is a design baseline, not live qualification |
-| R1 Service identity | Owner and Hub reconciliation implemented; saved setup pending | Service `ab29685` adds read-only completed-transition inspection. Hub lineage and same-scope readmission pass actual installed move/restore tests; saved-data rehearsal remains |
-| R2 owner reads/source directory | Native reader and compact Cases view integrated; live setup pending | Separate reviewed installation, identity, source and namespace-limited read permission. GET creates no setup or grants |
+| R1 Service identity | Saved intake identity and Cases binding active | Service `ab29685` adds completed-transition inspection. Installed move/restore and saved-data rehearsal passed before live cutover |
+| R2 owner reads/source directory | Active for the saved intake namespace, with live browser verification | Scoped reader shows the original Case, its linked Request and activity |
 | Shared Cases UI | Committed and imported | Zenith UI `2b82ac7`, `564d023`, `e0d3379`, `ebc77c0`, `2fb9955`: list, no-plan view, complete node/content inspection, graph and map selection |
-| Runtime identity/settlement/graph | Owner contracts committed; live adapter pending | Runtime `19c5bb3` includes identity, exact handoff/retirement and graph/run observations. No production native helper activation is claimed |
+| Runtime identity/settlement/graph | Hub Runtime reader composed and verified on the installed disposable entry point | Runtime `19c5bb3` includes identity, exact handoff/retirement and graph/run observations. Native issuer/receiver compatibility and live provisioning remain open |
 | R3/R4 guarded decisions | Service owner implementation committed; Hub controls/qualification pending | Service `64c0dfa` plus follow-ups implement guarded lanes, initial release, replacement and exact recovery. No new live release controls are exposed |
 | R5/R6 graph/semantic bindings | Owner implementation and read composition integrated | Service `cf1f95b` / `8e44986` retain exact typed objects and mappings. Hub separates Service-retained topology from optional current Runtime observations |
 | Anima execution qualification | Pending | Actual seat/subskill/adapter coverage and reviewed synthetic version; production forwarding stays disabled |
-| Saved-root cutover / live acceptance | Pending | Concrete backup/identity/reader/receiver-cutover review after disposable qualification |
+| Saved-root cutover / live acceptance | Saved source accepted; receiver resume pending | Both sealed activation reviews applied. Verified the saved Case and continuity of the paused receiver |
 
 ## Verified implementation checks
 
@@ -103,31 +103,51 @@ substitution and expired map-continuation recovery. Full Case content retains it
 original owner reference while being labelled as a typed-content projection;
 its pretty-printed text is not claimed to be original JSON-LD bytes.
 
-The running development Hub exposes `/hub/cases` without registering sources or
-granting access. It correctly reports that sources are not registered. Browser
-qualification of disposable four-Case fixtures stalled in the browser tool and
-remains unverified; a successful build is not visual acceptance.
+The saved intake Cases source and its namespace-scoped reader are active after
+reviewed backup, identity and compatible receiver cutover. Browser qualification
+verified the original Case, linked Request, owner activity, unplanned state and
+selection after navigation and reload. An authorized empty result and simulated
+denied and unavailable responses displayed distinctly. The original Requests
+receiver remains paused pending a fresh, separately approved resume review.
 
 The reviewed backup CLI for current v2 intake passes 44 related checks plus a
 focused schema5-completeness check. It derives paused receivers, captures complete
 Hub/Service snapshots and private files, rejects changes/partial overwrites, and
 recovers the exact completed backup. Closed WAL sources use fenced immutable
-reads; only fresh copies change journal mode. A never-used/missing-Service
-Hub-only backup mode remains pending full-goal work.
+reads; only fresh copies change journal mode. The explicit Hub-only backup mode
+for never-used intake passes local and installed-wheel qualification through
+initialization, recovery, an empty Cases source and its first open Case. Integrated
+clean-clone smoke and hosted CI remain release gates.
 
-Before saved-root activation: complete the saved-data rehearsal, preserve legacy IRI namespace
-bases, and review the exact source/read permission and paused receiver cutover.
-Before guarded operations: qualify production native operation compatibility,
-policy activation and end-to-end release/replacement. No unplanned Case requires
-Runtime. The current Hub composition has no production Runtime read adapter;
-live availability stays explicitly unavailable while saved topology is readable.
+The Cases server resolves Runtime access from the activated Hub's owner-private
+configuration. The authorized reader supplies its verified SDK witness. A missing
+binding leaves retained Service topology readable. Native issuer/receiver
+qualification, live provisioning and vertical execution acceptance remain open.
 
-Saved setup, connections, Requests/Cases, sessions, keys, room/device identity,
-Wallet data, production forwarding and Devgraph have not been migrated or granted
-new authority. The development Hub was restarted only to relocate its generated
-Next cache to private external storage while retaining its original cache path.
-Production builds use disposable external roots; native tests use disposable
-local/external roots. No qualification root is a live receiver or execution service. No saved application state was moved or deleted.
+The saved cutover preserved setup, connections, Request/Case identities and IRIs,
+sessions, keys, room/device identity and the original receiver cursor. Production
+forwarding remains disabled. Runtime and Procedure qualification uses disposable
+roots. Wallet and Devgraph authority are outside the saved Cases activation.
+
+### Installed Runtime observation entry point
+
+The targeted installed fixture in `tests/cases/reader-native.test.mjs` is selected
+by `--test-name-pattern='installed R5 maps'` with the pinned
+`ZENITH_CASE_READER_TEST_R5_WHEELS` closure. One selected check passed with zero
+skips. It opens the activated disposable Hub via `casesControllerForEnv`, reads
+the installed Service plan/map and a 2,347,444-byte Unicode plan, and uses the
+installed Runtime SDK through a synthetic issuer and loopback observation server.
+Removing the binding during an observation withholds the late Runtime response
+and keeps the Service-retained topology available. The fixture supplies no live
+native issuer or receiver evidence. The fixture's recorded source associations
+and exact wheel hashes are:
+
+| Owner | Source commit | Wheel SHA-256 |
+| --- | --- | --- |
+| Service Management | `8e4498616faebbbd27388da1f61ff2ca591b7068` | `f68cbb31ac4fa449ee21768dda77dfd7a00da12571f0f1d0270c3f11f9dc45ec` |
+| Process Runtime | `19c5bb3453d14e405a26035df491c261e1da6be0` | `e93a8f28892128684640c9cc992d1951620fb17d9d2912a85b31ea33887d81e8` |
+
+Build provenance for these wheels is unattested.
 
 ## Community membership intake handoff (planning only)
 
