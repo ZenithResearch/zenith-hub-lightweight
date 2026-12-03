@@ -10,6 +10,7 @@
 - Stream verification of reviewed SQLite snapshots — existing Hub databases can exceed the small-file limit used for private JSON and receipt files.
 
 ### Added
+- Display an exact retained generated proposal inside the selected Case — inspect owner-verified Procedure and support evidence through the existing scoped reader before any release review.
 - Compose scoped Runtime observations with Cases and recheck Case access after the owner responds — an old, denied or mismatched Runtime result must never supply current execution state or bypass a revoked Case view.
 - Qualify the standard Cases server entry point with installed Service and Runtime SDK wheels — a revoked Runtime binding must fence a late graph response through the same application composition operators use.
 - Add explicitly reviewed Hub-only backups for never-used Requests intake — preserve rollback evidence before first Service initialization and reject damaged or previously used stores.

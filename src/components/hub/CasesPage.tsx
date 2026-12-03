@@ -8,6 +8,7 @@ import {defaultCasesView,readCasesView,restoreCasesView,saveCasesView} from '@/l
 import {visiblePoll} from '@/lib/hub/visible-poll.mjs';
 import {CaseGraphInspector} from '@/vendor/zenith-ui/Cases/CaseGraphInspector';
 import {CasePlanContent} from '@/vendor/zenith-ui/Cases/CasePlanContent';
+import {CaseInitialReleaseReview,type CaseInitialReleaseModel} from '@/vendor/zenith-ui/Cases/CaseInitialReleaseReview';
 import {useCasePlanContent} from './useCasePlanContent';
 import {admitCasePlanContentBinding} from '@/lib/cases/content-state.mjs';
 import {isCaseGraphModel,isCaseGraphNodeContent,type CaseGraphNodeContent} from '@/vendor/zenith-ui/Cases/CaseGraphTypes';
@@ -41,10 +42,11 @@ const textFor=(state:CasesSource['state'])=>state==='needs-access'?'Reader acces
 const graphRef=(r:RetainedServiceRef)=>({storeId:r.store_id,datasetEpoch:r.dataset_epoch,objectId:r.object_id,objectRevision:r.object_revision,sha256:r.sha256,schema:{id:r.schema_id,sha256:r.schema_sha256},definitionSetDigest:r.definition_set_digest,definitions:[{id:r.context_id,sha256:r.context_sha256},{id:r.profile_id,sha256:r.profile_sha256}]});
 const mappingId=(r:RetainedServiceRef)=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(r)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 
-export function CasesPage({sourceKey='',caseId=''}:{sourceKey?:string;caseId?:string}){
- const router=useRouter(),[directory,setDirectory]=useState<Directory|null>(null),[model,setModel]=useState<CasesModel|null>(null),[view,setView]=useState<CasesView>(()=>({...defaultCasesView(),sourceKey,selectedCaseId:caseId}));
+export function CasesPage({sourceKey='',caseId='',proposalRef=''}:{sourceKey?:string;caseId?:string;proposalRef?:string}){
+ const router=useRouter(),[directory,setDirectory]=useState<Directory|null>(null),[model,setModel]=useState<CasesModel|null>(null),[view,setView]=useState<CasesView>(()=>({...defaultCasesView(),sourceKey,selectedCaseId:caseId,...(proposalRef?{section:'plan' as const}:{})}));
  const [refresh,setRefresh]=useState(0),[cursor,setCursor]=useState<string|null>(null),[listBusy,setListBusy]=useState(false),[detailBusy,setDetailBusy]=useState(false),[error,setError]=useState(''),[admittedUntil,setAdmittedUntil]=useState(0);
  const [activityCursor,setActivityCursor]=useState<string|null>(null),[graph,setGraph]=useState<ExecutionReadResult|null>(null),[graphView,setGraphView]=useState(defaultCaseGraphView),[graphBusy,setGraphBusy]=useState(false),[nodeContent,setNodeContent]=useState<CaseGraphNodeContent|null>(null);
+ const [retainedProposal,setRetainedProposal]=useState<{ref:string;model:CaseInitialReleaseModel}|null>(null),[proposalFailed,setProposalFailed]=useState(false);
  const graphBinding=useRef('');
  const workspace=useRef(''),latest=useRef(model);latest.current=model;
  const scopeKey=model?.scope?caseViewScope(model.scope):'';
@@ -57,7 +59,18 @@ export function CasesPage({sourceKey='',caseId=''}:{sourceKey?:string;caseId?:st
   setModel(prior=>prior?{...(retain?prior:empty(prior.sources)),sources:prior.sources.map(s=>s.key===key?{...s,state,message:textFor(state)}:s)}:prior);
  }
  useEffect(()=>visiblePoll(()=>setRefresh(v=>v+1),{interval:30000}),[]);
- useEffect(()=>{if(sourceKey)setView(prior=>prior.sourceKey===sourceKey&&prior.selectedCaseId===caseId?prior:{...prior,sourceKey,selectedCaseId:caseId,section:'overview'});},[sourceKey,caseId]);
+ useEffect(()=>{if(sourceKey)setView(prior=>prior.sourceKey===sourceKey&&prior.selectedCaseId===caseId&&!proposalRef?prior:{...prior,sourceKey,selectedCaseId:caseId,section:proposalRef?'plan':'overview'});},[sourceKey,caseId,proposalRef]);
+ useEffect(()=>{
+  setRetainedProposal(null);setProposalFailed(false);
+  if(!proposalRef||!sourceKey||!caseId||!scopeKey||view.sourceKey!==sourceKey||view.selectedCaseId!==caseId||view.section!=='plan')return;
+  const life=new AbortController();
+  void read<CaseInitialReleaseModel>({source:sourceKey,id:caseId,operation:'proposal',proposal:proposalRef},life.signal).then(value=>{
+   if(life.signal.aborted)return;
+   if(caseViewScope(value.scope)!==scopeKey||value.caseId!==caseId||value.action.state!=='inspect-only')throw new ReadFailure('case_read_invalid_result');
+   setRetainedProposal({ref:proposalRef,model:value});
+  }).catch(()=>{if(!life.signal.aborted)setProposalFailed(true);});
+  return()=>life.abort();
+ },[sourceKey,caseId,proposalRef,scopeKey,view.sourceKey,view.selectedCaseId,view.section,refresh]);
  useEffect(()=>{
   const life=new AbortController();
   void read<Directory>({},life.signal).then(d=>{
@@ -181,5 +194,9 @@ export function CasesPage({sourceKey='',caseId=''}:{sourceKey?:string;caseId?:st
   setView(next);
  }
  const maps=graph?.mapSelection?[...graph.mapSelection.mapRefs,...(graph.mapSelection.selectedMapRef?[graph.mapSelection.selectedMapRef]:[])].filter((r,i,a)=>a.findIndex(v=>mappingId(v)===mappingId(r))===i):[];
- return <CasesWorkbench model={model} view={view} busy={listBusy||detailBusy} error={error} onViewChange={change} onRefresh={()=>{setCursor(null);setRefresh(v=>v+1);}} onLoadMore={()=>setCursor(model?.page?.nextCursor||null)} onLoadMoreActivity={()=>setActivityCursor(model?.detail?.activity?.nextCursor||null)} renderSection={({detail,section,scope})=>['plan','progress'].includes(section)&&graph&&caseViewScope(graph.model.scope)===caseViewScope(scope)&&graph.model.caseId===detail.case.id&&graph.model.casePlanId===detail.case.currentPlanRevisionId?<CaseGraphInspector model={graph.model} expectedScope={scope} caseId={detail.case.id} casePlanId={detail.case.currentPlanRevisionId} busy={graphBusy} nodeContent={nodeContent} contentPanel={contentBinding?<CasePlanContent model={planContent.model} expectedScope={scope} caseId={detail.case.id} casePlanId={detail.case.currentPlanRevisionId} onRead={planContent.onRead} onReadNextChunk={planContent.onReadNextChunk}/>:undefined} liveStatus={graph.runtimeObservation?[graph.runtimeObservation.message,graph.runtimeObservation.run?.message].filter(Boolean).join(' '):undefined} mappingOptions={maps.length?maps.map(r=>({id:mappingId(r),label:r.canonical_id+' · revision '+r.object_revision})):undefined} selectedMappingId={graph.mapSelection?.selectedMapRef?mappingId(graph.mapSelection.selectedMapRef):graphView.map||''} onMappingChange={map=>setGraphView(prior=>({...prior,map:map||null,cursor:null,executionCursor:null,selectedNodeId:'',nodePage:0}))} mappingNextCursor={graph.mapSelection?.coverage?.nextCursor} onLoadMoreMappings={mapCursor=>setGraphView(prior=>({...prior,mapCursor}))} mode={graphView.mode} selectedNodeId={graphView.selectedNodeId} nodePage={graphView.nodePage} onModeChange={mode=>setGraphView(prior=>({...prior,mode,selectedNodeId:'',nodePage:0}))} onSelectNode={selectedNodeId=>setGraphView(prior=>({...prior,selectedNodeId}))} onNodePageChange={nodePage=>setGraphView(prior=>({...prior,nodePage}))} onLoadMore={(mode,next)=>setGraphView(prior=>({...prior,...(mode==='handling'?{cursor:next}:{executionCursor:next}),nodePage:0,selectedNodeId:''}))}/>:undefined} onOpenCase={(source,id)=>router.push('/hub/cases/'+encodeURIComponent(source)+'/'+encodeURIComponent(id))} onNavigate={href=>router.push(href)}/>;
+ return <CasesWorkbench model={model} view={view} busy={listBusy||detailBusy} error={error} onViewChange={change} onRefresh={()=>{setCursor(null);setRefresh(v=>v+1);}} onLoadMore={()=>setCursor(model?.page?.nextCursor||null)} onLoadMoreActivity={()=>setActivityCursor(model?.detail?.activity?.nextCursor||null)} renderSection={({detail,section,scope})=>section==='plan'&&proposalRef&&scope.sourceKey===sourceKey&&detail.case.id===caseId
+  ? retainedProposal?.ref===proposalRef&&caseViewScope(retainedProposal.model.scope)===caseViewScope(scope)
+   ? <CaseInitialReleaseReview model={retainedProposal.model} expectedScope={scope} caseId={caseId} current={null}/>
+   : <p role={proposalFailed?'alert':'status'}>{proposalFailed?'The retained proposal is unavailable for this Case.':'Reading retained proposal…'}</p>
+  : ['plan','progress'].includes(section)&&graph&&caseViewScope(graph.model.scope)===caseViewScope(scope)&&graph.model.caseId===detail.case.id&&graph.model.casePlanId===detail.case.currentPlanRevisionId?<CaseGraphInspector model={graph.model} expectedScope={scope} caseId={detail.case.id} casePlanId={detail.case.currentPlanRevisionId} busy={graphBusy} nodeContent={nodeContent} contentPanel={contentBinding?<CasePlanContent model={planContent.model} expectedScope={scope} caseId={detail.case.id} casePlanId={detail.case.currentPlanRevisionId} onRead={planContent.onRead} onReadNextChunk={planContent.onReadNextChunk}/>:undefined} liveStatus={graph.runtimeObservation?[graph.runtimeObservation.message,graph.runtimeObservation.run?.message].filter(Boolean).join(' '):undefined} mappingOptions={maps.length?maps.map(r=>({id:mappingId(r),label:r.canonical_id+' · revision '+r.object_revision})):undefined} selectedMappingId={graph.mapSelection?.selectedMapRef?mappingId(graph.mapSelection.selectedMapRef):graphView.map||''} onMappingChange={map=>setGraphView(prior=>({...prior,map:map||null,cursor:null,executionCursor:null,selectedNodeId:'',nodePage:0}))} mappingNextCursor={graph.mapSelection?.coverage?.nextCursor} onLoadMoreMappings={mapCursor=>setGraphView(prior=>({...prior,mapCursor}))} mode={graphView.mode} selectedNodeId={graphView.selectedNodeId} nodePage={graphView.nodePage} onModeChange={mode=>setGraphView(prior=>({...prior,mode,selectedNodeId:'',nodePage:0}))} onSelectNode={selectedNodeId=>setGraphView(prior=>({...prior,selectedNodeId}))} onNodePageChange={nodePage=>setGraphView(prior=>({...prior,nodePage}))} onLoadMore={(mode,next)=>setGraphView(prior=>({...prior,...(mode==='handling'?{cursor:next}:{executionCursor:next}),nodePage:0,selectedNodeId:''}))}/>:undefined} onOpenCase={(source,id)=>router.push('/hub/cases/'+encodeURIComponent(source)+'/'+encodeURIComponent(id))} onNavigate={href=>router.push(href)}/>;
 }

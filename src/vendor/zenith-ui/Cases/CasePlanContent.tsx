@@ -54,6 +54,13 @@ function Value({value, path, pageSize, initiallyOpen = false}: TreeProps) {
     {open && (isHandlingPlanContent(value) ? <Sections value={value} path={path} pageSize={pageSize}/> : <Fields fields={fields} path={path} pageSize={pageSize} array={array}/>)}
   </details>;
 }
+/** Typed disclosure shared by plan and proposal presentation. The host admits the complete content. */
+export function CasePlanDocument({content,pageSize}:{content:CasePlanJsonValue;pageSize?:number}) {
+  return isHandlingPlanContent(content) ? <Sections value={content} path="" pageSize={pageSize}/> : <>
+    <small className="zn-casecontent__root-type">{casePlanJsonType(content)}</small>
+    <Value value={content} path="" pageSize={pageSize} initiallyOpen={typeof content === "object"}/>
+  </>;
+}
 function Progress({value}: {value?: CasePlanContentProgress}) {
   if (!value) return null;
   return <p className="zn-casecontent__muted">{value.receivedBytes} {value.totalBytes === undefined ? "bytes read" : "of " + value.totalBytes + " bytes read"}{value.receivedChunks === undefined ? "" : " · " + value.receivedChunks + " chunks received"}</p>;
@@ -73,7 +80,7 @@ export function CasePlanContent(props: CasePlanContentProps) {
       {model.state === "limited" && props.onReadNextChunk && <button type="button" onClick={() => props.onReadNextChunk?.(model.nextCursor)}>Read next content chunk</button>}
       {model.state === "limited" && !props.onReadNextChunk && <p className="zn-casecontent__muted">A reader continuation is unavailable.</p>}
       {props.onRead && ["idle", "unavailable", "invalid"].includes(model.state) && <button type="button" onClick={props.onRead}>Read plan content</button>}
-      {model.state === "available" && <div key={identity} className="zn-casecontent__document">{isHandlingPlanContent(model.content) ? <Sections value={model.content} path="" pageSize={props.pageSize}/> : <><small className="zn-casecontent__root-type">{casePlanJsonType(model.content)}</small><Value value={model.content} path="" pageSize={props.pageSize} initiallyOpen={typeof model.content === "object"}/></>}</div>}
+      {model.state === "available" && <div key={identity} className="zn-casecontent__document"><CasePlanDocument content={model.content} pageSize={props.pageSize}/></div>}
     </>}
   </section>;
 }

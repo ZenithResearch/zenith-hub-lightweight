@@ -9,6 +9,8 @@ import {serviceReadQuery,validateServiceReadResult} from './service-protocol.mjs
 import {createCaseExecutionOverlayReader} from './execution-overlay.mjs';
 import {createRuntimeObservationReader} from './runtime-observation-reader.mjs';
 import {createRuntimeObservationAccess} from './runtime-observation-access.mjs';
+import {createInitialReleaseContext} from './initial-release-context.mjs';
+import {caseGraphEvidenceRef} from './handling-graph.mjs';
 import {caseViewScope} from './view-cache.mjs';
 import {reject} from '../objects/registry.mjs';
 const owners=process[Symbol.for('zenith.hub.cases.readers.v1')] ||= new Map();
@@ -27,7 +29,13 @@ export function createCasesRuntime({reader,root,env,resolveRuntimeAccess=root?cr
   }
  }:undefined;
  const graphs=createCaseExecutionOverlayReader({read:action=>reader.read(action),readRuntime,clock});
- return createCasesController({reader,graphs,env});
+ const loadProposal=createInitialReleaseContext({reader,resolveSelection:({selection})=>({selection,subject:null,reviewRefs:[]})});
+ const readProposal=async selection=>{
+  const {proposal}=await loadProposal(selection);
+  return {scope:selection.scope,caseId:selection.caseId,proposal:{reference:caseGraphEvidenceRef(proposal.ref),content:proposal.content},
+   action:{state:'inspect-only'}};
+ };
+ return createCasesController({reader,graphs,readProposal,env});
 }
 
 export async function casesControllerForEnv(env=process.env){
