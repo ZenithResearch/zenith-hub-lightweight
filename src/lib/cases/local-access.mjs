@@ -12,7 +12,7 @@ import {serviceReadQuery,validateServiceReadResult} from './service-protocol.mjs
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._-]{0,127}$/.test(v);
 const same=(a,b)=>stableJSON(a)===stableJSON(b);
-const ops=['store.describe','case.list','case.inspect','case.activity','request.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect','case.execution-map.inspect','case.execution-map.list'];
+const ops=['store.describe','case.list','case.inspect','case.activity','request.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect','case.execution-map.inspect','case.execution-map.list','case.plan.proposal.list'];
 const fields=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 export function createLocalCaseAccess({root,env=process.env,execute=run,clock=Date.now}={}){
  const directory=path.join(root,'case-readers');

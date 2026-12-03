@@ -19,7 +19,7 @@ const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const absolute=v=>typeof v==='string'&&path.isAbsolute(v)&&path.normalize(v)===v&&!v.includes('\0');
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const operations=['store.describe','case.list','case.inspect','case.activity','request.inspect'];
-const guardedOperations=['case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect','case.execution-map.list','case.execution-map.inspect'];
+const guardedOperations=['case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect','case.execution-map.list','case.execution-map.inspect','case.plan.proposal.list'];
 const supportedOperations=[...operations,...guardedOperations];
 const bridge=path.resolve('profiles/cases/bridge.py');
 const bytes=v=>stableJSON(v)+'\n';

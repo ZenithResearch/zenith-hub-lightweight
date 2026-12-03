@@ -16,7 +16,7 @@ ajv.addSchema(load('service.command.v1.schema.json'),'service.command.v1.schema.
 const querySchema=ajv.compile(load('service.query.v2.schema.json')),resultSchema=ajv.compile(load('service.query-result.v2.schema.json'));
 const fail=()=>reject('case_read_invalid_result',502);
 const identifier=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9._-]{0,127}$/.test(v);
-const guarded=new Set(['case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect','case.execution-map.inspect','case.execution-map.list']);
+const guarded=new Set(['case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect','case.execution-map.inspect','case.execution-map.list','case.plan.proposal.list']);
 const ZN='https://zenith-research.ca/ontology/terms/';
 function ref(value,kind,id){if(value!==null&&(value.kind!==kind||value.id!==id))fail();}
 function row(value){
@@ -87,6 +87,17 @@ function validateGuardedRead(value,query){
   if(r.release_id!==query.payload.release_id||r.case_id!==query.resource.id||r.event_id!==h.event_id||r.plan_id!==h.revision_id)fail();
   target(r.plan_ref,'CasePlan',r.plan_id,r.ordinal);
   for(const key of ['proposal_ref','policy_ref','decision_ref'])target(r[key],'Artifact');
+ }else if(op==='case.plan.proposal.list'){
+  if(d.rows.length>query.payload.limit||d.complete!==(d.next_cursor===null)||!d.rows.length&&!d.complete
+     ||new Set(d.rows.map(row=>row.proposal_ref.object_id)).size!==d.rows.length)fail();
+  for(const row of d.rows){
+   const {proposal_ref:proposal,origin_ref:origin}=row;
+   target(proposal,'Artifact');target(origin,'Artifact');
+   if(proposal.schema_id!=='urn:service-management:case-handling-plan:v1'||origin.schema_id!=='urn:service-management:source-evidence:v1'
+      ||proposal.canonical_version!==1||origin.canonical_version!==1||!/^artifact-[a-f0-9]{48}$/.test(proposal.canonical_id)
+      ||origin.canonical_id!=='procedure-origin-'+proposal.canonical_id.slice('artifact-'.length)
+      ||origin.dataset_epoch!==proposal.dataset_epoch||row.initial_release_candidate&&proposal.dataset_epoch!==value.store.dataset_epoch)fail();
+  }
  }else if(op==='case.execution-map.list'){
   if(!isDeepStrictEqual(d.plan_ref,query.payload.plan_ref)||d.map_refs.length>query.payload.limit||d.complete!==(d.next_cursor===null)||new Set(d.map_refs.map(r=>r.object_id+'|'+r.object_revision)).size!==d.map_refs.length)fail();
   for(const r of d.map_refs){target(r,'Artifact');if(r.schema_id!=='urn:service-management:case-execution-map:v1')fail();}

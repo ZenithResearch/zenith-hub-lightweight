@@ -9,6 +9,13 @@ test('local read transport resolves a directory, authorized scope and bounded Ca
  assert.deepEqual(f.calls,['directory',['scope','intake'],{sourceKey:'intake',operation:'case.list',resourceId:null,payload:{limit:25,cursor:null,state:null}}]);
  await f.controller.get(request('?source=other&operation=inspect&id=equal-id'));assert.equal(f.calls.at(-1).sourceKey,'other');
 });
+test('proposal discovery delegates a closed bounded read for the selected Case',async()=>{
+ const {calls,controller}=fixture(),cursor='scope.'+'a'.repeat(64);
+ await controller.get(request('?source=intake&operation=proposals&id=case-one&limit=3&cursor='+cursor));
+ assert.deepEqual(calls,[{sourceKey:'intake',operation:'case.plan.proposal.list',resourceId:'case-one',payload:{limit:3,cursor}}]);
+ await assert.rejects(controller.get(request('?source=intake&operation=proposals&id=case-one&proposal=forged')),{code:'invalid_case_read'});
+ assert.equal(calls.length,1);
+});
 test('paths, authority overrides, ambiguous params and mutations are rejected by transport',async()=>{
  const f=fixture();for(const query of ['?path=/private/store','?source=a&source=b','?source=a&operation=close','?source=a&operation=list&limit=101','?source=a&operation=inspect&id=one&viewer=owner','?source=a&operation=inspect&id=one&id=two','?operation=list'])await assert.rejects(f.controller.get(request(query)),{code:'invalid_case_read'});
  assert.equal(f.calls.length,0);

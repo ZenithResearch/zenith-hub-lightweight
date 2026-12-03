@@ -60,6 +60,9 @@ export function createCasesController({reader,graphs,readProposal,env=process.en
   }else if(operation==='activity'){
    only(params,['source','operation','id','limit','cursor']);
    action={sourceKey,operation:'case.activity',resourceId,payload:{limit:limit(single(params,'limit')),cursor}};
+  }else if(operation==='proposals'){
+   only(params,['source','operation','id','limit','cursor']);
+   action={sourceKey,operation:'case.plan.proposal.list',resourceId,payload:{limit:limit(single(params,'limit')),cursor}};
   }else if(operation==='inspect'||operation==='request'){
    only(params,['source','operation','id']);
    action={sourceKey,operation:operation==='inspect'?'case.inspect':'request.inspect',resourceId,payload:{}};

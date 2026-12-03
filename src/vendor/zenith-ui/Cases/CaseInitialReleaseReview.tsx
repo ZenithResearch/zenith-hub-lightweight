@@ -10,6 +10,32 @@ import "./CaseInitialReleaseReview.css";
 
 type Proposal = {reference:CaseGraphEvidenceRef;content:CasePlanJsonValue};
 type OriginalCommand = {requestId:string;commandDigest:string};
+export type CaseGeneratedProposal = {
+  href:string;reference:CaseGraphEvidenceRef;procedureId:string;processVersion:string;initialReleaseCandidate:boolean;
+};
+type CaseGeneratedProposalsProps = {
+  rows:CaseGeneratedProposal[];selectedSha256?:string;busy:boolean;message?:string;
+  onPrevious?:()=>void;onNext?:()=>void;
+};
+
+export function CaseGeneratedProposals({rows,selectedSha256,busy,message,onPrevious,onNext}:CaseGeneratedProposalsProps) {
+  return <section className="zn-case-release zn-casecontent" aria-label="Generated proposals" aria-busy={busy}>
+    <h3>Generated proposals</h3>
+    {message&&<p role="status">{message}</p>}
+    {busy&&rows.length===0&&<p role="status">Reading generated proposals…</p>}
+    {rows.length>0&&<ul>{rows.map(row=><li key={row.href}>
+      <a href={row.href} aria-current={row.reference.sha256===selectedSha256?'true':undefined}>
+        {row.procedureId} · {row.processVersion}
+      </a>
+      <div>Proposal <code>{row.reference.sha256.slice(0,12)}</code>{row.initialReleaseCandidate&&' · Ready for release review'}</div>
+    </li>)}</ul>}
+    {(onPrevious||onNext)&&<div className="zn-case-release__actions">
+      {onPrevious&&<button type="button" disabled={busy} onClick={onPrevious}>Previous proposals</button>}
+      {onNext&&<button type="button" disabled={busy} onClick={onNext}>Next proposals</button>}
+    </div>}
+  </section>;
+}
+
 type Action =
   | {state:"inspect-only"}
   | {state:"reviewable";policyRef:CaseGraphEvidenceRef;reviewRefs:CaseGraphEvidenceRef[]}

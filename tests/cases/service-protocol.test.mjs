@@ -46,3 +46,21 @@ test('object reads preserve exact historical reference epochs but reject substit
  const good=guardedFixture('handling');good.v.data.case_ref.dataset_epoch='11111111-1111-4111-8111-111111111111';assert.doesNotThrow(()=>validateServiceReadResult(good.v,good.q));
  const bad=guardedFixture('object');bad.q.payload.ref.object_id='bad value';assert.throws(()=>serviceReadQuery({store},{operation:'case.object.read',resourceId:'case-1',payload:bad.q.payload}),{code:'invalid_case_read'});
 });
+
+test('proposal discovery validates the exact Case, generated association, and paging bounds',()=>{
+ const {v:observed}=guardedFixture('object');
+ const q=serviceReadQuery(source,{operation:'case.plan.proposal.list',resourceId:'case-one',payload:{limit:1,cursor:null}},'proposal-page');
+ const digest='2'.repeat(64);
+ const artifact={...observed.data.object_ref,...q.expected_store,object_type:'https://zenith-research.ca/ontology/terms/Artifact',canonical_version:1};
+ const valid=result(q,{case_id:'case-one',owner_observation:{...q.expected_store,activation_id:'11111111-1111-4111-8111-111111111111'},
+  rows:[{proposal_ref:{...artifact,canonical_id:'artifact-'+digest.slice(0,48),schema_id:'urn:service-management:case-handling-plan:v1'},
+   origin_ref:{...artifact,canonical_id:'procedure-origin-'+digest.slice(0,48),schema_id:'urn:service-management:source-evidence:v1'},
+   procedure_id:'reviewed',process_version:'review-v1',initial_release_candidate:true}],next_cursor:null,visibility_revision:digest,complete:true});
+ assert.deepEqual(validateServiceReadResult(valid,q),valid);
+ for(const change of [v=>v.data.case_id='another',v=>v.data.rows[0].origin_ref.canonical_id='unrelated',
+  v=>v.data.rows[0].origin_ref.dataset_epoch=store.storeId,v=>v.data.rows[0].proposal_ref.schema_id='urn:other',
+  v=>v.data.rows.push(structuredClone(v.data.rows[0])),v=>v.data.next_cursor='unexpected']){
+  const forged=structuredClone(valid);change(forged);
+  assert.throws(()=>validateServiceReadResult(forged,q),{code:'case_read_invalid_result'});
+ }
+});

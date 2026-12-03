@@ -10,6 +10,7 @@ export type CasesWorkbenchProps = {
   model: CasesModel | null; view: CasesView; busy?: boolean; error?: string;
   onViewChange: (view: CasesView) => void; onRefresh: () => void; onLoadMore: () => void;
   renderSection?: (value: {detail: CaseDetail; section: CaseSection; scope: CasesScope}) => ReactNode | undefined;
+  renderPlanProposals?: (value: {detail: CaseDetail; scope: CasesScope}) => ReactNode;
   onLoadMoreActivity?: () => void;
   onOpenCase?: (sourceKey: string, caseId: string) => void; onNavigate?: HubNavigate;
 };
@@ -77,9 +78,11 @@ export function CasesWorkbench(p: CasesWorkbenchProps) {
   const rows = page?.rows.filter(row => view.stateFilter === "all" || row.state === view.stateFilter) || [];
   const change = (next: Partial<CasesView>) => p.onViewChange({...view, ...next});
   function inspection(row: CaseRow, id: string) {
-    const custom = detail?.case.id === row.id && model?.scope ? p.renderSection?.({detail, section:view.section, scope:model.scope}) : undefined;
+    const scope = detail?.case.id === row.id ? model?.scope : null;
+    const custom = scope && detail ? p.renderSection?.({detail, section:view.section, scope}) : undefined;
     return <section className="zn-cases__inspection" id={id} aria-label={"Case " + row.id + " details"}>
       <nav className="zn-cases__sections" aria-label="Case sections">{sections.map(s => <button key={s.id} type="button" aria-pressed={view.section === s.id} onClick={() => change({section: s.id})}>{s.label}</button>)}</nav>
+      {view.section === "plan" && scope && detail && p.renderPlanProposals?.({detail, scope})}
       {detail?.case.id === row.id ? (custom === undefined ? <CaseInspection detail={detail} section={view.section} onNavigate={p.onNavigate} onLoadMoreActivity={p.onLoadMoreActivity}/> : custom) : <p role="status">{p.busy ? "Reading Case…" : "Case details have not been read. Refresh to check this Case."}</p>}
       {p.onOpenCase && <button className="zn-cases__permalink" type="button" onClick={() => p.onOpenCase?.(source!.key, row.id)}>Open Case view →</button>}
     </section>;

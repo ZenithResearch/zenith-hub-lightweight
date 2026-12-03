@@ -122,7 +122,7 @@ def run(directory, envelope):
                 or len(set(p["namespaceIds"])) != len(p["namespaceIds"]) or p["storeWide"] and p["namespaceIds"]
                 or not isinstance(p["operations"], list) or not all(isinstance(v, str) for v in p["operations"])
                 or len(set(p["operations"])) != len(p["operations"])
-                or not set(p["operations"]) <= {"store.describe", "case.list", "case.inspect", "case.activity", "request.inspect", "case.handling.inspect", "case.object.read", "case.plan.inspect", "case.release.inspect", "case.replacement.inspect", "case.execution-map.inspect", "case.execution-map.list"}):
+                or not set(p["operations"]) <= {"store.describe", "case.list", "case.inspect", "case.activity", "request.inspect", "case.handling.inspect", "case.object.read", "case.plan.inspect", "case.release.inspect", "case.replacement.inspect", "case.execution-map.inspect", "case.execution-map.list", "case.plan.proposal.list"}):
             denied()
         return p
 

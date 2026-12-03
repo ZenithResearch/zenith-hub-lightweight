@@ -529,6 +529,8 @@ def owner_operation(operation, value):
                 for table, kind in [("service_requests", "Request"), ("cases", "Case")]:
                     for (raw,) in connection.execute("SELECT data_json FROM " + table):
                         repository.validate_projection(connection, kind, load(raw))
+                if connection.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='owner_case_artifacts'").fetchone():
+                    supported = sorted(set(supported) | ({"case.plan.proposal.list"} & set(READ_OPERATIONS)))
                 if connection.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='owner_execution_maps'").fetchone():
                     try:
                         from process_runtime_client.owner import validate_owner_wire
