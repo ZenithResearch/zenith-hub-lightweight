@@ -39,7 +39,7 @@ export async function casesCLI(args,{print=value=>console.log(JSON.stringify(val
  const app=await applicationForRoot(root),sources=new CaseSourceRepository(app),native=createNativeCaseReaderSetup({root,app,sources,...options});
  try{
   if(command==='backup-plan'){
-   if(!flags['--input']||!flags['--review'])fail('case_reader_input_and_review_required');const review=await createNativeCaseReaderBackup({root,app,...options}).prepare(await read(flags['--input']));await save(path.resolve(flags['--review']),review);print({reviewId:review.reviewId,reviewFile:path.resolve(flags['--review']),destination:review.destination,source:review.source,receiverIds:review.receivers.map(r=>r.id),fileCount:review.files.length,ownerInventory:review.owner.inventory,actions:review.actions});
+   if(!flags['--input']||!flags['--review'])fail('case_reader_input_and_review_required');const review=await createNativeCaseReaderBackup({root,app,...options}).prepare(await read(flags['--input']));await save(path.resolve(flags['--review']),review);print({reviewId:review.reviewId,reviewFile:path.resolve(flags['--review']),destination:review.destination,source:review.source,receiverIds:review.receivers.map(r=>r.id),fileCount:review.files.length,...(review.owner.state==='absent'?{serviceStore:review.owner}:{ownerInventory:review.owner.inventory}),actions:review.actions});
   }else if(command==='backup-apply'){
    if(!flags['--review']||!flags['--review-id'])fail('case_reader_review_required');print(await createNativeCaseReaderBackup({root,app,...options}).apply(await read(flags['--review']),{reviewId:flags['--review-id']}));
   }else if(command==='source-reconcile-prepare'){

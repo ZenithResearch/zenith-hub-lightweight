@@ -21,6 +21,7 @@ const wheelDir=process.env.ZENITH_CASE_READER_TEST_WHEELS,real={skip:!wheelDir},
 async function write(f,v){await fs.mkdir(path.dirname(f),{mode:0o700,recursive:true});await fs.writeFile(f,typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v),{mode:0o600});}
 async function fixture(t,{semantic=false}={}){
  const root=await fs.realpath(await fs.mkdtemp('/private/tmp/hub-receiver-cutover-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ await write(path.join(root,'.native-test-root.json'),{schema:'zenith.hub-native-test-root.v1',root});
  const env={...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'},ports=createCaseReaderNativePorts({env}),wheels=[];
  for(const name of (await fs.readdir(wheelDir)).filter(n=>n.endsWith('.whl')).sort()){const file=path.join(wheelDir,name);wheels.push({path:file,sha256:sha(await fs.readFile(file))});}
  const pkg=await ports.packagePlan({destination:path.join(root,'new-software'),python:env.ZENITH_SETUP_PYTHON,wheels,source:{kind:'unknown'}}),selection=await ports.packageApply(pkg,pkg.reviewId),verified=await ports.verifySoftware(selection),python=verified.software.python;

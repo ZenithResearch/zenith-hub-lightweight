@@ -12,7 +12,9 @@ import {matrixIntent} from '../../src/lib/requests/controller.mjs';
 import {sourceIdentity} from '../../src/lib/requests/contracts.mjs';
 import {newCaseOperation,publishCase,caseOperationKey} from '../../src/lib/requests/case-conversion.mjs';
 import {RequestsStore} from '../../src/lib/requests/store.mjs';
-import {roomKey,receiverKey,operationKey} from '../../src/lib/requests/operations.mjs';
+import {healthKey,roomKey,receiverKey,operationKey} from '../../src/lib/requests/operations.mjs';
+import {withIntakeLock} from '../../src/lib/requests/operation-lock.mjs';
+import {createNativeCaseReaderBackup} from '../../src/lib/cases/reader-backup.mjs';
 import {CaseSourceRepository} from '../../src/lib/cases/source-repository.mjs';
 import {createLocalCaseAccess} from '../../src/lib/cases/local-access.mjs';
 import {retainedCaseReaderMappings} from '../../src/lib/cases/reader-setup.mjs';
@@ -44,10 +46,11 @@ async function softwareFixture(t,selectedWheelDir=wheelDir){
  await write(path.join(root,'.native-test-root.json'),JSON.stringify({schema:'zenith.hub-native-test-root.v1',root}));
  return {root,ports,plan,selection,python:verified.software.python,verified};
 }
-async function appFixture(t,{emptyIntake=null,missingStore=false,wheelsDirectory=wheelDir}={}){
+async function appFixture(t,{emptyIntake=null,missingStore=false,bootstrapBackup=false,wheelsDirectory=wheelDir}={}){
+ if(bootstrapBackup)assert.ok(missingStore&&emptyIntake==='configured-receiver');
  const f=await softwareFixture(t,wheelsDirectory),app=await HubApplication.open({setupRoot:f.root,dataDir:path.join(f.root,'hub-objects')});await app.initialize({setup:emptySetup(),resources:emptyResources()});t.after(()=>app.close());
  const repo=new InboxRepository(app),inboxId='urn:test:inbox:reader',source={homeserverId:'urn:test:homeserver',roomId:'!reader:example.test',eventId:'$request'};
- const database=path.join(f.root,'service.sqlite'),admission={namespace,subject:'hub-matrix-'+namespace,storeId:'urn:zenith:hub:service-store:'+(emptyIntake?'d'.repeat(64):sha(database)),keyId:sha('e'.repeat(64)),policyId:'policies/'+namespace+'.json',requestIriBase:'urn:zenith:hub:receiver:'+namespace+':requests:'};
+ const database=path.join(f.root,bootstrapBackup?'request-intake/service.sqlite':'service.sqlite'),admission={namespace,subject:'hub-matrix-'+namespace,storeId:'urn:zenith:hub:service-store:'+(emptyIntake?'d'.repeat(64):sha(database)),keyId:sha('e'.repeat(64)),policyId:'policies/'+namespace+'.json',requestIriBase:'urn:zenith:hub:receiver:'+namespace+':requests:'};
  const receiver={id:namespace,admission,activationId:'fixture-activation',binding:'fixture-binding',software:{python:f.python,root:f.selection.root},instanceId:'fixture-matrix',accountKey:'fixture-account',roomId:source.roomId,userId:'@fixture:example.test'};
  const native=async(subject,commands)=>run(f.python,['-I','-B',path.resolve('tests/cases/fixtures/reader-native-owner.py')],{operation:'commands',database,subject,commands});
  let op=null;
@@ -62,7 +65,8 @@ async function appFixture(t,{emptyIntake=null,missingStore=false,wheelsDirectory
    await repo.update((_read,c)=>{
     c.document(operationKey(operation.id),'application',operation);
     c.document(roomKey(inboxId),'application',{schema:'zenith.hub-inbox-room.v2',inboxRef:view.inboxRef,homeserverId:source.homeserverId,roomId:source.roomId,roomName:'Disposable intake',encrypted:true,endpoint:'https://matrix.example.test',instanceId:receiver.instanceId,provisionOperationId:operation.id});
-    c.document(receiverKey(inboxId),'application',{schema:'zenith.hub-inbox-receiver.v2',policyVersion:2,...receiver,inboxId,homeserverId:source.homeserverId,roomName:'Disposable intake',deviceId:'PRESERVED',includeOwnMessages:false,cursor:'empty-original-cursor',enabled:true,enabledAt:createdAt});
+    c.document(receiverKey(inboxId),'application',{schema:'zenith.hub-inbox-receiver.v2',policyVersion:2,...receiver,inboxId,homeserverId:source.homeserverId,roomName:'Disposable intake',deviceId:'PRESERVED',includeOwnMessages:false,cursor:'empty-original-cursor',enabled:!bootstrapBackup,enabledAt:createdAt});
+    if(bootstrapBackup)c.document(healthKey(inboxId),'application',{state:'receiving',error:null,checkedAt:createdAt});
    });
   }
  }else{
@@ -76,7 +80,18 @@ async function appFixture(t,{emptyIntake=null,missingStore=false,wheelsDirectory
  const results=await native('hub-case-'+namespace,op.commands);
  await repo.update(async(read,c)=>{const claim=read.state.documents.find(d=>d.key===identity.key).value,completed=await publishCase(c,{...op,state:'applying',receipts:results},received,claim);c.document(caseOperationKey(op.id),'application',completed);});
  }
- const backupDir=path.join(f.root,'rollback'),applicationCopy=path.join(backupDir,'application/objects.sqlite');await fs.mkdir(path.dirname(applicationCopy),{recursive:true,mode:0o700});
+ const backupDir=path.join(f.root,'rollback');
+ let backupManifest,backupReview,backupCapture;
+ if(bootstrapBackup){
+  const directory=path.dirname(database);
+  await write(path.join(directory,'receiver.key'),'e'.repeat(64));
+  await write(path.join(directory,'receiver-operations.lock'),'');
+  await write(path.join(directory,admission.policyId),JSON.stringify({schema:'zenith.hub-local-receiver-policy.v2',receiverId:namespace,binding:receiver.binding,activationId:receiver.activationId,admission,allowCreate:false,allowRead:true}));
+  backupCapture=createNativeCaseReaderBackup({root:f.root,app});
+  backupReview=await backupCapture.prepare({destination:backupDir,serviceStore:'absent'});
+  ({backupManifest}=await backupCapture.apply(backupReview,{reviewId:backupReview.reviewId}));
+ }else{
+ const applicationCopy=path.join(backupDir,'application/objects.sqlite');await fs.mkdir(path.dirname(applicationCopy),{recursive:true,mode:0o700});
  const hub=new DatabaseSync(path.join(app.repository.dataDir,'objects.sqlite'),{readOnly:true,allowExtension:false});try{await backup(hub,applicationCopy);}finally{hub.close();}await fs.chmod(applicationCopy,0o600);
  const entries=[],save=async(relative,data)=>{await write(path.join(backupDir,relative),data);entries.push({path:relative,sha256:sha(data),byteLength:data.length});};
  const appBytes=await fs.readFile(applicationCopy);entries.push({path:'application/objects.sqlite',sha256:sha(appBytes),byteLength:appBytes.length});
@@ -84,11 +99,13 @@ async function appFixture(t,{emptyIntake=null,missingStore=false,wheelsDirectory
  if(!missingStore)await save('service.sqlite',await fs.readFile(database));await save('receiver.key',Buffer.from('e'.repeat(64)));await save('installed.json',await fs.readFile(path.join(f.selection.root,'installed.json')));await save('receiver-policy.json',Buffer.from('{"synthetic":true}'));
  const state=await app.repository.applicationState(),sourceDocs=state.state.documents.filter(d=>d.key.startsWith('requests:')).map(d=>({key:d.key,revision:d.revision,value:d.value})).sort((a,b)=>a.key.localeCompare(b.key));
  const manifestFile=path.join(backupDir,'manifest.json'),manifest={schema:'zenith.hub-case-reader-backup.v1',repositoryId:state.state.repositoryId,generation:state.state.generation,definitionSetId:app.repository.definitionSetId,sourceDocumentsSha256:sha(stableJSON(sourceDocs)),createdAt:new Date().toISOString(),files:entries};await write(manifestFile,JSON.stringify(manifest));
- const backupManifest={path:manifestFile,sha256:sha(JSON.stringify(manifest))},sources=new CaseSourceRepository(app),setup=createNativeCaseReaderSetup({root:f.root,app,sources});
- const derived=await retainedNativeCaseReaderState(app,backupManifest),mappings=retainedCaseReaderMappings(derived.retained),identityPlanFile=missingStore?database+'.initialize-plan.json':path.join(f.root,'identity-plan.json');
+ backupManifest={path:manifestFile,sha256:sha(JSON.stringify(manifest))};
+ }
+ const sources=new CaseSourceRepository(app),setup=createNativeCaseReaderSetup({root:f.root,app,sources});
+ const derived=await retainedNativeCaseReaderState(app,backupManifest,bootstrapBackup?{serviceDatabase:database}:{}),mappings=retainedCaseReaderMappings(derived.retained),identityPlanFile=missingStore?database+'.initialize-plan.json':path.join(f.root,'identity-plan.json');
  if(!missingStore)await f.ports.ownerCall(f.selection,'identity-plan',{database,planFile:identityPlanFile,aliases:mappings.aliases,iriAssignments:mappings.iriAssignments});
  const input={identityPlanFile,backupManifest,software:f.selection,source:{sourceKey:'intake',label:'Disposable intake',bindingRef:'test-reader-binding'},reader:{id:'test-reader',subject:'test-reader',authorityEpoch:'test-authority',expiresAt:null,namespaceIds:[namespace],operations:['store.describe','case.list','case.inspect','case.activity','request.inspect']},semanticRoot:null};
- return {...f,app,sources,setup,input,database,caseId:op?.caseId??null,mappings,admission,inboxId,fresh:createNativeFreshCaseStoreSetup({root:f.root,app,sources}),freshInput:{database,backupManifest,software:f.selection,source:input.source}};
+ return {...f,app,sources,setup,input,database,caseId:op?.caseId??null,mappings,admission,inboxId,backupReview,backupCapture,fresh:createNativeFreshCaseStoreSetup({root:f.root,app,sources}),freshInput:{database,backupManifest,software:f.selection,source:input.source}};
 }
 
 test('CLI refuses an implicit root before touching application or software',async()=>{await assert.rejects(casesCLI(['prepare']),{code:'case_reader_explicit_root_required'});});
@@ -125,6 +142,62 @@ test('reviewed missing-store initialization uses the owner initializer and then 
  assert.equal(source.store.storeId,initialized.metadata.store_id);const result=await adapter.read({source,reader,action:{operation:'case.list',resourceId:null,payload:{limit:25,cursor:null,state:null}}});assert.deepEqual(result.data.rows,[]);assert.equal(result.data.coverage,'authorized_scope');
  const db=new DatabaseSync(f.database,{readOnly:true,allowExtension:false});try{for(const table of ['service_requests','cases','command_results','audit_events'])assert.equal(db.prepare('SELECT count(*) AS count FROM '+table).get().count,0);}finally{db.close();}
  assert.deepEqual(await f.fresh.recover(review,{reviewId:review.reviewId}),initialized);
+});
+
+test('producer bootstrap backup binds fresh initialization and the reader exposes its first unplanned Case after restart',realTest,async t=>{
+ const f=await appFixture(t,{emptyIntake:'configured-receiver',missingStore:true,bootstrapBackup:true});
+ const wrong=path.join(f.root,'other-service.sqlite');
+ await assert.rejects(f.fresh.plan({...f.freshInput,database:wrong}),{code:'case_reader_bootstrap_backup_target_changed'});
+ const review=await f.fresh.plan(f.freshInput);
+ await withIntakeLock({root:f.root},async()=>{
+  await assert.rejects(f.fresh.apply(review,{reviewId:review.reviewId}),{code:'intake_busy'});
+ });
+ await assert.rejects(fs.lstat(f.database),{code:'ENOENT'});
+ const initialized=await f.fresh.apply(review,{reviewId:review.reviewId});
+ assert.equal(initialized.state,'initialized');
+ assert.deepEqual(await f.fresh.recover(review,{reviewId:review.reviewId}),initialized);
+ const readerReview=await f.setup.prepare(f.input);
+ assert.equal(readerReview.native.freshInitialization.reviewId,review.reviewId);
+ await f.setup.apply(readerReview,{reviewId:readerReview.reviewId});
+ assert.deepEqual((await f.backupCapture.apply(f.backupReview,{reviewId:f.backupReview.reviewId})).backupManifest,f.freshInput.backupManifest);
+
+ const database=new DatabaseSync(f.database,{readOnly:true,allowExtension:false});
+ try{for(const table of ['service_requests','cases','command_results','audit_events'])assert.equal(database.prepare('SELECT count(*) AS count FROM '+table).get().count,0);}
+ finally{database.close();}
+
+ const reopened=await HubApplication.open({setupRoot:f.root,dataDir:f.app.repository.dataDir});
+ try{
+  const source=(await new CaseSourceRepository(reopened).read()).sources[0].value;
+  const access=createLocalCaseAccess({root:f.root}),reader=await access.resolveReader(source.readerRef,source),adapter=await access.resolveAdapter(source.bindingRef,source.adapter);
+  assert.equal(source.store.storeId,initialized.metadata.store_id);
+  const result=await adapter.read({source,reader,action:{operation:'case.list',resourceId:null,payload:{limit:25,cursor:null,state:null}}});
+  assert.deepEqual(result.data.rows,[]);
+  assert.equal(result.data.coverage,'authorized_scope');
+  assert.equal(result.data.complete,true);
+
+  const repo=new InboxRepository(reopened),receiver=(await repo.read()).state.documents.find(row=>row.key===receiverKey(f.inboxId)).value;
+  const requestSource={homeserverId:receiver.homeserverId,roomId:receiver.roomId,eventId:'$first-bootstrap-request'};
+  const identity=await sourceIdentity(requestSource),requestId=inboxRequestId(identity,f.admission);
+  const intent=matrixIntent(receiver,{event_id:requestSource.eventId,sender:'@requester:example.test',type:'m.room.message',origin_server_ts:1,content:{msgtype:'m.text',body:'Prepare the first synthetic quote'}});
+  intent.id=requestId;intent.command.request_id=requestId;intent.command.resource.id=requestId;
+  await repo.claim({inboxId:f.inboxId,source:requestSource,admission:f.admission,candidate:intent});
+  const commands=(subject,items)=>run(f.python,['-I','-B',path.resolve('tests/cases/fixtures/reader-native-owner.py')],{operation:'commands',database:f.database,expectedMetadata:initialized.metadata,subject,commands:items});
+  const [receipt]=await commands(f.admission.subject,[intent.command]);
+  const record=await repo.publish(identity.key,receipt);
+  const operation=newCaseOperation({record,receiver,inboxId:f.inboxId,status:{request_state:'intake',request_version:1,case_id:null},qualification:'Fits',acceptance:'Accepted',obligation:'Prepare the first synthetic quote',now:Date.now()});
+  await repo.update((_read,compiler)=>compiler.document(caseOperationKey(operation.id),'application',{...operation,state:'applying'}));
+  const receipts=await commands('hub-case-'+namespace,operation.commands);
+  await repo.update(async(read,compiler)=>{
+   const claim=read.state.documents.find(row=>row.key===identity.key).value;
+   const completed=await publishCase(compiler,{...operation,state:'applying',receipts},record,claim);
+   compiler.document(caseOperationKey(operation.id),'application',completed);
+  });
+  const detail=await adapter.read({source,reader,action:{operation:'case.inspect',resourceId:operation.caseId,payload:{}}});
+  assert.equal(detail.data.case.state,'open');
+  assert.equal(detail.data.case.current_plan_revision_id,null);
+  assert.equal(detail.data.case_ref.iri,f.admission.storeId+':cases:'+operation.caseId);
+  assert.equal(detail.data.source_request_ref.iri,f.admission.requestIriBase+requestId);
+ }finally{await reopened.close();}
 });
 
 test('a competing owner creation cannot be adopted by initialization apply or recovery',realTest,async t=>{

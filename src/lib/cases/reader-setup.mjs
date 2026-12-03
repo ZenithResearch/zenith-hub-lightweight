@@ -6,6 +6,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import {stableJSON} from '../objects/bundle.mjs';
 import {metadataWitness,checkWitness} from '../objects/file-witness.mjs';
 import {privateDirectory,readPrivate} from '../setup/state.mjs';
+import {sqliteSnapshotDigest} from '../requests/cutover-backup.mjs';
 import {validateCaseSource} from './sources.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
@@ -22,6 +23,12 @@ const guardedOperations=['case.handling.inspect','case.object.read','case.plan.i
 const supportedOperations=[...operations,...guardedOperations];
 const bridge=path.resolve('profiles/cases/bridge.py');
 const bytes=v=>stableJSON(v)+'\n';
+export const CASE_READER_BOOTSTRAP_BACKUP='zenith.hub-case-reader-bootstrap-backup.v1';
+
+export function isPendingCaseReaderDocument({key,value},{bootstrap=false}={}){
+ return key.startsWith('requests:')&&typeof value.state==='string'&&!['received','complete','rejected'].includes(value.state)&&
+  (!bootstrap||key!=='requests:health'&&!key.startsWith('requests:health-v2:'));
+}
 
 async function existing(file){try{await safeParents(path.dirname(file),{privateLeaf:true});return await readPrivate(file,16*1024**2);}catch(error){if(error.code==='ENOENT')return null;throw error;}}
 async function safeParents(file,{privateLeaf=false}={}){
@@ -48,24 +55,43 @@ async function fileDigest(file){
 export function validateCaseReaderBackupManifest(manifest){
  const modern=['schema','repositoryId','generation','definitionSetId','sourceDocumentsSha256','createdAt','files'];
  const legacy=['schema','reviewId','repositoryId','generation','definitionSetId','sourceConfigSha256','sourceInventorySha256','sourceReceiverId','sourceDocumentRevision','accountKey','instanceId','userId','deviceId','roomId','cursor','keyId','serviceStoreId','recordIds','createdAt','consistency','files'];
- require((manifest?.schema==='zenith.hub-case-reader-backup.v1'&&closed(manifest,modern)&&digest(manifest.sourceDocumentsSha256))||(manifest?.schema==='zenith.hub-request-intake-backup.v2'&&closed(manifest,legacy)&&['sourceConfigSha256','sourceInventorySha256','keyId'].every(k=>digest(manifest[k]))&&Number.isSafeInteger(manifest.sourceDocumentRevision)&&manifest.sourceDocumentRevision>0&&Array.isArray(manifest.recordIds)),'case_reader_backup_manifest_invalid');
+ const bootstrap=manifest?.schema===CASE_READER_BOOTSTRAP_BACKUP;
+ require((bootstrap&&closed(manifest,[...modern,'serviceStore'])&&digest(manifest.sourceDocumentsSha256)&&closed(manifest.serviceStore,['state','database'])&&manifest.serviceStore.state==='absent'&&absolute(manifest.serviceStore.database))||
+  (manifest?.schema==='zenith.hub-case-reader-backup.v1'&&closed(manifest,modern)&&digest(manifest.sourceDocumentsSha256))||
+  (manifest?.schema==='zenith.hub-request-intake-backup.v2'&&closed(manifest,legacy)&&['sourceConfigSha256','sourceInventorySha256','keyId'].every(k=>digest(manifest[k]))&&Number.isSafeInteger(manifest.sourceDocumentRevision)&&manifest.sourceDocumentRevision>0&&Array.isArray(manifest.recordIds)),'case_reader_backup_manifest_invalid');
  require(typeof manifest.repositoryId==='string'&&manifest.repositoryId.length>0&&Number.isSafeInteger(manifest.generation)&&manifest.generation>=0&&typeof manifest.definitionSetId==='string'&&manifest.definitionSetId.length>0&&Number.isFinite(Date.parse(manifest.createdAt))&&Array.isArray(manifest.files)&&manifest.files.length>0,'case_reader_backup_manifest_invalid');
  const names=new Set();for(const file of manifest.files){require(closed(file,['path','sha256','byteLength',...(Object.hasOwn(file??{},'source')?['source']:[])])&&typeof file.path==='string'&&!path.isAbsolute(file.path)&&file.path.split('/').every(p=>p&&p!=='.'&&p!=='..')&&!names.has(file.path)&&digest(file.sha256)&&Number.isSafeInteger(file.byteLength)&&file.byteLength>=0&&(!Object.hasOwn(file,'source')||absolute(file.source)),'case_reader_backup_manifest_invalid');names.add(file.path);}
+ if(bootstrap)require(![...names].some(name=>name==='service.sqlite'||name.startsWith('service.sqlite-')||name.startsWith('private/service.sqlite.')||name==='private/owner-registry.json'||name.startsWith('private/owner-bindings/')||name.startsWith('private/case-policies/')),'case_reader_backup_manifest_invalid');
  return manifest;
 }
 
-export async function verifyCaseReaderBackupFiles(descriptor,{allowMissingService=false}={}){
+export async function readCaseReaderBackupManifest(descriptor){
  require(closed(descriptor,['path','sha256'])&&absolute(descriptor.path)&&digest(descriptor.sha256),'case_reader_backup_manifest_invalid');
  await safeParents(path.dirname(descriptor.path),{privateLeaf:true});
  const raw=await readPrivate(descriptor.path,16*1024**2);require(sha(raw)===descriptor.sha256,'case_reader_backup_manifest_changed');
- const manifest=validateCaseReaderBackupManifest(JSON.parse(raw));
- const names=new Set();
- for(const file of manifest.files){
-  require(typeof file.path==='string'&&!path.isAbsolute(file.path)&&file.path.split('/').every(p=>p&&p!=='.'&&p!=='..')&&!names.has(file.path)&&digest(file.sha256)&&Number.isSafeInteger(file.byteLength)&&file.byteLength>=0,'case_reader_backup_manifest_invalid');names.add(file.path);
-  const full=path.join(path.dirname(descriptor.path),file.path),info=await fs.lstat(full);require(info.uid===process.getuid()&&(info.mode&0o077)===0,'case_reader_backup_manifest_invalid');
-  const observed=await fileDigest(full);require(observed.sha256===file.sha256&&observed.byteLength===file.byteLength,'case_reader_backup_manifest_changed');
+ return validateCaseReaderBackupManifest(JSON.parse(raw));
+}
+
+export function assertCaseReaderBackupTarget(manifest,serviceDatabase){
+ if(manifest.schema===CASE_READER_BOOTSTRAP_BACKUP)require(manifest.serviceStore.database===serviceDatabase,'case_reader_bootstrap_backup_target_changed');
+}
+
+export async function verifyCaseReaderBackupFiles(descriptor,{allowMissingService=false,serviceDatabase}={}){
+ const manifest=await readCaseReaderBackupManifest(descriptor),directory=path.dirname(descriptor.path),bootstrap=manifest.schema===CASE_READER_BOOTSTRAP_BACKUP;
+ if(bootstrap){
+  require(allowMissingService,'case_reader_backup_manifest_incomplete');
+  assertCaseReaderBackupTarget(manifest,serviceDatabase);
+  for(const name of ['service.sqlite','service.sqlite-wal','service.sqlite-shm','service.sqlite-journal']){
+   try{await fs.lstat(path.join(directory,name));fail('case_reader_backup_manifest_changed');}catch(error){if(error.code!=='ENOENT')throw error;}
+  }
  }
- require(['application/objects.sqlite',...(allowMissingService?[]:['service.sqlite']),'receiver.key','installed.json'].every(name=>names.has(name)),'case_reader_backup_manifest_incomplete');
+ const names=new Set(manifest.files.map(file=>file.path));
+ const required=['application/objects.sqlite','receiver.key','installed.json',...(allowMissingService?[]:['service.sqlite']),...(bootstrap?['review.json','requests.json','pending.json']:[])];
+ require(required.every(name=>names.has(name)),'case_reader_backup_manifest_incomplete');
+ for(const file of manifest.files){
+  const full=path.join(directory,file.path),info=await fs.lstat(full);require(info.uid===process.getuid()&&(info.mode&0o077)===0,'case_reader_backup_manifest_invalid');
+  const observed=['application/objects.sqlite','service.sqlite'].includes(file.path)?await sqliteSnapshotDigest(full):await fileDigest(full);require(observed.sha256===file.sha256&&observed.byteLength===file.byteLength,'case_reader_backup_manifest_changed');
+ }
  return manifest;
 }
 
@@ -160,7 +186,7 @@ export function createCaseReaderSetup({root,sources,verifySoftware,owner,clock=D
   const freshInitialization=native?.freshInitialization??null;
   const mappings=retainedCaseReaderMappings(retained),raw=await readPrivate(identityPlanFile,16*1024**2),plan=JSON.parse(raw);validateIdentityPlan(plan,identityPlanFile,mappings,freshInitialization);
   if(freshInitialization)require(freshInitialization.ownerPlanSha256===sha(raw),'case_reader_initialize_plan_changed');
-  require((await fileDigest(plan.backup)).sha256===plan.backup_sha256,'case_reader_identity_backup_changed');const backupManifest=await verifyCaseReaderBackupFiles(retained.backupManifest,{allowMissingService:freshInitialization!==null});
+  require((await fileDigest(plan.backup)).sha256===plan.backup_sha256,'case_reader_identity_backup_changed');const backupManifest=await verifyCaseReaderBackupFiles(retained.backupManifest,{allowMissingService:freshInitialization!==null,serviceDatabase:plan.database});
   if(reader!==null)require(closed(reader,['id','subject','authorityEpoch','expiresAt','namespaceIds','operations'])&&[reader.id,reader.subject,reader.authorityEpoch].every(id)&&(reader.expiresAt===null||Number.isFinite(reader.expiresAt)&&reader.expiresAt>clock())&&Array.isArray(reader.namespaceIds)&&reader.namespaceIds.length>0&&reader.namespaceIds.length<=64&&new Set(reader.namespaceIds).size===reader.namespaceIds.length&&reader.namespaceIds.every(ns=>mappings.namespaces.some(n=>n.namespaceId===ns))&&Array.isArray(reader.operations)&&reader.operations.includes('store.describe')&&reader.operations.includes('case.list')&&new Set(reader.operations).size===reader.operations.length&&reader.operations.every(op=>supportedOperations.includes(op))&&(!reader.operations.some(op=>guardedOperations.includes(op))||semanticRoot!==null&&native?.schemaVersion===5&&Array.isArray(native.operations)&&reader.operations.every(op=>native.operations.includes(op))),'case_reader_permission_invalid');
   const state=await sources.read(),captured=await captureCaseReaderSoftware(software,verifySoftware),m=plan.metadata;
   require(backupManifest.repositoryId===state.workspaceId&&Number.isSafeInteger(backupManifest.generation)&&backupManifest.generation<=state.generation,'case_reader_backup_source_mismatch');
@@ -199,7 +225,7 @@ export function createCaseReaderSetup({root,sources,verifySoftware,owner,clock=D
   const state=await sources.read(),target={...review.source,readerRef:review.reader?.id??null},current=state.sources.find(d=>d.value.sourceKey===target.sourceKey);
   const completed=current&&same(current.value,target);
   require(state.workspaceId===review.workspaceId&&(completed||state.generation===review.generation),'case_reader_source_changed');
-  require(sha(await readPrivate(review.identity.planFile,16*1024**2))===review.identity.planSha256&&(await fileDigest(review.identity.plan.backup)).sha256===review.identity.plan.backup_sha256,'case_reader_identity_plan_changed');const manifest=await verifyCaseReaderBackupFiles(review.retained.backupManifest,{allowMissingService:freshInitialization!==null});require(manifest.repositoryId===review.workspaceId&&Number.isSafeInteger(manifest.generation)&&manifest.generation<=review.generation,'case_reader_backup_source_mismatch');
+  require(sha(await readPrivate(review.identity.planFile,16*1024**2))===review.identity.planSha256&&(await fileDigest(review.identity.plan.backup)).sha256===review.identity.plan.backup_sha256,'case_reader_identity_plan_changed');const manifest=await verifyCaseReaderBackupFiles(review.retained.backupManifest,{allowMissingService:freshInitialization!==null,serviceDatabase:review.identity.plan.database});require(manifest.repositoryId===review.workspaceId&&Number.isSafeInteger(manifest.generation)&&manifest.generation<=review.generation,'case_reader_backup_source_mismatch');
   const software=await captureCaseReaderSoftware(review.softwareSelection,verifySoftware);require(same(software,review.software),'case_reader_software_changed');
   await privateDirectory(directory);await privateDirectory(path.join(directory,'setups'));
   let lock;try{lock=await fs.open(path.join(directory,'setup.lock'),'wx',0o600);}catch(error){if(error.code==='EEXIST')fail('case_reader_setup_busy');throw error;}

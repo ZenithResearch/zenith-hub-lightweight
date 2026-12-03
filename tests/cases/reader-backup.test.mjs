@@ -7,18 +7,18 @@ import {DatabaseSync} from 'node:sqlite';
 import {HubApplication} from '../../src/lib/application/database.mjs';
 import {emptySetup,emptyResources} from '../../src/lib/application/model.mjs';
 import {InboxRepository,inboxRequestId} from '../../src/lib/requests/inbox-repository.mjs';
-import {roomKey,receiverKey,operationKey} from '../../src/lib/requests/operations.mjs';
+import {healthKey,roomKey,receiverKey,operationKey} from '../../src/lib/requests/operations.mjs';
 import {matrixIntent} from '../../src/lib/requests/controller.mjs';
 import {sourceIdentity} from '../../src/lib/requests/contracts.mjs';
 import {newCaseOperation,publishCase,caseOperationKey} from '../../src/lib/requests/case-conversion.mjs';
 import {createNativeCaseReaderBackup,requireCaseBackupHubConnection} from '../../src/lib/cases/reader-backup.mjs';
 import {retainedNativeCaseReaderState} from '../../src/lib/cases/reader-native.mjs';
-import {verifyCaseReaderBackupFiles} from '../../src/lib/cases/reader-setup.mjs';
-import {captureCaseReaderSoftware} from '../../src/lib/cases/reader-setup.mjs';
+import {CASE_READER_BOOTSTRAP_BACKUP,captureCaseReaderSoftware,verifyCaseReaderBackupFiles} from '../../src/lib/cases/reader-setup.mjs';
 import {CaseSourceRepository} from '../../src/lib/cases/source-repository.mjs';
 import {createCaseSourceReconciliation} from '../../src/lib/cases/source-reconciliation.mjs';
 import {caseSourceEvidenceFiles} from '../../src/lib/cases/source-evidence.mjs';
 import {withIntakeLock} from '../../src/lib/requests/operation-lock.mjs';
+import {backupCutover,verifyCutoverBackup} from '../../src/lib/requests/cutover-backup.mjs';
 import {casesCLI} from '../../scripts/cases.mjs';
 import {stableJSON} from '../../src/lib/objects/bundle.mjs';
 import {metadataWitness} from '../../src/lib/objects/file-witness.mjs';
@@ -26,7 +26,8 @@ import {metadataWitness} from '../../src/lib/objects/file-witness.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex'),id='a'.repeat(20),at='2026-12-03T00:00:00.000Z';
 const env={...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'};
 async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});await fs.writeFile(file,typeof value==='string'?value:stableJSON(value)+'\n',{mode:0o600});}
-async function fixture(t,{count=2,enabled=false}={}){
+async function fixture(t,{count=2,enabled=false,missingStore=false}={}){
+ if(missingStore)assert.equal(count,0);
  const root=await fs.realpath(await fs.mkdtemp('/private/tmp/hub-case-backup-')),app=await HubApplication.open({setupRoot:root,dataDir:path.join(root,'objects')});await app.initialize({setup:emptySetup(),resources:emptyResources()});
  let service; t.after(async()=>{service?.close();await app.close();await fs.rm(root,{recursive:true,force:true});});
  const repo=new InboxRepository(app),intake=path.join(root,'request-intake'),software=path.join(root,'old-installed-software'),database=path.join(intake,'service.sqlite'),destination=path.join(root,'reviewed-backup'),inboxId='urn:test:backup-inbox';
@@ -36,7 +37,9 @@ async function fixture(t,{count=2,enabled=false}={}){
  const view=await repo.create({id:inboxId,label:'Backup requests'});
  await repo.update((_r,c)=>{c.document(operationKey('backup-room'),'application',{schema:'zenith.hub-inbox-operation.v2',id:'backup-room',kind:'room',state:'complete',inboxId,instanceId:receiver.instanceId,label:'Backup requests',reviewId:'backup-room-review',createdAt:at,roomId:receiver.roomId});c.document(roomKey(inboxId),'application',{schema:'zenith.hub-inbox-room.v2',inboxRef:view.inboxRef,homeserverId:receiver.homeserverId,roomId:receiver.roomId,roomName:receiver.roomName,encrypted:true,endpoint:'https://matrix.example.test',instanceId:receiver.instanceId,provisionOperationId:'backup-room'});c.document(receiverKey(inboxId),'application',receiver);});
  const policy={schema:'zenith.hub-local-receiver-policy.v2',receiverId:id,binding:receiver.binding,activationId:receiver.activationId,admission,allowCreate:enabled,allowRead:true};await write(path.join(intake,admission.policyId),policy);
- await write(database,'');service=new DatabaseSync(database);service.exec('PRAGMA journal_mode=WAL; PRAGMA user_version=3; CREATE TABLE service_requests(id TEXT,summary TEXT); CREATE TABLE cases(id TEXT,request_id TEXT); CREATE TABLE command_results(id TEXT); CREATE TABLE audit_events(id TEXT); CREATE TABLE case_plan_revisions(id TEXT); CREATE TABLE service_outbox(event_id TEXT,state TEXT); CREATE TABLE handoff_attempts(id TEXT);');
+ if(!missingStore){
+  await write(database,'');service=new DatabaseSync(database);service.exec('PRAGMA journal_mode=WAL; PRAGMA user_version=3; CREATE TABLE service_requests(id TEXT,summary TEXT); CREATE TABLE cases(id TEXT,request_id TEXT); CREATE TABLE command_results(id TEXT); CREATE TABLE audit_events(id TEXT); CREATE TABLE case_plan_revisions(id TEXT); CREATE TABLE service_outbox(event_id TEXT,state TEXT); CREATE TABLE handoff_attempts(id TEXT);');
+ }
  const records=[],ops=[];
  async function claim(eventId){
   const source={homeserverId:receiver.homeserverId,roomId:receiver.roomId,eventId},identity=await sourceIdentity(source),candidate=matrixIntent(receiver,{event_id:eventId,sender:'@requester:example.test',type:'m.room.message',origin_server_ts:1,content:{msgtype:'m.text',body:'Retained '+eventId}});candidate.id=inboxRequestId(identity,admission);candidate.command.request_id=candidate.id;candidate.command.resource.id=candidate.id;await repo.claim({inboxId,source,admission,candidate});return {identity,candidate};
@@ -50,7 +53,7 @@ async function fixture(t,{count=2,enabled=false}={}){
   await repo.update(async(read,c)=>{const claim=read.state.documents.find(d=>d.key===identity.key).value;c.document(caseOperationKey(op.id),'application',await publishCase(c,{...op,state:'applying',receipts},received,claim));});ops.push(op);
   service.prepare('INSERT INTO service_requests VALUES(?,?)').run(r.id,r.summary);service.prepare('INSERT INTO cases VALUES(?,?)').run(op.caseId,r.id);
  }
- await write(path.join(intake,'case-policies','11111111-1111-4111-8111-111111111111.json'),{schema:'synthetic-retained-case-policy',preserve:true});
+ if(!missingStore)await write(path.join(intake,'case-policies','11111111-1111-4111-8111-111111111111.json'),{schema:'synthetic-retained-case-policy',preserve:true});
  const backup=createNativeCaseReaderBackup({root,app,env});return {root,app,repo,intake,software,database,destination,inboxId,receiver,admission,policy,service,records,ops,backup,claim};
 }
 
@@ -104,6 +107,110 @@ test('CLI prepares/reviews/applies only the explicit root and returns a usable p
  const status=await f.app.status();await write(path.join(f.root,'application.json'),{schema:'zenith.hub-application-activation.v1',setupRoot:f.root,dataDir:f.app.repository.dataDir,repositoryId:status.repositoryId,definitionSetId:status.definitionSetId});
  await casesCLI(['backup-plan','--root',f.root,'--input',input,'--review',review],{print:v=>printed.push(v)});const plan=JSON.parse(await fs.readFile(review));assert.equal(printed[0].reviewId,plan.reviewId);assert.equal(JSON.stringify(printed).includes('1'.repeat(64)),false);await assert.rejects(fs.lstat(f.destination),{code:'ENOENT'});
  await casesCLI(['backup-apply','--root',f.root,'--review',review,'--review-id',plan.reviewId],{print:v=>printed.push(v)});const result=printed.at(-1);await verifyCaseReaderBackupFiles(result.backupManifest);assert.deepEqual((await retainedNativeCaseReaderState(f.app,result.backupManifest)).retained.requests,[]);
+});
+
+test('explicit bootstrap CLI captures Hub-only rollback evidence for an absent never-used store',async t=>{
+ const f=await fixture(t,{count:0,missingStore:true}),printed=[];
+ await f.repo.update((_r,c)=>c.document(healthKey(f.inboxId),'application',{state:'receiving',error:null,checkedAt:at}));
+ const input=path.join(f.root,'bootstrap-input.json'),reviewFile=path.join(f.root,'bootstrap-review.json');
+ const status=await f.app.status();
+ await write(path.join(f.root,'application.json'),{schema:'zenith.hub-application-activation.v1',setupRoot:f.root,dataDir:f.app.repository.dataDir,repositoryId:status.repositoryId,definitionSetId:status.definitionSetId});
+ await assert.rejects(f.backup.prepare({destination:f.destination}),{code:'case_backup_store_missing'});
+ await write(input,{destination:f.destination,serviceStore:'absent'});
+ await casesCLI(['backup-plan','--root',f.root,'--input',input,'--review',reviewFile],{print:value=>printed.push(value)});
+ const plan=JSON.parse(await fs.readFile(reviewFile));
+ assert.deepEqual(printed[0].serviceStore,{state:'absent',database:f.database});
+ assert.deepEqual(plan.pendingIds,[]);
+ await assert.rejects(fs.lstat(f.destination),{code:'ENOENT'});
+ await casesCLI(['backup-apply','--root',f.root,'--review',reviewFile,'--review-id',plan.reviewId],{print:value=>printed.push(value)});
+ const result=printed.at(-1),descriptor=result.backupManifest;
+ assert.equal(result.state,'complete');
+ await assert.rejects(verifyCaseReaderBackupFiles(descriptor),{code:'case_reader_backup_manifest_incomplete'});
+ await assert.rejects(verifyCaseReaderBackupFiles(descriptor,{allowMissingService:true,serviceDatabase:f.database+'-other'}),{code:'case_reader_bootstrap_backup_target_changed'});
+ const manifest=await verifyCaseReaderBackupFiles(descriptor,{allowMissingService:true,serviceDatabase:f.database});
+ assert.equal(manifest.schema,CASE_READER_BOOTSTRAP_BACKUP);
+ assert.deepEqual(manifest.serviceStore,{state:'absent',database:f.database});
+ assert.ok(manifest.files.some(file=>file.path==='policies/'+f.receiver.id+'.json'));
+ assert.equal(manifest.files.some(file=>file.path==='service.sqlite'),false);
+ for(const file of [f.database,f.database+'-wal',f.database+'-shm',path.join(f.destination,'service.sqlite')])await assert.rejects(fs.lstat(file),{code:'ENOENT'});
+ const derived=await retainedNativeCaseReaderState(f.app,descriptor,{serviceDatabase:f.database});
+ assert.deepEqual(derived.retained.admissions,[f.admission]);
+ assert.deepEqual(derived.retained.pendingOperations,[]);
+ assert.deepEqual(derived.retained.requests,[]);
+ assert.deepEqual(derived.retained.cases,[]);
+ assert.equal(JSON.stringify(printed).includes('1'.repeat(64)),false);
+ const partial={...manifest,files:manifest.files.filter(file=>file.path!=='pending.json')},partialFile=path.join(f.destination,'unsealed-partial-manifest.json');
+ await write(partialFile,partial);
+ await assert.rejects(verifyCaseReaderBackupFiles({path:partialFile,sha256:sha(await fs.readFile(partialFile))},{allowMissingService:true,serviceDatabase:f.database}),{code:'case_reader_backup_manifest_incomplete'});
+ await write(f.database,'a later file does not change the archived result');
+ assert.deepEqual(await f.backup.apply(plan,{reviewId:plan.reviewId}),result);
+ await write(path.join(f.destination,'service.sqlite-wal'),'contradictory staged contents');
+ await assert.rejects(f.backup.apply(plan,{reviewId:plan.reviewId}),{code:'case_reader_backup_manifest_changed'});
+});
+
+test('bootstrap rejects corrupt or orphaned Service files and preserves an interrupted capture',async t=>{
+ const f=await fixture(t,{count:0,missingStore:true}),input={destination:f.destination,serviceStore:'absent'};
+ await write(f.database,'corrupt Service bytes');
+ await assert.rejects(f.backup.prepare(input),{code:'case_backup_service_store_not_absent'});
+ await fs.unlink(f.database);
+ await fs.symlink(path.join(f.intake,'missing-owner-receipt'),f.database+'.hub-initialize-receipt.json');
+ await assert.rejects(f.backup.prepare(input),{code:'case_backup_service_store_not_absent'});
+ await fs.unlink(f.database+'.hub-initialize-receipt.json');
+ const interrupted=createNativeCaseReaderBackup({root:f.root,app:f.app,env,fault:async step=>{
+  if(step==='after-hub-snapshot')await write(f.database+'-wal','orphaned from a competing writer');
+ }});
+ const review=await interrupted.prepare(input);
+ await assert.rejects(interrupted.apply(review,{reviewId:review.reviewId}),{code:'case_backup_service_store_not_absent'});
+ await assert.rejects(fs.lstat(f.database),{code:'ENOENT'});
+ assert.ok(await fs.stat(path.join(f.destination,'application/objects.sqlite')));
+ await assert.rejects(fs.lstat(path.join(f.destination,'manifest.json')),{code:'ENOENT'});
+ await assert.rejects(f.backup.apply(review,{reviewId:review.reviewId}),{code:'case_backup_incomplete'});
+});
+
+test('a missing Service database with retained business activity cannot be reviewed as never used',async t=>{
+ const f=await fixture(t,{count:1});f.service.close();f.service.close=()=>{};
+ await fs.unlink(f.database);
+ await assert.rejects(f.backup.prepare({destination:f.destination,serviceStore:'absent'}),{code:'case_backup_bootstrap_nonempty_source'});
+ await assert.rejects(fs.lstat(f.destination),{code:'ENOENT'});
+});
+
+test('a prior backup driver can recover sealed archives while fresh capture still requires a current driver',async t=>{
+ const f=await fixture(t,{count:0}),plan=await f.backup.prepare({destination:f.destination});
+ const {reviewId,...body}=plan,priorBody={...body,driverSha256:'0'.repeat(64)},prior={...priorBody,reviewId:sha(stableJSON(priorBody))};
+ assert.notEqual(prior.reviewId,reviewId);
+ await assert.rejects(f.backup.apply(prior,{reviewId:prior.reviewId}),{code:'case_backup_driver_changed'});
+ const result=await f.backup.apply(plan,{reviewId});
+ const manifest=JSON.parse(await fs.readFile(result.backupManifest.path)),archivedReview=manifest.files.find(file=>file.path==='review.json');
+ const archivedBytes=stableJSON(prior)+'\n';
+ archivedReview.sha256=sha(archivedBytes);archivedReview.byteLength=Buffer.byteLength(archivedBytes);
+ await write(path.join(f.destination,archivedReview.path),archivedBytes);
+ await write(result.backupManifest.path,manifest);
+ const recovered=await f.backup.apply(prior,{reviewId:prior.reviewId});
+ assert.equal(recovered.state,'complete');
+ assert.equal(recovered.reviewId,prior.reviewId);
+ await assert.rejects(f.backup.apply(plan,{reviewId}),{code:'case_backup_provenance_changed'});
+});
+
+test('reviewed backup and receiver cutover verify SQLite snapshots above the receipt size limit',async t=>{
+ const f=await fixture(t,{count:0}),database=path.join(f.app.repository.dataDir,'objects.sqlite');
+ const db=new DatabaseSync(database);
+ try{
+  db.exec('CREATE TABLE backup_size_fixture (data BLOB NOT NULL); INSERT INTO backup_size_fixture VALUES (zeroblob(65 * 1024 * 1024)); PRAGMA wal_checkpoint(FULL);');
+ }finally{db.close();}
+ assert.ok((await fs.stat(database)).size>64*1024**2);
+ const review=await f.backup.prepare({destination:f.destination});
+ const result=await f.backup.apply(review,{reviewId:review.reviewId});
+ const manifest=await verifyCaseReaderBackupFiles(result.backupManifest);
+ const sqlite=manifest.files.find(entry=>entry.path==='application/objects.sqlite');
+ assert.ok(sqlite.byteLength>64*1024**2);
+ await retainedNativeCaseReaderState(f.app,result.backupManifest);
+ const selectionRoot=path.join(f.root,'new-selection'),destination=path.join(f.root,'cutover-backup');
+ await fs.mkdir(destination,{mode:0o700});
+ await write(path.join(selectionRoot,'installed.json'),{schema:'synthetic-case-reader-installation'});
+ await write(path.join(selectionRoot,'package.json'),{schema:'synthetic-case-reader-package'});
+ const descriptor=await backupCutover({app:f.app,root:f.root,destination,read:await f.app.repository.applicationState(),receivers:[{value:f.receiver}],newSelection:{root:selectionRoot}});
+ const cutover=await verifyCutoverBackup(descriptor);
+ assert.ok(cutover.files.find(entry=>entry.path==='application/objects.sqlite').byteLength>64*1024**2);
 });
 
 test('immutable source receipt and independently revoked current policy survive backup; omission fails closed',async t=>{

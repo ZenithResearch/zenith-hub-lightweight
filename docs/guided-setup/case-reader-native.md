@@ -81,7 +81,8 @@ live Runtime status is a separate observation and may be unavailable.
 
 For a current v2 intake, explicitly pause every affected receiver using its
 existing intake controls and reconcile uncertain/pending operations first. The
-backup command never pauses a receiver or stops a process. Its input is exactly
+backup command never pauses a receiver or stops a process. For an existing
+Service store its input is exactly
 `{"destination":"/absolute/private/parent/fresh-backup"}`; the owned, private
 parent must already exist and the destination must be absent and outside all
 source directories. The existing receiver operation lock must already exist.
@@ -128,10 +129,24 @@ saved review and every referenced byte; a partial destination is retained and
 cannot be overwritten. Keep backup and review files private: the backup contains
 the receiver key and request content. CLI summaries never print key bytes.
 
-This backup mode requires an existing Service SQLite store. A separately reviewed
-Hub-only bootstrap backup mode for a never-used intake with no Service database
-remains pending; this command does not fabricate a database or a backup to enter
-the missing-store initializer below.
+For a configured, paused intake that has never admitted a Request or created a
+Case, explicitly request a Hub-only backup with
+`{"destination":"/absolute/private/parent/fresh-backup","serviceStore":"absent"}`.
+Use the same `backup-plan`, `review`, and `backup-apply` commands. The canonical
+`ROOT/request-intake/service.sqlite` and its owner and SQLite sidecars must be
+absent. An existing database, orphaned sidecar, retained business operation, or
+owner binding stops the review. Receiver health observations remain in the
+captured inventory. The paused configuration, key, and policy must still agree.
+
+The result points to a `zenith.hub-case-reader-bootstrap-backup.v1` manifest.
+Its `serviceStore` field records
+`{"state":"absent","database":"/absolute/private/root/request-intake/service.sqlite"}`.
+The manifest stores the Hub database and representations, receiver files, and
+Requests inventory. It omits the Service SQLite snapshot. An interrupted capture
+is retained without a completion manifest. An exact completed retry verifies the
+archived evidence after the reviewed initializer creates the Service store.
+Either backup mode can recover a completed archive through its original sealed
+review after a driver update. Starting a new capture requires a current review.
 
 Use an existing consistent rollback backup for the paused affected receiver.
 The native composition checks the private manifest hash and all listed file
@@ -148,6 +163,9 @@ The latter digest covers the sorted exact `{key, revision, value}` source
 documents from the backup, which must match current validated source history.
 Every file entry is closed `{path, sha256, byteLength}` with optional absolute
 original `source`; all referenced immutable application files must be included.
+The bootstrap manifest adds `serviceStore` to the latter fields. The fresh
+initializer accepts its exact database target. The reader accepts it only with
+the matching completed initialization receipt.
 
 Admissions, Request and completed Case IRIs are derived from validated Hub
 application history. Pending application records carry exact document keys,
@@ -167,8 +185,9 @@ migration path. A separately configured Service without any intake admission
 needs its own future source-registration path; no manual prefix or current-path
 fallback is accepted here.
 Current intake software installation can precede creation of `service.sqlite`.
-For that missing-store case, use the separate explicitly reviewed initializer
-below. Reader preparation and reads never create that database implicitly.
+For that missing-store case, take the explicit Hub-only backup and then use the
+separate reviewed initializer below. Reader preparation and reads never create
+that database implicitly.
 
 ## A never-used missing Service store
 
@@ -176,8 +195,9 @@ below. Reader preparation and reads never create that database implicitly.
 `SQLiteUnitOfWork.initialize`; it implements no alternative schema/identity
 lifecycle. Its input has exactly `database`, `backupManifest`, `software`, and
 the planned `source: {sourceKey, label, bindingRef}`. The database must be an
-explicit path under this Hub root with an existing private parent. The validated
-intake must contain no Request, Case or pending business command.
+explicit path under this Hub root with an existing private parent. A bootstrap
+manifest binds the exact canonical intake database path. The validated intake
+must contain no Request, Case or pending business command.
 
 ```sh
 node scripts/cases.mjs initialize-plan --root /absolute/private/root --input /absolute/private/initialize-input.json --review /absolute/private/initialize-review.json
@@ -194,9 +214,10 @@ this initial backup omits `service.sqlite`; every existing application/private
 backup file is still verified. Do not admit incompatible writers to that target
 during initialization.
 
-Apply reserves a private immutable native intent, then calls the supported owner
-initializer. The owner's exclusive creation rejects a competing target. The
-owner creates its own persistent logical identity, activation and
+For a bootstrap manifest, apply and recovery take the same intake operation
+lease as backup capture. Apply reserves a private immutable native intent, then
+calls the supported owner initializer. The owner's exclusive creation rejects a
+competing target. The owner creates its own persistent logical identity, activation and
 `DATABASE.initialize-plan.json` with a consistent empty-store backup. Supported
 namespace registration immediately retains the saved Request/Case bases. No
 Request, Case or command result is allocated. The wrapper publishes an immutable
@@ -218,7 +239,8 @@ validates its native receipt before accepting the owner's empty initialize plan;
 the initial namespace bases still come from saved admissions. The next review
 contains the concrete allocated store/epoch/activation and the exact optional
 reader grant. The missing-Service backup exception is valid only with that
-verified fresh-initialization receipt. Source-only registration remains possible.
+verified fresh-initialization receipt for the exact manifest and database.
+Source-only registration remains possible.
 
 An `identity-plan` input contains exactly `database`, `identityPlanFile`,
 `backupManifest: {path, sha256}`, and the installed `software` selection:

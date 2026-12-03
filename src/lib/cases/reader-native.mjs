@@ -4,10 +4,11 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {run} from '../requests/service.mjs';
+import {sqliteSnapshotDigest} from '../requests/cutover-backup.mjs';
 import {readPrivate} from '../setup/state.mjs';
 import {stableJSON} from '../objects/bundle.mjs';
 import {checkWitness} from '../objects/file-witness.mjs';
-import {captureCaseReaderSoftware,createCaseReaderSetup,validateCaseReaderBackupManifest} from './reader-setup.mjs';
+import {assertCaseReaderBackupTarget,CASE_READER_BOOTSTRAP_BACKUP,captureCaseReaderSoftware,createCaseReaderSetup,isPendingCaseReaderDocument,readCaseReaderBackupManifest} from './reader-setup.mjs';
 import {caseSourceEvidenceFiles} from './source-evidence.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const same=(a,b)=>stableJSON(a)===stableJSON(b);
@@ -31,20 +32,20 @@ export function createCaseReaderNativePorts({python=process.env.ZENITH_SETUP_PYT
 }
 
 const sourceDocuments=documents=>documents.filter(d=>d.key.startsWith('requests:')).map(d=>({key:d.key,revision:d.revision,value:d.value})).sort((a,b)=>a.key.localeCompare(b.key));
-async function readBackup(app,descriptor,current){
+async function readBackup(app,descriptor,current,serviceDatabase){
  require(closed(descriptor,['path','sha256'])&&abs(descriptor.path));
- const raw=await readPrivate(descriptor.path,16*1024**2);require(sha(raw)===descriptor.sha256,'case_reader_backup_manifest_changed');
- const manifest=validateCaseReaderBackupManifest(JSON.parse(raw)),file=manifest.files.find(f=>f.path==='application/objects.sqlite');
+ const manifest=await readCaseReaderBackupManifest(descriptor),file=manifest.files.find(f=>f.path==='application/objects.sqlite');
+ assertCaseReaderBackupTarget(manifest,serviceDatabase);
  require(manifest.repositoryId===current.state.repositoryId&&Number.isSafeInteger(manifest.generation)&&file&&typeof file.sha256==='string','case_reader_backup_source_mismatch');
- const database=path.join(path.dirname(descriptor.path),file.path),stat=await fs.lstat(database);
- require(stat.isFile()&&!stat.isSymbolicLink()&&stat.uid===process.getuid()&&stat.nlink===1&&(stat.mode&0o077)===0&&sha(await fs.readFile(database))===file.sha256,'case_reader_backup_manifest_changed');
+ const database=path.join(path.dirname(descriptor.path),file.path),observed=await sqliteSnapshotDigest(database);
+ require(observed.sha256===file.sha256&&observed.byteLength===file.byteLength,'case_reader_backup_manifest_changed');
  const db=new DatabaseSync(database,{readOnly:true,allowExtension:false});
  try{
   const state=db.prepare('SELECT repository_id,generation FROM hub_store_state WHERE singleton=1').get();
   const documents=db.prepare('SELECT v.document_key,v.revision,v.value_json FROM hub_application_documents h JOIN hub_application_document_versions v ON v.document_key=h.document_key AND v.revision=h.revision').all().map(row=>({key:row.document_key,revision:row.revision,value:JSON.parse(row.value_json)}));
   require(state.repository_id===manifest.repositoryId&&state.generation===manifest.generation&&same(sourceDocuments(documents),sourceDocuments(current.state.documents)),'case_reader_backup_source_mismatch');
   require(manifest.definitionSetId===app.repository.definitionSetId&&db.prepare('SELECT 1 FROM hub_definition_sets WHERE id=?').get(manifest.definitionSetId),'case_reader_backup_source_mismatch');
-  if(manifest.schema==='zenith.hub-case-reader-backup.v1')require(manifest.sourceDocumentsSha256===sha(stableJSON(sourceDocuments(documents))),'case_reader_backup_source_mismatch');
+  if(manifest.sourceDocumentsSha256)require(manifest.sourceDocumentsSha256===sha(stableJSON(sourceDocuments(documents))),'case_reader_backup_source_mismatch');
   for(const stored of db.prepare('SELECT storage_key,sha256,byte_length FROM hub_files').all()){
    const entry=manifest.files.find(f=>f.path==='application/representations/'+stored.storage_key);
    require(entry&&entry.sha256===stored.sha256&&entry.byteLength===stored.byte_length,'case_reader_backup_manifest_incomplete');
@@ -55,15 +56,16 @@ async function readBackup(app,descriptor,current){
   const receiver=documents.find(d=>d.key==='requests:receiver');
   if(manifest.sourceConfigSha256)require(receiver&&sha(stableJSON(receiver.value))===manifest.sourceConfigSha256,'case_reader_backup_source_mismatch');
   if(manifest.sourceInventorySha256){const records=documents.filter(d=>d.key.startsWith('requests:record:')).map(d=>d.value).sort((a,b)=>a.id.localeCompare(b.id));require(sha(stableJSON(records))===manifest.sourceInventorySha256,'case_reader_backup_source_mismatch');}
-  return {repositoryId:state.repository_id,generation:state.generation,sourceDocumentsSha256:sha(stableJSON(sourceDocuments(documents)))};
+  const association={repositoryId:state.repository_id,generation:state.generation,sourceDocumentsSha256:sha(stableJSON(sourceDocuments(documents)))};
+  return {association,bootstrap:manifest.schema===CASE_READER_BOOTSTRAP_BACKUP};
  }finally{db.close();}
 }
 
 /** Obtain retained assignments and pending command bytes only from validated
  * application history; compare that exact source inventory to the named backup.
  */
-export async function retainedNativeCaseReaderState(app,backupManifest){
- const read=await app.repository.applicationState(),association=await readBackup(app,backupManifest,read),docs=read.state.documents;
+export async function retainedNativeCaseReaderState(app,backupManifest,{serviceDatabase}={}){
+ const read=await app.repository.applicationState(),{association,bootstrap}=await readBackup(app,backupManifest,read,serviceDatabase),docs=read.state.documents;
  const claims=docs.filter(d=>d.key.startsWith('requests:source:')).map(d=>d.value),admissions=new Map();
  const admit=a=>{require(a&&typeof a.namespace==='string','case_reader_retained_source_missing');const prior=admissions.get(a.namespace);require(!prior||same(prior,a),'case_reader_legacy_mapping_conflict');admissions.set(a.namespace,structuredClone(a));};
  for(const claim of claims)admit(claim.admission);
@@ -85,7 +87,7 @@ export async function retainedNativeCaseReaderState(app,backupManifest){
   return {id:op.caseId,requestId:op.recordId,namespace:claim.admission.namespace,iri:op.objectVersion.objectId};
  });
  require(admissions.size>0,'case_reader_retained_source_missing');
- const pendingOperations=sourceDocuments(docs).filter(d=>typeof d.value.state==='string'&&!['received','complete','rejected'].includes(d.value.state)).map(d=>({key:d.key,revision:d.revision,sha256:sha(stableJSON(d.value)),value:structuredClone(d.value)}));
+ const pendingOperations=sourceDocuments(docs).filter(d=>isPendingCaseReaderDocument(d,{bootstrap})).map(d=>({key:d.key,revision:d.revision,sha256:sha(stableJSON(d.value)),value:structuredClone(d.value)}));
  return {retained:{admissions:[...admissions.values()].sort((a,b)=>a.namespace.localeCompare(b.namespace)),requests:requests.sort((a,b)=>a.id.localeCompare(b.id)),cases:cases.sort((a,b)=>a.id.localeCompare(b.id)),pendingOperations,backupManifest:structuredClone(backupManifest)},association,currentGeneration:read.state.generation};
 }
 
@@ -115,7 +117,9 @@ export function createNativeCaseReaderSetup({root,sources,app=sources?.app,clock
   ...ports,
   async prepare(input){
    input=structuredClone(input);require(closed(input,['identityPlanFile','backupManifest','software','source','reader','semanticRoot']));
-   const derived=await retainedNativeCaseReaderState(app,input.backupManifest),plan=JSON.parse(await readPrivate(input.identityPlanFile,16*1024**2));
+   const plan=JSON.parse(await readPrivate(input.identityPlanFile,16*1024**2));
+   const serviceDatabase=input.identityPlanFile===plan.database+'.initialize-plan.json'?plan.database:undefined;
+   const derived=await retainedNativeCaseReaderState(app,input.backupManifest,{serviceDatabase});
    const owner=await inspect(input.software,plan.database,input.semanticRoot);
    if(owner.metadata!==null)require(same(owner.metadata,plan.metadata),'case_reader_store_identity_changed');
    const initialized=await freshReceipt(input.software,input.identityPlanFile,plan,input.source,input.backupManifest);
@@ -127,7 +131,8 @@ export function createNativeCaseReaderSetup({root,sources,app=sources?.app,clock
   async apply(review,{reviewId}={}){
    review=structuredClone(review);require(review?.reviewId===reviewId,'case_reader_review_required');
    const {reviewId:seal,...body}=review;require(sha(stableJSON(body))===seal&&closed(review.native,['schema','schemaVersion','backupAssociation','operations',...(Object.hasOwn(review.native??{},'freshInitialization')?['freshInitialization']:[])])&&review.native.schema==='zenith.hub-case-reader-native-review.v1','case_reader_review_changed');
-   const derived=await retainedNativeCaseReaderState(app,review.retained.backupManifest);require(same(derived.retained,review.retained)&&same(derived.association,review.native.backupAssociation),'case_reader_source_changed');
+   const serviceDatabase=review.native.freshInitialization?review.identity.plan.database:undefined;
+   const derived=await retainedNativeCaseReaderState(app,review.retained.backupManifest,{serviceDatabase});require(same(derived.retained,review.retained)&&same(derived.association,review.native.backupAssociation),'case_reader_source_changed');
    const semanticRoot=review.binding.schema==='zenith.hub-case-adapter-binding.v2'?review.binding.semanticRoot:null;
    const observed=await inspect(review.softwareSelection,review.identity.plan.database,semanticRoot);
    const initialized=await freshReceipt(review.softwareSelection,review.identity.planFile,review.identity.plan,review.source,review.retained.backupManifest);

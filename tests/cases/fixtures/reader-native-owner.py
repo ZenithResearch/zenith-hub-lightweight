@@ -12,7 +12,11 @@ from service_management.sqlite_store import SQLiteUnitOfWork
 os.umask(0o077)
 value = json.load(sys.stdin)
 test_root = Path(value["database"]).resolve().parent
-assert test_root.name.startswith("hub-native-reader-")
+if test_root.name == "request-intake":
+    test_root = test_root.parent
+    assert test_root.name.startswith(("hub-receiver-cutover-", "hub-native-reader-"))
+else:
+    assert test_root.name.startswith("hub-native-reader-")
 assert json.loads((test_root / ".native-test-root.json").read_text()) == {"schema": "zenith.hub-native-test-root.v1", "root": str(test_root)}
 
 
@@ -25,7 +29,10 @@ if value["operation"] == "owner-initialize":
     from dataclasses import asdict
     print(json.dumps(asdict(SQLiteUnitOfWork.initialize(value["database"]).identity.read())))
 elif value["operation"] == "commands":
-    storage = SQLiteUnitOfWork(value["database"])
+    if "expectedMetadata" in value:
+        storage = SQLiteUnitOfWork(value["database"], identity_mode="required", expected_metadata=value["expectedMetadata"])
+    else:
+        storage = SQLiteUnitOfWork(value["database"])
     service = Service(storage, verifier=Verifier())
     print(json.dumps([service.execute(json.dumps(command).encode()) for command in value["commands"]]))
 else:
