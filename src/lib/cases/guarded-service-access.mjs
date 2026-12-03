@@ -76,8 +76,13 @@ export function createGuardedServiceAccess({root,resolveSdk,clock=Date.now}){
     const pins=await Promise.all([bytes(issuer.executable,{privateFile:false}),bytes(issuer.configuration,{limit:65536}),bytes(bridge,{privateFile:false})]);
     if(![issuer.executableSha256,issuer.configurationSha256,binding.bridgeSha256].every((expected,index)=>expected===sha(pins[index])))denied();
     const issuerConfig=JSON.parse(pins[1]);
-    if(issuerConfig.application!=='service'||issuerConfig.store_binding?.application!=='service'
-      ||issuerConfig.store_binding?.subject_id!==binding.subject)denied();
+    const profile=issuerConfig.service_v2;
+    const resource='cases/'+selection.caseId;
+    const operation=mode==='issue'?'service.'+release+'.v2':'service.command.result.get.v2';
+    if(issuerConfig.schema!=='castalia.wallet-service-command.service-v2.v1'||issuerConfig.application!=='service'
+      ||issuerConfig.store_binding?.application!=='service'||issuerConfig.store_binding?.subject_id!==binding.subject
+      ||!equal(profile?.expected_store,{...command.expected_store,activation_id:binding.activationId})
+      ||!Array.isArray(profile.grants)||!profile.grants.some(grant=>equal(grant,{operation,resource})))denied();
     const witness={files:[...files,...sdk.softwareWitness.files,...current.witness.files]};
     await checkWitness(witness);
     if(binding.expiresAt<=clock())denied();
