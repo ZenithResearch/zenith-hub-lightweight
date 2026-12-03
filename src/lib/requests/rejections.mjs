@@ -8,6 +8,7 @@ import {stableJSON} from '../objects/bundle.mjs';
 import {sourceIdentity,canonicalSourceIdentity,INBOX_PROFILE,loadInboxDefinitions} from './contracts.mjs';
 import {roomKey} from './operations.mjs';
 import {assertEncryptedEvent} from './encrypted-pending.mjs';
+import {guardCaseMatrixRequest} from './matrix-response-ledger.mjs';
 export const REJECTIONS_SCHEMA_ID='urn:zenith:hub:request-intake-rejections:v2';
 export const REJECTIONS_SCHEMA_SHA256='1eee2d0b55c30277cbb425536cd6972f0a61869fac76f67960246daac2b243cf';
 const file=path.resolve('profiles/request-intake/rejections.schema.json');
@@ -63,6 +64,7 @@ export async function rejectIntakeEvent(repo,{inboxId,source,reason,body,sender,
  const identity=await sourceIdentity(source),definitions=await loadInboxDefinitions(),contentSha256=rejectedContentSha256(body),safeSender=boundedSender(sender);
  return repo.update((read,compiler)=>{
   guard(read);
+  guardCaseMatrixRequest(read,identity.sha256);
   if(val(read,identity.key))reject('intake_source_already_claimed',409);
   const key=rejectionKey(identity.sha256),old=val(read,key);
   if(old){

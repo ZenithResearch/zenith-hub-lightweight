@@ -24,6 +24,8 @@ import {matrixIntent} from './controller.mjs';
 import {roomKey,receiverKey,operationKey,healthKey} from './operations.mjs';
 import {withIntakeLock} from './operation-lock.mjs';
 import {backupLegacyIntake} from './migration-backup.mjs';
+import {createCaseMatrixResponseRouter} from './matrix-response-routing.mjs';
+import {caseMatrixSourceClaim} from './matrix-response-ledger.mjs';
 const at=clock=>new Date(clock()).toISOString();
 const doc=(read,key)=>read.state.documents.find(d=>d.key===key);
 const val=(read,key)=>doc(read,key)?.value;
@@ -34,14 +36,16 @@ const validName=v=>typeof v==='string'&&v.trim().length>0&&v.length<=120&&v.isWe
 const canonicalRoom=v=>typeof v==='string'&&/^![^\s:]+:.+$/.test(v);
 const operatorFor=config=>Object.fromEntries(['instanceId','binding','accountKey','userId','deviceId'].map(key=>[key,config[key]]));
 const sameOperator=(config,operator)=>!!operator&&same(operatorFor(config),operator);
-export function createInboxController({env=process.env,app:providedApp,matrix,provisioner,service,clock=Date.now,backup=backupLegacyIntake}={}){
+export function createInboxController({env=process.env,app:providedApp,matrix,provisioner,service,caseMatrix,clock=Date.now,backup=backupLegacyIntake}={}){
  const root=setupRoot(env),origin=env.ZENITH_OPERATOR_ORIGIN||'http://127.0.0.1:4208',csrf=operatorCsrf('requests',env);
  matrix ||= createConversationController({env,root});provisioner ||= createMatrixController({env,root});service ||= createServiceReceiver({root,env});
+ const caseResponses=caseMatrix&&createCaseMatrixResponseRouter(caseMatrix);
  let appPromise,queue=Promise.resolve(),timer,starting,mutationLease;
  const workers=new Map(),retryOffsets=new Map();
  // Bind reviews to the loaded controller and its on-disk serving/authority contracts.
  const driverDigest=async()=>sha256(stableJSON({controller:createInboxController.toString(),manifest:INBOX_MANIFEST_SHA256,
-  files:await Promise.all(['src/lib/requests/inbox-controller.mjs','src/lib/setup/matrix-controller.mjs','src/lib/setup/matrix-client.mjs','src/lib/matrix/conversations.mjs','src/lib/setup/network.mjs','src/lib/requests/controller.mjs','src/lib/requests/migration-backup.mjs','src/lib/requests/contracts.mjs','src/lib/requests/service.mjs','src/lib/requests/inbox-repository.mjs','src/lib/requests/documents.mjs','src/lib/requests/operations.mjs','src/lib/requests/rejections.mjs','src/lib/requests/encrypted-pending.mjs','src/lib/requests/operation-lock.mjs','profiles/request-intake/bridge.py','profiles/request-intake/receiver-lock.py','profiles/request-intake/software.py','profiles/request-intake/owner_binding.py','src/lib/requests/owner-binding.mjs','profiles/request-intake/inboxes.manifest.json','src/lib/requests/case-actions.mjs','src/lib/requests/case-conversion.mjs'].map(async file=>[file,sha256(await readFile(file))]))}));
+  files:await Promise.all(['src/lib/requests/inbox-controller.mjs','src/lib/setup/matrix-controller.mjs','src/lib/setup/matrix-client.mjs','src/lib/matrix/conversations.mjs','src/lib/setup/network.mjs','src/lib/requests/controller.mjs','src/lib/requests/migration-backup.mjs','src/lib/requests/contracts.mjs','src/lib/requests/service.mjs','src/lib/requests/inbox-repository.mjs','src/lib/requests/documents.mjs','src/lib/requests/operations.mjs','src/lib/requests/rejections.mjs','src/lib/requests/encrypted-pending.mjs','src/lib/requests/operation-lock.mjs','profiles/request-intake/bridge.py','profiles/request-intake/receiver-lock.py','profiles/request-intake/software.py','profiles/request-intake/owner_binding.py','src/lib/requests/owner-binding.mjs','profiles/request-intake/inboxes.manifest.json','src/lib/requests/case-actions.mjs','src/lib/requests/case-conversion.mjs',
+   'src/lib/requests/matrix-response-routing.mjs','src/lib/requests/matrix-response-classification.mjs','src/lib/requests/matrix-response-ledger.mjs','src/lib/requests/matrix-response-native.mjs','src/lib/requests/runtime.mjs','src/lib/matrix/case-matrix-evidence.mjs','src/lib/matrix/engine.mjs','src/lib/matrix/sdk-engine.mjs','src/lib/matrix/worker.mjs'].map(async file=>[file,sha256(await readFile(file))]))}));
 
  const mutating=new Set(['review-case','review-case-retry','apply-case-review','cancel-case-review','review-room','review-enable','apply-review','cancel-review','pause','pause-legacy','review-migration']);
  const leaseCheck=()=>{if(mutationLease?.aborted)reject('intake_lock_lost',409);};
@@ -212,8 +216,10 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
   try{encryptedIdentity=await sourceIdentity({homeserverId:config.homeserverId,roomId:config.roomId,eventId:event.event_id});}catch{}
   if(encryptedIdentity){
    const latest=await repo.read(),retained=val(latest,'requests:encrypted:'+encryptedIdentity.sha256);
+   if(caseMatrixSourceClaim(latest,encryptedIdentity.sha256))return {outcome:'ignored'};
    if(retained&&(!sameOperator(config,retained.operator)||retained.state==='handled'&&retained.outcome!=='request'))return {outcome:'ignored'};
   }
+  if(caseResponses&&await caseResponses.route(repo,config,event,{guard:receiverGuard(config),clock}))return {outcome:'ignored'};
   let candidate;
   try{candidate=matrixIntent(config,event);}
   catch(e){
@@ -295,6 +301,9 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
     // New traffic gets its turn before this bounded retry budget. Rotation
     // prevents the oldest ten missing sessions starving later queued envelopes.
     await retryEncrypted(repo,config);
+    if(caseResponses)await caseResponses.retry(repo,config,{guard:receiverGuard(config),clock,ensureCurrent:async()=>{
+     const current=await currentReceiver(id,config.activationId);await service.verifyPolicy(current);
+    }});
     await health(id,{state:'receiving',error:null});
    }catch(e){if(config)await health(id,{state:'attention',error:e.code||'intake_unavailable'});}
   })().finally(()=>workers.delete(id));workers.set(id,promise);return promise;

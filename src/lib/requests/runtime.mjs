@@ -7,6 +7,17 @@ if(!owners.has(scope))owners.set(scope,createRequestsController());
 export const requestsController=owners.get(scope);
 
 import {createInboxController} from './inbox-controller.mjs';
+import {createConversationController} from '../matrix/conversations.mjs';
+import {createNativeCaseMatrixPort} from './matrix-response-native.mjs';
+import {setupRoot} from '../application/owner.mjs';
+
+/** The process owner can attach a reviewed resolver. Ordinary receiving needs none. */
+export function createInboxRuntime({env=process.env,matrix,resolveCaseMatrixBinding,...options}={}){
+ if(resolveCaseMatrixBinding===undefined)return createInboxController({...options,env,matrix});
+ matrix ||= createConversationController({env,root:setupRoot(env)});
+ const caseMatrix=createNativeCaseMatrixPort({matrix,resolveBinding:resolveCaseMatrixBinding,clock:options.clock});
+ return createInboxController({...options,env,matrix,caseMatrix});
+}
 const inboxOwners=process[Symbol.for('zenith.hub.requests.controllers.v2')] ||= new Map();
-if(!inboxOwners.has(scope))inboxOwners.set(scope,createInboxController());
+if(!inboxOwners.has(scope))inboxOwners.set(scope,createInboxRuntime());
 export const inboxController=inboxOwners.get(scope);
