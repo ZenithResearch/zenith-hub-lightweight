@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 MAX_INPUT = 6_000_000
 MAX_RESULT = 2_000_000
-RELEASE = "case.plan.approve-and-release"
+REVIEWED_COMMANDS = {"case.plan.approve-and-release", "case.plan.replacement.prepare"}
 
 
 def invoke(value):
@@ -41,10 +41,10 @@ def invoke(value):
         finally:
             client.close()
 
-    if value["mode"] == "issue" and request.get("operation") == RELEASE:
+    if value["mode"] == "issue" and request.get("operation") in REVIEWED_COMMANDS:
         return GuardedClient(transport).execute(request, proof)
     if (value["mode"] == "query" and request.get("operation") == "command.result.get"
-            and request.get("payload", {}).get("command", {}).get("operation") == RELEASE):
+            and request.get("payload", {}).get("command", {}).get("operation") in REVIEWED_COMMANDS):
         return ReadClient(transport).query(request, proof)["data"]
     raise ValueError("unsupported guarded SDK operation")
 

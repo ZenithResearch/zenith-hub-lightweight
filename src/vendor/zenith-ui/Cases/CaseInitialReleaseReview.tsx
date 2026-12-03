@@ -13,12 +13,14 @@ type OriginalCommand = {requestId:string;commandDigest:string};
 export type CasePreparedRelease = {reviewId:string;expiresAt:number;reason:string;original:OriginalCommand};
 type ReleaseConfirmationProps = {
   prepared:CasePreparedRelease|null;reason:string;busy:boolean;
+  replacement?:boolean;
   onReasonChange:(reason:string)=>void;onPrepare:()=>void;onApply:()=>void;onDecline:()=>void;
 };
 
-export function CaseReleaseConfirmation({prepared,reason,busy,onReasonChange,onPrepare,onApply,onDecline}:ReleaseConfirmationProps) {
-  return <section className="zn-case-release zn-casecontent" aria-label="Confirm initial release" aria-busy={busy}>
-    <h3>Confirm initial release</h3>
+export function CaseReleaseConfirmation({prepared,reason,busy,replacement=false,onReasonChange,onPrepare,onApply,onDecline}:ReleaseConfirmationProps) {
+  const label=replacement?"Confirm replacement decision":"Confirm initial release";
+  return <section className="zn-case-release zn-casecontent" aria-label={label} aria-busy={busy}>
+    <h3>{label}</h3>
     {prepared ? <>
       <p>{prepared.reason}</p>
       <dl className="zn-case-release__facts">
@@ -27,11 +29,11 @@ export function CaseReleaseConfirmation({prepared,reason,busy,onReasonChange,onP
         <dt>Command digest</dt><dd><code>{prepared.original.commandDigest}</code></dd>
       </dl>
       <div className="zn-case-release__actions">
-        <button type="button" disabled={busy} onClick={onApply}>Apply initial release</button>
+        <button type="button" disabled={busy} onClick={onApply}>{replacement?"Apply replacement decision":"Apply initial release"}</button>
         <button type="button" disabled={busy} onClick={onDecline}>Discard review</button>
       </div>
     </> : <>
-      <label>Reason for release<textarea rows={3} maxLength={4096} value={reason} disabled={busy} onChange={event=>onReasonChange(event.target.value)}/></label>
+      <label>{replacement?"Reason for replacement":"Reason for release"}<textarea rows={3} maxLength={4096} value={reason} disabled={busy} onChange={event=>onReasonChange(event.target.value)}/></label>
       <div className="zn-case-release__actions">
         <button type="button" disabled={busy||!reason.trim()} onClick={onPrepare}>Prepare review</button>
       </div>

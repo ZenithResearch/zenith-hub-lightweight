@@ -64,6 +64,7 @@ export function createInitialReleaseContext({reader, resolveSelection}) {
     }
     if (!equal(await read('case.handling.inspect', {}), handling)) fail('release_selection_changed');
     return {selection: structuredClone(selection), handling, proposal: {ref: proposalRef, content},
-      reviewRefs: admitted.reviewRefs, subject: admitted.subject};
+      reviewRefs: admitted.reviewRefs, subject: admitted.subject, operations:admitted.operations??[],canRecover:admitted.canRecover===true,
+      carryForward:admitted.carryForward??[]};
   };
 }

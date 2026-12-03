@@ -842,12 +842,23 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "701820db120ab29b308510c749288079c859d1f5",
+    "commit": "4369d4f2642c46acdc2936d09cbe2d54a73669fd",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/Cases/CaseReplacementReview.tsx",
+        "upstream_path": "src/Cases/CaseReplacementReview.tsx",
+        "sha256": "6e66649dbf56f24d5edfb1f10f5e9531ebdaee94b7b1b0489f776771cd7ce1c3"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "93a1b1c5a879951c75dd24564f8c4808fca6f9ef",
     "files": [
       {
         "path": "src/vendor/zenith-ui/Cases/CaseInitialReleaseReview.tsx",
         "upstream_path": "src/Cases/CaseInitialReleaseReview.tsx",
-        "sha256": "e0f0a0f632d5dcf00d85973cdc44f4813310fa24a9611df3d5c4ca91cf79eadc"
+        "sha256": "ec47a64a24e184abf78ffa6bdded8d1469d97ea18193b56eccf26f743e758764"
       }
     ]
   }

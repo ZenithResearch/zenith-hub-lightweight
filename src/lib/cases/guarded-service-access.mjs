@@ -10,7 +10,7 @@ import {stableJSON} from '../objects/bundle.mjs';
 import {caseViewScope} from './view-cache.mjs';
 
 const bridge=fileURLToPath(new URL('../../../profiles/cases/guarded_service.py',import.meta.url));
-const release='case.plan.approve-and-release';
+const commands=['case.plan.approve-and-release','case.plan.replacement.prepare'];
 const sha=value=>createHash('sha256').update(value).digest('hex');
 const digest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
@@ -21,11 +21,36 @@ const closed=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)
 const denied=()=>{throw Object.assign(Error('release_authority_changed'),{code:'release_authority_changed',status:409});};
 const bindingKey=(scope,caseId)=>JSON.stringify([caseViewScope(scope),caseId]);
 const originalDigest=command=>sha('service.command.v2\0'+stableJSON(command));
+const carryFields=['run_id','step_id','attempt_id','fence','output_id','receipt_id','output_name','target_input','expected_output_digest','output_type'];
+const carryIds=carryFields.filter(field=>!['fence','expected_output_digest','output_type'].includes(field));
+const runtimeId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
+function approvedCarry(binding,proposalRef){
+  return (binding.carryForward??[]).filter(row=>row.proposalSha256===proposalRef.sha256).map(row=>row.selection);
+}
+function profileOperations(configuration,binding,scope){
+  const issuer=JSON.parse(configuration),profile=issuer.service_v2,resource='cases/'+binding.caseId;
+  if(issuer.schema!=='castalia.wallet-service-command.service-v2.v1'||issuer.application!=='service'
+    ||issuer.store_binding?.application!=='service'||issuer.store_binding?.subject_id!==binding.subject
+    ||!equal(profile?.expected_store,{store_id:scope.storeId,dataset_epoch:scope.datasetEpoch,activation_id:binding.activationId})
+    ||!Array.isArray(profile.grants))denied();
+  const has=operation=>profile.grants.some(grant=>equal(grant,{operation:`service.${operation}.v2`,resource}));
+  const canRecover=has('command.result.get');
+  return {canRecover,operations:canRecover?commands.filter(has):[]};
+}
 
 function validate(binding){
-  if(!closed(binding,['scope','caseId','activationId','subject','expiresAt','endpoint','issuer','reviewRefs','bridgeSha256'])
+  const fields=['scope','caseId','activationId','subject','expiresAt','endpoint','issuer','reviewRefs','bridgeSha256'];
+  if(!closed(binding,Object.hasOwn(binding??{},'carryForward')?[...fields,'carryForward']:fields)
     ||!id(binding.caseId)||!id(binding.subject)||!uuid(binding.activationId)||!Number.isSafeInteger(binding.expiresAt)
     ||!digest(binding.bridgeSha256)||!Array.isArray(binding.reviewRefs)||binding.reviewRefs.length>16)denied();
+  if(Object.hasOwn(binding,'carryForward')){
+    const carry=binding.carryForward;
+    if(!Array.isArray(carry)||carry.length>128||carry.some(row=>!closed(row,['proposalSha256','selection'])
+      ||!digest(row.proposalSha256)||!closed(row.selection,carryFields)||!carryIds.every(field=>runtimeId(row.selection[field]))
+      ||!Number.isSafeInteger(row.selection.fence)||row.selection.fence<1||!digest(row.selection.expected_output_digest)
+      ||!row.selection.output_type||typeof row.selection.output_type!=='object'||Array.isArray(row.selection.output_type))
+      ||new Set(carry.map(row=>JSON.stringify([row.proposalSha256,row.selection.target_input]))).size!==carry.length)denied();
+  }
   const {issuer,scope}=binding, endpoint=new URL(binding.endpoint);
   if(binding.endpoint!==endpoint.origin||endpoint.protocol!=='http:'||endpoint.hostname!=='127.0.0.1'||!endpoint.port
     ||!uuid(scope.storeId)||!uuid(scope.datasetEpoch)||!closed(issuer,['executable','executableSha256','configuration','configurationSha256'])
@@ -57,10 +82,18 @@ export function createGuardedServiceAccess({root,resolveSdk,clock=Date.now}){
     const {selection,command,subject,activationId,commandDigest,purpose}=action;
     const current=await selected(selection);
     if(!current||current.binding.activationId!==activationId||current.binding.subject!==subject
-      ||!['review','apply','recover'].includes(purpose)||command?.schema!=='service.command.v2'||command.operation!==release
+      ||!['review','apply','recover'].includes(purpose)||command?.schema!=='service.command.v2'||!commands.includes(command.operation)
       ||!equal(command.resource,{kind:'Case',id:selection.caseId})||!equal(command.payload?.proposal_ref,selection.proposalRef)
       ||!equal(command.expected_store,{store_id:selection.scope.storeId,dataset_epoch:selection.scope.datasetEpoch})
-      ||!equal(command.payload.review_refs,current.binding.reviewRefs)||commandDigest!==originalDigest(command))denied();
+      ||purpose!=='recover'&&!equal(command.payload.review_refs,current.binding.reviewRefs)||commandDigest!==originalDigest(command))denied();
+    if(purpose!=='recover'&&command.operation==='case.plan.replacement.prepare'){
+      const permitted=approvedCarry(current.binding,selection.proposalRef);
+      if(!Array.isArray(command.payload.carry_forward)||command.payload.carry_forward.some(item=>!permitted.some(row=>equal(row,item))))denied();
+    }
+    const {issuer}=current.binding, configuration=await bytes(issuer.configuration,{limit:65536});
+    if(sha(configuration)!==issuer.configurationSha256)denied();
+    const available=profileOperations(configuration,current.binding,selection.scope);
+    if(purpose==='recover'?!available.canRecover:!available.operations.includes(command.operation))denied();
     return {selection,command,subject,activationId,commandDigest,purpose,configurationDigest:current.configurationDigest};
   }
 
@@ -75,14 +108,8 @@ export function createGuardedServiceAccess({root,resolveSdk,clock=Date.now}){
     const files=await Promise.all([issuer.executable,issuer.configuration,bridge].map(file=>metadataWitness(file)));
     const pins=await Promise.all([bytes(issuer.executable,{privateFile:false}),bytes(issuer.configuration,{limit:65536}),bytes(bridge,{privateFile:false})]);
     if(![issuer.executableSha256,issuer.configurationSha256,binding.bridgeSha256].every((expected,index)=>expected===sha(pins[index])))denied();
-    const issuerConfig=JSON.parse(pins[1]);
-    const profile=issuerConfig.service_v2;
-    const resource='cases/'+selection.caseId;
-    const operation=mode==='issue'?'service.'+release+'.v2':'service.command.result.get.v2';
-    if(issuerConfig.schema!=='castalia.wallet-service-command.service-v2.v1'||issuerConfig.application!=='service'
-      ||issuerConfig.store_binding?.application!=='service'||issuerConfig.store_binding?.subject_id!==binding.subject
-      ||!equal(profile?.expected_store,{...command.expected_store,activation_id:binding.activationId})
-      ||!Array.isArray(profile.grants)||!profile.grants.some(grant=>equal(grant,{operation,resource})))denied();
+    const available=profileOperations(pins[1],binding,selection.scope);
+    if(mode==='query'?!available.canRecover:!available.operations.includes(command.operation))denied();
     const witness={files:[...files,...sdk.softwareWitness.files,...current.witness.files]};
     await checkWitness(witness);
     if(binding.expiresAt<=clock())denied();
@@ -111,6 +138,11 @@ export function createGuardedServiceAccess({root,resolveSdk,clock=Date.now}){
   return {async resolveSelection({selection,handling}){
     const current=await selected(selection);
     if(!current||current.binding.activationId!==handling.owner_observation?.activation_id)return null;
-    return {selection,subject:current.binding.subject,reviewRefs:current.binding.reviewRefs};
+    const {issuer}=current.binding;
+    const configuration=await bytes(issuer.configuration,{limit:65536});
+    if(sha(configuration)!==issuer.configurationSha256)denied();
+    return {selection,subject:current.binding.subject,reviewRefs:current.binding.reviewRefs,
+      carryForward:approvedCarry(current.binding,selection.proposalRef),
+      ...profileOperations(configuration,current.binding,selection.scope)};
   },authorize,execute:(command,approval)=>call(command,approval,'issue'),recover:(command,approval)=>call(command,approval,'query')};
 }

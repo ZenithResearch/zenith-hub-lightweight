@@ -13,6 +13,8 @@ import {createRuntimeObservationAccess} from './runtime-observation-access.mjs';
 import {createInitialReleaseContext} from './initial-release-context.mjs';
 import {createInitialReleaseController} from './initial-release-controller.mjs';
 import {createGuardedServiceAccess} from './guarded-service-access.mjs';
+import {createReplacementObservation} from './replacement-observation.mjs';
+import {createReplacementContext,replacementOperation,replacementWorkflow} from './replacement-review.mjs';
 import {caseGraphEvidenceRef} from './handling-graph.mjs';
 import {caseViewScope} from './view-cache.mjs';
 import {reject} from '../objects/registry.mjs';
@@ -37,15 +39,28 @@ export function createCasesRuntime({reader,root,env,repo,guardedService=root&&re
   catch(error){if(error?.code==='release_authority_changed')return null;throw error;}
  }});
  const initialRelease=guardedService&&repo?createInitialReleaseController({repo,reviewContext:loadProposal,clock,...guardedService}):undefined;
+ const replacementContext=createReplacementContext({reader,loadProposal,readRuntime,clock});
+ const replacement=guardedService&&repo?createInitialReleaseController({repo,reviewContext:replacementContext,clock,
+   ...guardedService,workflow:replacementWorkflow}):undefined;
  const readProposal=async selection=>{
-  const {proposal,handling,reviewRefs,subject}=await loadProposal(selection);
+  const {proposal,handling,reviewRefs,subject,operations,canRecover}=await loadProposal(selection);
   const view={scope:selection.scope,caseId:selection.caseId,proposal:{reference:caseGraphEvidenceRef(proposal.ref),content:proposal.content}};
-  if(!initialRelease||!subject)return {...view,action:{state:'inspect-only'}};
+  if(replacement&&(canRecover||operations.includes(replacementOperation))){
+   const basis=await replacementContext(selection);
+   const review=await replacement.inspect(selection);
+   if(basis.replacement?.dispositions.length||review){
+    const {replacement:previous}=basis;
+    const carryOptions=previous?.carryForward.map(item=>({target:item.target_input,step:item.step_id,output:item.output_name,receipt:item.receipt_id}));
+    view.replacement={releaseId:previous?.releaseId,planId:previous?.planId,runId:previous?.runId,
+      dispositions:previous?.dispositions,carryOptions,review:review&&review.state==='prepared'&&review.expiresAt<=clock()?null:review};
+   }
+  }
+  if(!initialRelease||!subject||!canRecover)return {...view,action:{state:'inspect-only'}};
   const review=await initialRelease.inspect(selection);
   if(review&&['applying','unknown'].includes(review.state))return {...view,action:{state:'outcome-unknown',original:review.original}};
   const current={caseVersion:handling.case.version,requestId:handling.source_request.id,requestVersion:handling.source_request.version,
     selectedPlanId:handling.case.current_plan_revision_id};
-  if(handling.lane!=='guarded_v2'||!handling.policy_ref||handling.case.state!=='open'||current.selectedPlanId!==null
+  if(!operations.includes('case.plan.approve-and-release')||handling.lane!=='guarded_v2'||!handling.policy_ref||handling.case.state!=='open'||current.selectedPlanId!==null
     ||handling.selected_release_id!==null||handling.active_replacement_intent_id!==null||proposal.ref.dataset_epoch!==selection.scope.datasetEpoch
     ||!equal(proposal.content.case_ref,handling.case_ref)||!equal(proposal.content.request_ref,handling.source_request_ref)){
    return {...view,action:{state:'inspect-only'},...(review?.state==='complete'?{review}: {})};
@@ -53,7 +68,7 @@ export function createCasesRuntime({reader,root,env,repo,guardedService=root&&re
   return {...view,current,review:review?.state==='prepared'&&review.expiresAt>clock()?review:null,
     action:{state:'reviewable',policyRef:caseGraphEvidenceRef(handling.policy_ref),reviewRefs:reviewRefs.map(caseGraphEvidenceRef)}};
  };
- return createCasesController({reader,graphs,readProposal,initialRelease,env});
+ return createCasesController({reader,graphs,readProposal,readReplacement:createReplacementObservation(reader),initialRelease,replacement,env});
 }
 
 export async function casesControllerForEnv(env=process.env){

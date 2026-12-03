@@ -15,7 +15,7 @@ export function admitCaseReadRequest(request,env=process.env){
  const origin=env.ZENITH_OPERATOR_ORIGIN||'http://127.0.0.1:4208';
  if(env.ZENITH_LOCAL_OPERATOR!=='1'||env.ZENITH_GUIDED_SETUP!=='1'||new URL(request.url).origin!==origin||request.headers.get('host')!==new URL(origin).host||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==origin)reject('case_read_wrong_origin',403);
 }
-export function createCasesController({reader,graphs,readProposal,initialRelease,env=process.env}){
+export function createCasesController({reader,graphs,readProposal,readReplacement,initialRelease,replacement,env=process.env}){
  const admit=request=>admitCaseReadRequest(request,env);
  async function selectedProposal(sourceKey,caseId,encoded){
   if(typeof sourceKey!=='string'||!/^[a-z][a-z0-9-]{0,63}$/.test(sourceKey)||!id(caseId))reject('invalid_case_read',400);
@@ -24,22 +24,25 @@ export function createCasesController({reader,graphs,readProposal,initialRelease
   serviceReadQuery({store:{storeId:scope.storeId,datasetEpoch:scope.datasetEpoch}},{operation:'case.object.read',resourceId:caseId,payload:{ref:proposalRef}});
   return {scope,caseId,proposalRef};
  }
- return {admit,async initialRelease(request,action){
+ async function review(request,action,controller,isReplacement){
   admit(request);
   if(request.headers.get('origin')!==new URL(request.url).origin)reject('case_read_wrong_origin',403);
-  if(!initialRelease)reject('case_read_unsupported',409);
+  if(!controller)reject('case_read_unsupported',409);
   const common=['operation','source','caseId','proposal'];
-  const fields=action?.operation==='prepare'?['reason']:action?.operation==='recover'?['original']:['reviewId'];
+  const fields=action?.operation==='prepare'?(isReplacement?['reason','disposition','carryTargets']:['reason']):action?.operation==='recover'?['original']:['reviewId'];
   if(!closed(action,[...common,...fields])||!['prepare','apply','decline','recover'].includes(action.operation))reject('invalid_case_read',400);
   const selected=await selectedProposal(action.source,action.caseId,action.proposal);
-  if(action.operation==='prepare')return initialRelease.prepare(selected,action.reason);
+  if(action.operation==='prepare')return isReplacement?controller.prepare(selected,action.reason,
+    {disposition:action.disposition,carryTargets:action.carryTargets}):controller.prepare(selected,action.reason);
   if(action.operation==='recover'){
    if(!closed(action.original,['requestId','commandDigest'])||!id(action.original.requestId)||!commandDigest(action.original.commandDigest))reject('invalid_case_read',400);
-   return initialRelease.recover(selected,action.original);
+   return controller.recover(selected,action.original);
   }
   if(!id(action.reviewId))reject('invalid_case_read',400);
-  return action.operation==='apply'?initialRelease.apply(selected,action.reviewId):initialRelease.declineReview(selected,action.reviewId);
- },async get(request){
+  return action.operation==='apply'?controller.apply(selected,action.reviewId):controller.declineReview(selected,action.reviewId);
+ }
+ return {admit,initialRelease:(request,action)=>review(request,action,initialRelease,false),
+   replacement:(request,action)=>review(request,action,replacement,true),async get(request){
   admit(request);const params=new URL(request.url).searchParams;
   if([...params.keys()].some(key=>!allowed.has(key)))reject('invalid_case_read',400);
   const sourceKey=single(params,'source'),operation=single(params,'operation');
@@ -50,6 +53,13 @@ export function createCasesController({reader,graphs,readProposal,initialRelease
    only(params,['source','operation','id','proposal']);
    if(!readProposal)reject('case_read_unsupported',409);
    return readProposal(await selectedProposal(sourceKey,resourceId,single(params,'proposal')));
+  }
+  if(operation==='replacement'){
+   only(params,['source','operation','id']);
+   if(!id(resourceId))reject('invalid_case_read',400);
+   if(!readReplacement)reject('case_read_unsupported',409);
+   const {scope}=await reader.scope(sourceKey);
+   return readReplacement({scope,caseId:resourceId});
   }
   if(['graph','content','node'].includes(operation)){
    only(params,['source','operation','id','plan','cursor',...(operation==='node'?['node']:[]),...(operation==='graph'?['map','mapCursor','executionCursor']:[])]);

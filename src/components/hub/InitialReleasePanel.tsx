@@ -3,11 +3,12 @@
 import {useRef,useState} from 'react';
 import {CaseInitialReleaseReview,CaseReleaseConfirmation,type CaseInitialReleaseModel,type CasePreparedRelease} from '@/vendor/zenith-ui/Cases/CaseInitialReleaseReview';
 import type {CasesScope} from '@/vendor/zenith-ui/Cases/CasesTypes';
+import {ReplacementApprovalPanel,type ReplacementApproval} from './ReplacementApprovalPanel';
 
 type Original=CasePreparedRelease['original'];
 type Current={caseVersion:number;requestId:string;requestVersion:number;selectedPlanId:string|null};
 type Journal=CasePreparedRelease&{state:string;release?:{planId:string;releaseId:string}};
-export type InitialReleaseView=CaseInitialReleaseModel&{current?:Current;review?:Journal|null};
+export type InitialReleaseView=CaseInitialReleaseModel&{current?:Current;review?:Journal|null;replacement?:ReplacementApproval};
 type Action={operation:'prepare';reason:string}|{operation:'apply'|'decline';reviewId:string}|{operation:'recover';original:Original};
 
 export function InitialReleasePanel({model,scope,caseId,encodedRef,onRefresh}:{model:InitialReleaseView;scope:CasesScope;
@@ -60,5 +61,6 @@ export function InitialReleasePanel({model,scope,caseId,encodedRef,onRefresh}:{m
       onDecline={()=>{if(prepared)void submit({operation:'decline',reviewId:prepared.reviewId});}}/>}
     {complete&&<p role="status">Initial release recorded. Plan {review.release?.planId}.</p>}
     {message&&<p role="alert">{message}</p>}
+    {model.replacement&&<ReplacementApprovalPanel model={model.replacement} scope={scope} caseId={caseId} encodedRef={encodedRef} onRefresh={onRefresh}/>}
   </>;
 }
