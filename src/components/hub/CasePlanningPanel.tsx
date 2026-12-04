@@ -10,7 +10,7 @@ type Readiness = {state: "unavailable"; reason: string} | {
   state: "available"; procedure: PlanningProcedure; canVerify: boolean; canPrepareProposal: boolean; canListManifests: boolean;
 };
 type Review = PlanningReview & {artifactRef?: RetainedServiceRef; manifestRef?: RetainedServiceRef;
-  runtimeGraph?: {schema: "runtime.execution-graph.v1"; nodes: {step_id: string}[]}};
+  runtimeGraph?: {schema: "runtime.execution-graph.v1"; nodes: {step_id: string; depends_on: string[]}[]}};
 type Manifest = {manifestRef: RetainedServiceRef; sourceRevision: number; reviewed: boolean};
 type ManifestPage = {rows: Manifest[]; nextCursor: string | null};
 type Status = {readiness: Readiness; review: Review | null};
@@ -128,12 +128,12 @@ export function CasePlanningPanel({scope, caseId, onRecorded, proposalHref}: {
   }
 
   const available = readiness?.state === "available" ? readiness : null;
-  const view = review && {...review, ...(review.runtimeGraph ? {executableSteps: review.runtimeGraph.nodes.map(step => ({id:step.step_id}))} : {}),
+  const view = review && {...review, ...(review.runtimeGraph ? {executableSteps: review.runtimeGraph.nodes.map(step => ({id: step.step_id, dependsOn: step.depends_on}))} : {}),
     ...(review.manifestRef ? {manifestLabel: review.manifestRef.canonical_id} : {}),
     ...(review.kind === "proposal" && review.artifactRef ? {resultHref: proposalHref(review.artifactRef)} : {})};
   return <CaseProcedurePlanning procedure={available?.procedure || null} busy={busy} error={error}
     message={readiness?.state === "unavailable" ? errorMessage(readiness.reason) : readiness ? "" : busy ? "Checking Case planning access…" : ""}
-    manifests={manifests.map(row => ({key: id(row.manifestRef), label: `Version evidence · revision ${row.sourceRevision}`}))}
+    manifests={manifests.map(row => ({key: id(row.manifestRef), label: `SOP revision ${row.sourceRevision} · ${row.manifestRef.canonical_id} · evidence revision ${row.manifestRef.object_revision}`}))}
     selectedManifest={selectedManifest} review={view} canVerify={Boolean(available?.canVerify)} canPrepare={Boolean(available?.canPrepareProposal)}
     onManifest={setSelectedManifest} onPrepare={prepare} onReview={act}
     onNextManifests={cursor ? () => perform(signal => loadManifests(signal, cursor, true)) : undefined}

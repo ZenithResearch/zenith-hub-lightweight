@@ -27,7 +27,7 @@ export type PlanningReview = {
     edges: {id: string; from: string; to: string; kind: string}[];
   };
   runtimeSupport?: {node_id: string; step_id: string}[];
-  executableSteps?: {id: string; label?: string}[];
+  executableSteps?: {id: string; dependsOn: string[]}[];
 };
 
 type Props = {
@@ -91,9 +91,11 @@ export function CaseProcedurePlanning({procedure, manifests, selectedManifest, r
       {review.runtimeSupport && <>
         <h5>Executable support</h5>
         <ul>{review.runtimeSupport.map(pair => <li key={JSON.stringify([pair.node_id, pair.step_id])}>{pair.node_id} → {pair.step_id}</li>)}</ul>
-        {review.executableSteps && <details><summary>Runtime steps outside this support map</summary>
-          <ul>{review.executableSteps.filter(step => !review.runtimeSupport?.some(pair => pair.step_id === step.id))
-            .map(step => <li key={step.id}>{step.label || step.id}</li>)}</ul></details>}
+        {review.executableSteps && <details><summary>Complete executable graph</summary>
+          <ul>{review.executableSteps.map(step => <li key={step.id}>
+            <strong>{step.id}</strong> · {review.runtimeSupport?.some(pair => pair.step_id === step.id) ? "Mapped" : "Outside support map"}
+            {step.dependsOn.length > 0 && <span> · Depends on {step.dependsOn.join(", ")}</span>}
+          </li>)}</ul></details>}
       </>}
       <details><summary>Original command evidence</summary><dl>
         {review.caseRef && <><dt>Case</dt><dd>{review.caseRef.canonical_id} · Revision {review.caseRef.object_revision}</dd></>}
