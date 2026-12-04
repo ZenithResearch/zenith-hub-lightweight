@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Record the reviewed Case follow-ups in the design input ledger — verify current package, source and authority pins while retaining earlier evidence.
 - Use platform temp paths and fixture-owned reader executables in Cases and Requests tests — exercise the same private-path checks on Linux and macOS.
 - Pin the corrected Shared UI manifest for replacement controls — keep the vendored Case review source independently verifiable.
 - Resolve packaged Case profiles from the Hub source root — allow the normal launcher and standalone build to load the reviewed schemas and helpers.
