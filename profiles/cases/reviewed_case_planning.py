@@ -155,15 +155,14 @@ def read_wallet(selection, *, application, store, resource, operations, subject=
 
 def _proposal_bits(config, origin, *, read, service_client, service_evidence, planning, eligibility, version,
                    store, subject, case_ref, request_ref, policy_ref, request_id, manifest_ref):
-    from frank_executor.reviewed_case_proposal import assemble_reviewed_case_proposal
-    from process_runtime.procedure_composition import _reviewed_publication
+    from process_runtime.procedure_composition import _reviewed_case_publication
     from process_runtime_client.procedure import ProcedureClient
     from service_management.contracts import load_json
     from service_management.guarded_contracts import ref_shape
     from service_management.semantic_profile import SOURCE_SCHEMA
 
     require(config is not None, "case_planning_authored_source_required")
-    exact(config, "authored_template_ref", "runtime_reader", "runtime_publication", "manifest_bytes")
+    exact(config, "authored_template_ref", "runtime_reader", "runtime_publication", "manifest_bytes", "frank_assembler_files")
     ref = ref_shape(config["authored_template_ref"])
     template = read("case.object.read", {"ref": ref})
     require(template["object_ref"] == ref and template["document"]["recordSchema"] == SOURCE_SCHEMA
@@ -180,7 +179,8 @@ def _proposal_bits(config, origin, *, read, service_client, service_evidence, pl
     runtime_configuration = exact(load_json(pinned(config["runtime_publication"])), "schema", "expected_store", "publication")
     require(runtime_configuration["schema"] in ("runtime.procedure-configuration.v1", "runtime.procedure-configuration.v2")
             and runtime_configuration["expected_store"] == runtime_store)
-    selected = _reviewed_publication(runtime_configuration["publication"], runtime_store)
+    selected, assembler = _reviewed_case_publication(
+        runtime_configuration["publication"], runtime_store, config["frank_assembler_files"])
     require(selected.source == {name: origin[name] for name in ("namespace", "procedure_id", "source_ref")}
             and selected.manifest_sha256 == origin["manifest"]["content_hash"])
     manifest = pinned(config["manifest_bytes"], 1024 * 1024)
@@ -206,7 +206,7 @@ def _proposal_bits(config, origin, *, read, service_client, service_evidence, pl
     qualified = selected.frank.qualify_procedure_files(source, origin["source_ref"], read_file)
     verifier = selected.frank.ProcedureManifestVerifier(reviewed_manifest_sha256=selected.manifest_sha256,
                                                       source_files=qualified, adapters=selected.adapters)
-    intent = assemble_reviewed_case_proposal(
+    intent = assembler.assemble_reviewed_case_proposal(
         request_id=request_id, policy_ref=policy_ref,
         eligibility_generation_sha256=eligibility["eligibility_generation_sha256"],
         planning_reader=planning, planning_subject=subject, procedure_client=procedure_client,

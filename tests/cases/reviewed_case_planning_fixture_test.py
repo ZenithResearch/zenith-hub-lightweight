@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("test_case_proposal")
 pytest.importorskip("test_reviewed_case_proposal")
 
-from frank_executor import procedure_manifest
+from frank_executor import procedure_manifest, reviewed_case_proposal
 from frank_executor.model import canonical
 from service_management import Service
 from service_management.guarded_client import GuardedClient
@@ -77,7 +77,9 @@ def test_hub_pipe_prepares_and_recovers_actual_frank_reviewed_proposal(selected,
         "procedure_origin": origin, "runtime_endpoint": selected["procedure_client"].endpoint, "service_reader": {},
         "publication_reader": pointer("read-publication"), "planning_reader": pointer("read-planning"),
         "proposal": {"authored_template_ref": template, "runtime_reader": {},
-            "runtime_publication": pointer("publication-review"), "manifest_bytes": pointer("exact-manifest")}}
+            "runtime_publication": pointer("publication-review"), "manifest_bytes": pointer("exact-manifest"),
+            "frank_assembler_files": {"frank_executor/case_proposal.py": "c" * 64,
+                                      "frank_executor/reviewed_case_proposal.py": "d" * 64}}}
     records = {"review": canonical(config), "exact-manifest": selected["manifest_raw"],
         "publication-review": canonical({"schema": "runtime.procedure-configuration.v2",
                                          "expected_store": selected["runtime_store"], "publication": {}})}
@@ -90,9 +92,15 @@ def test_hub_pipe_prepares_and_recovers_actual_frank_reviewed_proposal(selected,
                         lambda *args, **kwargs: planning)
     monkeypatch.setattr("process_runtime_client.procedure.ProcedureClient",
                         lambda *args, **kwargs: selected["procedure_client"])
-    monkeypatch.setattr("process_runtime.procedure_composition._reviewed_publication", lambda *args: SimpleNamespace(
-        source={name: origin[name] for name in ("namespace", "procedure_id", "source_ref")}, frank=procedure_manifest,
-        manifest_sha256=origin["manifest"]["content_hash"], adapters=selected["manifest_verifier"]._adapters))
+    def select_assembler(publication, runtime_store, assembler_pins):
+        assert publication == {} and runtime_store == selected["runtime_store"]
+        assert assembler_pins == config["proposal"]["frank_assembler_files"]
+        return SimpleNamespace(
+            source={name: origin[name] for name in ("namespace", "procedure_id", "source_ref")}, frank=procedure_manifest,
+            manifest_sha256=origin["manifest"]["content_hash"], adapters=selected["manifest_verifier"]._adapters,
+        ), reviewed_case_proposal
+
+    monkeypatch.setattr("process_runtime.procedure_composition._reviewed_case_publication", select_assembler)
 
     common = {"mode": "prepare", "endpoint": "http://127.0.0.1:5001", "serviceStore": owner["owner"],
               "subject": subject, "caseId": "case-1", "preparation": pointer("review")}

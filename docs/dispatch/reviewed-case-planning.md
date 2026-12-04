@@ -38,7 +38,11 @@ owner admits the exact authored_template_ref, a query-only runtime_reader
 and the pinned runtime_publication and manifest_bytes descriptors. The
 reviewed Runtime configuration must match the selected source, manifest,
 installed Frank code and trusted adapters. The exact publication verifies
-the original manifest bytes.
+the original manifest bytes. The additional frank_assembler_files map pins
+frank_executor/case_proposal.py and frank_executor/reviewed_case_proposal.py
+by SHA-256. Runtime captures the assembler and verifier into the same private
+module namespace so the strict verifier type and every selected module hash
+can be checked together.
 
 The owner-authored template is a Case-scoped Service source Artifact of kind
 original. Its body schema is zenith.hub-case-planning-template.v1 and its
