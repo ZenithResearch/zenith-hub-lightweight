@@ -93,3 +93,27 @@ test("Procedure v2 selection is sealed in review and original recovery has its o
     { mode: "recover", request_id: review.id },
   ]);
 });
+
+test("Procedure author profile checks a single prospective ID without preparing a review", async () => {
+  const calls = [];
+  let substituted = false;
+  const controller = createProcedureWorkspace({ ...context, run: async (_file, _args, { input }) => {
+    const { mode, ...target } = JSON.parse(input);
+    calls.push(mode);
+    const reply = { namespace: "owned", store, ...target,
+      ...(mode === "check-author-profile" && { selection: "owner-approval-needed" }),
+      ...(substituted && { procedure_id: "different-id" }) };
+    return { stdout: JSON.stringify(reply) };
+  } });
+  const req = request((await controller.get(request())).csrf);
+  const check = { mode: "check-author-profile", operation: "procedure.source.import", procedure_id: "sample", wire_version: 2 };
+  await assert.rejects(controller.post(req, { ...check, payload: {} }), { code: "invalid_procedure_request" });
+  await assert.rejects(controller.post(req, { ...check, procedure_id: "sample\n" }), { code: "invalid_procedure_request" });
+  await assert.rejects(controller.post(req, { ...check, operation: "procedure.source.revise" }), { code: "invalid_procedure_request" });
+  const { mode, ...target } = check;
+  assert.deepEqual(await controller.post(req, check), { schema: "hub.procedure-author-profile.v1",
+    namespace: "owned", store, ...target, selection: "owner-approval-needed" });
+  substituted = true;
+  await assert.rejects(controller.post(req, check), { code: "procedure_workspace_incompatible" });
+  assert.deepEqual(calls, ["status", mode, mode]);
+});

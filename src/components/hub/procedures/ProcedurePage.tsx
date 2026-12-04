@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ProcedureWorkspace } from "@/vendor/zenith-ui/Procedures/ProcedureWorkspace";
+import { ProcedureWorkspace, type ProcedureAuthorProfile } from "@/vendor/zenith-ui/Procedures/ProcedureWorkspace";
 import type {
   ProcedureAuthor, ProcedureFileRef, ProcedureJSON, ProcedurePendingCommand, ProcedurePublication, ProcedurePublicationEligibility,
   ProcedurePublicationSummary, ProcedureReceipt, ProcedureReview, ProcedureSource, ProcedureSourceComparison,
   ProcedureSourceSummary, ProcedureTextPreview,
 } from "@/vendor/zenith-ui/Procedures/ProcedureTypes";
 import {
-  authorInputs, finishProcedure, matchesRef, parseCatalog, parsePublication, parseSource, procedureScope, publicationInputs,
+  authorInputs, checkAuthorProfile, finishProcedure, matchesRef, parseCatalog, parsePublication, parseSource, procedureScope, publicationInputs,
   PROCEDURE_PENDING_STORAGE_KEY, ProcedureOwnerChanged, ProcedurePermissionDenied, ProcedureReviewExpired,
   readPendingProcedureCommands, readProcedure, readProcedureAccess, readPublicationEligibility, readPublicationPage,
   readRetainedFile, readRetainedTextPreview, readSelectedPublication, readSourceHistory, reviewProcedure,
@@ -51,6 +51,7 @@ export function ProcedurePage() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [source, setSource] = useState<ProcedureSource | null>(null);
   const [sourceWritable, setSourceWritable] = useState(false);
+  const [authorProfile, setAuthorProfile] = useState<ProcedureAuthorProfile | null>(null);
   const [history, setHistory] = useState<{ procedureId: string; rows: ProcedureSourceSummary[]; nextCursor: string | null } | null>(null);
   const [review, setReview] = useState<ProcedureReview | null>(null);
   const [receipt, setReceipt] = useState<ProcedureReceipt | null>(null);
@@ -79,6 +80,7 @@ export function ProcedurePage() {
     setCursor(null);
     setSource(null);
     setSourceWritable(false);
+    setAuthorProfile(null);
     setHistory(null);
     clearSourceViews();
     setReview(null);
@@ -116,6 +118,7 @@ export function ProcedurePage() {
   }, [clearOwnerData]);
 
   const refresh = useCallback(() => void run(async signal => {
+    setAuthorProfile(null);
     try {
       const next = await readProcedureAccess(signal);
       const prior = admittedAccess.current;
@@ -235,6 +238,17 @@ export function ProcedurePage() {
     setMessage("Review the exact command and attachment digests before applying.");
   }
 
+  async function authorProfileFor(owner: ProcedureAccess, mode: ProcedureAuthorProfile["mode"], procedureId: string, signal: AbortSignal) {
+    setAuthorProfile(null);
+    const profile = await checkAuthorProfile(owner, mode, procedureId, signal);
+    if (!signal.aborted) setAuthorProfile(profile);
+    return !signal.aborted && profile.selection === "profile-selected";
+  }
+
+  function checkAuthorAccess(mode: ProcedureAuthorProfile["mode"], procedureId: string) {
+    if (access) void run(async signal => { await authorProfileFor(access, mode, procedureId, signal); });
+  }
+
   function author(draft: ProcedureAuthor) {
     if (!access || review) return;
     if (draft.mode === "revise" && (!sourceWritable || !source || !draft.retainedSource
@@ -243,6 +257,7 @@ export function ProcedurePage() {
       return;
     }
     void run(async signal => {
+      if (draft.mode !== "revise" && !await authorProfileFor(access, draft.mode, draft.procedureId, signal)) return;
       const value = await authorInputs(access, draft, signal);
       await prepare(access, value.operation, value.payload, signal, value.wireVersion);
     });
@@ -419,6 +434,7 @@ export function ProcedurePage() {
     status={access === undefined ? "loading" : access === null ? "disabled" : "local"}
     namespace={access?.namespace} store={access?.store} maxRequestBytes={access?.maxBytes}
     supportsV2={Boolean(access && supportsProcedureV2(access))} pending={pending}
+    authorProfile={authorProfile} onCheckAuthorAccess={checkAuthorAccess}
     busy={busy} message={message} catalog={catalog} hasMore={cursor !== null} source={source} sourceWritable={sourceWritable}
     history={history && { procedureId: history.procedureId, rows: history.rows, hasMore: history.nextCursor !== null }}
     review={review} receipt={receipt} lookupPublication={publication} recoveryId={recoveryId}

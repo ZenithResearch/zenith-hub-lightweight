@@ -26,12 +26,20 @@ const publicationTemplate = `{
   "manifest_input": ""
 }`;
 
+export type ProcedureAuthorProfile = {
+  mode: "create" | "import";
+  procedureId: string;
+  selection: "profile-selected" | "owner-approval-needed";
+};
+
 type ProcedureWorkspaceProps = {
   status: "loading" | "disabled" | "local";
   namespace?: string;
   store?: ProcedureStore;
   maxRequestBytes?: number;
   supportsV2?: boolean;
+  authorProfile?: ProcedureAuthorProfile | null;
+  onCheckAuthorAccess?: (mode: ProcedureAuthorProfile["mode"], procedureId: string) => void;
   pending?: ProcedurePendingCommand[];
   busy: boolean;
   message: string;
@@ -294,11 +302,14 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
     status, namespace, store, maxRequestBytes, supportsV2 = false, pending = [], busy, message, catalog, hasMore, source, sourceWritable, history, review, receipt,
     lookupPublication, publications, publicationEligibility, eligibilityUnavailable, preview, comparison, canCompare,
     recoveryId, onRefresh, onCatalog, onSelect, onHistory, onDownload, onPreview, onCompare, onLoadPublications,
-    onReadPublication, onAuthor, onReconcile, onPublication,
+    onReadPublication, authorProfile, onCheckAuthorAccess, onAuthor, onReconcile, onPublication,
     onApply, onDiscardReview, onRecoveryId, onRecover, onRetry, onCopyPublication,
   } = props;
   const [draft, setDraft] = useState<ProcedureAuthor | null>(null);
   const locked = status !== "local" || busy || review !== null;
+  const authorMode = draft?.mode === "create" || draft?.mode === "import" ? draft.mode : null;
+  const profile = authorMode && authorProfile?.mode === authorMode && authorProfile.procedureId === draft?.procedureId
+    ? authorProfile.selection : null;
   const visibleHistory = history?.procedureId === source?.procedure_id ? history : null;
   const editTargetChanged = draft?.mode === "revise" && (!sourceWritable || draft.retainedSource?.source_ref.sha256 !== source?.source_ref.sha256);
   const targetPending = (procedureId: unknown, reviewingId?: string) =>
@@ -362,7 +373,7 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
           </div>
           {draft && <form className="procedure-panel" onSubmit={event => {
             event.preventDefault();
-            if (locked || editTargetChanged || replacementMissing || targetPending(draft.procedureId)) return;
+            if (locked || editTargetChanged || replacementMissing || profile === "owner-approval-needed" || targetPending(draft.procedureId)) return;
             if (hasSopSchemaIssues(draft.content)) {
               event.currentTarget.querySelector<HTMLElement>("[data-invalid-sop-schema]")?.focus();
               return;
@@ -372,6 +383,15 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
             <h2>{draft.mode === "revise" ? "Edit source revision" : draft.mode === "import" ? "Import SOP" : "New Procedure"}</h2>
             <fieldset className="procedure-form-frame" disabled={locked}>
               <label>Procedure ID<input required readOnly={draft.mode === "revise"} maxLength={64} pattern={"[a-z][a-z0-9._\\-]{0,63}"} value={draft.procedureId} onChange={e => patchDraft({ procedureId: e.target.value })}/></label>
+              {authorMode && onCheckAuthorAccess && <div>
+                <button type="button" disabled={!/^[a-z][a-z0-9._-]{0,63}$/.test(draft.procedureId)}
+                  onClick={() => onCheckAuthorAccess(authorMode, draft.procedureId)}>Check Wallet profile</button>
+                <p className="procedure-muted" role="status">
+                  {profile === "profile-selected" ? "The selected Wallet profile includes this action for this ID. Apply checks current native authority."
+                    : profile === "owner-approval-needed" ? `Ask the Runtime owner to approve ${authorMode === "create" ? "creation" : "import"} for this exact ID and select the updated Wallet profile. Then refresh status.`
+                      : "The Runtime owner selects exact IDs separately for creating and importing SOPs."}
+                </p>
+              </div>}
               {draft.displayMetadata && <div className="procedure-fields">
                 <label>Title<input required={draft.mode !== "revise" || Boolean(draft.retainedSource?.displayMetadata || draft.displayMetadata.summary)} maxLength={120}
                   value={draft.displayMetadata.title} onChange={event => patchDraft({ displayMetadata: {
@@ -422,7 +442,8 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
               {targetPending(draft.procedureId) && <p className="procedure-muted">Check the pending action for this SOP before reviewing another change.</p>}
               {replacementMissing && <p className="procedure-muted">Keep or upload at least one original file for this revision.</p>}
               <div className="procedure-actions">
-                <button type="submit" disabled={editTargetChanged || replacementMissing || targetPending(draft.procedureId) || draft.mode === "import" && draft.originals.length === 0}>
+                <button type="submit" disabled={editTargetChanged || replacementMissing || profile === "owner-approval-needed"
+                  || targetPending(draft.procedureId) || draft.mode === "import" && draft.originals.length === 0}>
                   {draft.mode === "revise" ? "Review source revision" : draft.mode === "import" ? "Review import" : "Review save"}
                 </button>
                 <button type="button" onClick={() => setDraft(null)}>Close editor</button>

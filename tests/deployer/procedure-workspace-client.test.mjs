@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  authorInputs, finishProcedure, parseCatalog, parsePublication, publicationInputs, readPendingProcedureCommands,
+  authorInputs, checkAuthorProfile, finishProcedure, parseCatalog, parsePublication, publicationInputs, readPendingProcedureCommands,
   readProcedure, readProcedureAccess, readPublicationEligibility, readPublicationPage, readRetainedFile, readRetainedTextPreview,
   readSelectedPublication, readSourceHistory, reviewProcedure, storePendingProcedureCommands,
 } from "../../src/components/hub/procedures/procedure-client.ts";
@@ -24,6 +24,36 @@ const fetched = (operation, data, scope = store) => Response.json({
   schema: "hub.procedure-workspace-result.v1",
   result: { schema: "procedure.query-result.v1", namespace: access.namespace, store: scope,
     request_id: "fixture-request", operation, data },
+});
+
+test("prospective author access checks separate exact operations and rejects a substituted owner", async () => {
+  const calls = [];
+  let scope = store;
+  const next = { ...access, wireVersions: [1, 2] };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const { mode, ...target } = JSON.parse(options.body);
+    assert.equal(mode, "check-author-profile");
+    calls.push(target);
+    return Response.json({ schema: "hub.procedure-author-profile.v1", namespace: access.namespace, store: scope, ...target,
+      selection: target.operation === "procedure.source.create" ? "profile-selected" : "owner-approval-needed" });
+  };
+  try {
+    assert.deepEqual(await checkAuthorProfile(next, "create", "sample"),
+      { mode: "create", procedureId: "sample", selection: "profile-selected" });
+    assert.deepEqual(await checkAuthorProfile(access, "import", "sample"),
+      { mode: "import", procedureId: "sample", selection: "owner-approval-needed" });
+    scope = { ...store, dataset_epoch: "another-epoch" };
+    await assert.rejects(checkAuthorProfile(next, "import", "sample"), /owner scope changed/);
+    await assert.rejects(checkAuthorProfile(next, "create", "sample\n"), /lowercase Procedure ID/);
+    assert.deepEqual(calls, [
+      { operation: "procedure.source.create", procedure_id: "sample", wire_version: 2 },
+      { operation: "procedure.source.import", procedure_id: "sample", wire_version: 1 },
+      { operation: "procedure.source.import", procedure_id: "sample", wire_version: 2 },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("import encodes bounded original bytes, instruction assignments and asserted provenance", async () => {

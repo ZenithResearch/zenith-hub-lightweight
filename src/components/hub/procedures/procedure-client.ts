@@ -5,6 +5,7 @@ import type {
   ProcedureReview, ProcedureRuntimePin, ProcedureSource, ProcedureTextPreview,
   ProcedureSourceSummary, ProcedureStore, ProcedureWriteOperation,
 } from "@/vendor/zenith-ui/Procedures/ProcedureTypes";
+import type { ProcedureAuthorProfile } from "@/vendor/zenith-ui/Procedures/ProcedureWorkspace";
 
 const ENDPOINT = "/api/procedures";
 const MAX_HTTP_BYTES = 1024 * 1024;
@@ -276,6 +277,19 @@ async function post(access: ProcedureAccess, body: ProcedureJSON, signal?: Abort
     method: "POST", headers: { "Content-Type": "application/json", "X-Zenith-CSRF": access.csrf },
     body: raw, cache: "no-store", signal,
   }));
+}
+
+export async function checkAuthorProfile(access: ProcedureAccess, mode: ProcedureAuthorProfile["mode"],
+  procedureId: string, signal?: AbortSignal): Promise<ProcedureAuthorProfile> {
+  requireValue(hasPattern(procedureId, KEY), "Enter a lowercase Procedure ID.");
+  const operation = mode === "create" ? "procedure.source.create" : "procedure.source.import";
+  const wire = supportsProcedureV2(access) ? 2 : 1;
+  const v = await post(access, { mode: "check-author-profile", operation, procedure_id: procedureId, wire_version: wire }, signal);
+  requireValue(sameKeys(v, ["schema", "namespace", "store", "operation", "procedure_id", "wire_version", "selection"])
+    && v.schema === "hub.procedure-author-profile.v1" && v.operation === operation && v.procedure_id === procedureId
+    && v.wire_version === wire && (v.selection === "profile-selected" || v.selection === "owner-approval-needed"));
+  verifyScope(access, v);
+  return { mode, procedureId, selection: v.selection };
 }
 
 function runtimeResponse(v: ProcedureJSON, access: ProcedureAccess, schema: string, operation?: Operation) {

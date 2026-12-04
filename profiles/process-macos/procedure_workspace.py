@@ -28,8 +28,10 @@ WALLET_CONFIG = "config/procedure-wallet.json"
 WALLET = "native/castalia-wallet-service"
 COMMAND_DIR = "data/procedure-workspace-commands"
 KEY = re.compile(r"[a-f0-9]{48}")
+PROCEDURE_ID = re.compile(r"[a-z][a-z0-9._-]{0,63}")
 SHA256 = re.compile(r"[a-f0-9]{64}")
 RESULT_LOOKUP = "procedure.command.result.get"
+AUTHOR_OPERATIONS = ("procedure.source.create", "procedure.source.import")
 
 
 class BoundaryError(ValueError):
@@ -257,6 +259,17 @@ class ProcedureWorkspace:
     def admit(self, value, kind):
         require(self.grant(value, self.version(value, kind)) in self.wallet_config()["grants"], "forbidden")
 
+    def check_author_profile(self, incoming):
+        closed(incoming, ("mode", "operation", "procedure_id", "wire_version"))
+        operation, procedure_id, version = (incoming[key] for key in ("operation", "procedure_id", "wire_version"))
+        require(operation in AUTHOR_OPERATIONS and type(procedure_id) is str and PROCEDURE_ID.fullmatch(procedure_id))
+        self.procedure_client(version)
+        target = {"namespace": self.config["namespace"], "operation": operation, "payload": {"procedure_id": procedure_id}}
+        selected = self.grant(target, version) in self.wallet_config()["grants"]
+        return {"namespace": target["namespace"], "store": self.config["expected_store"], "operation": operation,
+                "procedure_id": procedure_id, "wire_version": version,
+                "selection": "profile-selected" if selected else "owner-approval-needed"}
+
     def preview(self, command):
         payload = dict(command["payload"])
         if "semantic_content" in payload:
@@ -405,6 +418,8 @@ class ProcedureWorkspace:
                 except (BoundaryError, RuntimeClientError):
                     status["wire_versions"] = [1]
             return status
+        if mode == "check-author-profile":
+            return self.check_author_profile(incoming)
         if mode in ("recover", "retry"):
             closed(incoming, ("mode", "request_id"))
             route = self.recover if mode == "recover" else self.apply

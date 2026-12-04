@@ -138,6 +138,25 @@ class ProcedureWorkspaceAdapterTests(unittest.TestCase):
     def shortcut(self, mode):
         return {"mode": mode, "request_id": "d" * 48}
 
+    def test_author_profile_checks_exact_action_id_and_wire_without_using_owner_authority(self):
+        workspace = self.fixture_workspace(2)
+        check = {"mode": "check-author-profile", "operation": "procedure.source.create", "procedure_id": "sample",
+                 "wire_version": 2}
+        self.assertEqual(workspace.handle(check), {"namespace": "owned", "store": self.owner,
+                                                  "operation": check["operation"], "procedure_id": "sample",
+                                                  "wire_version": 2, "selection": "profile-selected"})
+        for extra in ({"procedure_id": "another"}, {"operation": "procedure.source.import"}):
+            self.assertEqual(workspace.handle({**check, **extra})["selection"], "owner-approval-needed")
+        for extra in ({"procedure_id": "sample\n"}, {"operation": "procedure.source.revise"}, {"namespace": "other"}):
+            with self.assertRaisesRegex(self.adapter.BoundaryError, "invalid_procedure_request"):
+                workspace.handle({**check, **extra})
+        legacy = self.fixture_workspace(1)
+        self.assertEqual(legacy.handle({**check, "wire_version": 1})["selection"], "profile-selected")
+        with self.assertRaisesRegex(self.adapter.BoundaryError, "procedure_v2_unavailable"):
+            legacy.handle(check)
+        self.assertEqual((self.phases, self.commands, self.queries, list((self.root / "data").iterdir())),
+                         ([], [], [], []))
+
     def test_legacy_checkpoint_recovers_through_new_read_grant_without_write_grant(self):
         legacy = self.fixture_workspace(1)
         command = self.prepare(legacy, 1)

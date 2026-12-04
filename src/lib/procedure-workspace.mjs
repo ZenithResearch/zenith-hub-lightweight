@@ -28,6 +28,14 @@ function procedureInput(body) {
   return { operation, payload, ...(wire ? { wire_version } : {}) };
 }
 
+function authorProfileInput(body) {
+  fields(body, ["mode", "operation", "procedure_id", "wire_version"]);
+  if (!["procedure.source.create", "procedure.source.import"].includes(body.operation)
+    || typeof body.procedure_id !== "string" || !/^[a-z][a-z0-9._-]{0,63}(?![\s\S])/.test(body.procedure_id)
+    || ![1, 2].includes(body.wire_version)) fail("invalid_procedure_request");
+  return { mode: body.mode, operation: body.operation, procedure_id: body.procedure_id, wire_version: body.wire_version };
+}
+
 export function createProcedureWorkspace({ env = process.env, run = executeOwned, clock = Date.now, platform = process.platform, arch = process.arch } = {}) {
   const origin = env.ZENITH_OPERATOR_ORIGIN || "http://127.0.0.1:4208";
   const url = new URL(origin);
@@ -120,6 +128,16 @@ export function createProcedureWorkspace({ env = process.env, run = executeOwned
     async post(req, body) {
       admit(req, true);
       switch (body?.mode) {
+        case "check-author-profile": {
+          const input = authorProfileInput(body);
+          const { namespace, store, operation, procedure_id, wire_version, selection } = await invoke(input);
+          if (typeof namespace !== "string" || !object(store) || operation !== input.operation
+            || procedure_id !== input.procedure_id || wire_version !== input.wire_version
+            || !["profile-selected", "owner-approval-needed"].includes(selection)) {
+            fail("procedure_workspace_incompatible", 502);
+          }
+          return { schema: "hub.procedure-author-profile.v1", namespace, store, operation, procedure_id, wire_version, selection };
+        }
         case "read": {
           const selection = procedureInput(body);
           return result(await invoke({ mode: "read", ...selection, request_id: token() }));

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Show prospective SOP ID access before review — distinguish an exact create or import profile from an ID that needs owner approval.
 - Display the full executable dependency graph and exact evidence choices — let Case reviewers distinguish retained observations and see coverage.
 - Review SOP executable evidence and save an inert Case proposal — keep proof preparation, proposal recording and release separate.
 - Read owner publications and compare exact SOP revisions — see executable eligibility and preview retained text from source history.
