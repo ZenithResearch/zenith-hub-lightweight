@@ -24,11 +24,11 @@ function selectionKey(selection, workflow) {
 
 function verifyResult(result, saved, workflow) {
   const {command} = saved,{payload,expected_store,resource}=command;
-  if (result?.schema !== 'service.result.v2' || result.operation !== workflow.operation || result.request_id !== command.request_id
+  if (result?.schema !== 'service.result.v2' || result.operation !== command.operation || result.request_id !== command.request_id
     || result.authority?.subject !== saved.subject || result.authority.mode !== 'verified_call' || result.case?.id !== resource.id
     || result.case?.state !== 'planned' || result.store?.store_id !== expected_store.store_id
     || result.store?.dataset_epoch !== expected_store.dataset_epoch || result.store?.activation_id !== saved.activationId
-    || !workflow.verify(result,payload)) {
+    || !workflow.verify(result,payload,saved)) {
     fail('release_result_unavailable');
   }
 }
@@ -51,10 +51,12 @@ export function createInitialReleaseController({repo, reviewContext, authorize, 
     || [reviewContext, authorize, execute, recover, clock, nextId].some(port => typeof port !== 'function')) {
     fail('invalid_release_composition');
   }
-  const keyFor=selection=>selectionKey(selection,workflow);
+  const keyFor=selection=>workflow.selectionKey?workflow.selectionKey(selection):selectionKey(selection,workflow);
+  const operationFor=selection=>workflow.operationFor?workflow.operationFor(selection):workflow.operation;
   function validateOriginal(row){
-    if(row&&(row.schema!==workflow.journal||row.command?.schema!==schema||row.command.operation!==workflow.operation
-      ||!equal(row.command.payload?.proposal_ref,row.selection.proposalRef)||row.commandDigest!==originalDigest(row.command)))fail('release_journal_changed');
+    if(row&&(!row.selection||row.schema!==workflow.journal||row.command?.schema!==schema||row.command.operation!==operationFor(row.selection)
+      ||!(workflow.matchesOriginal?workflow.matchesOriginal(row):equal(row.command.payload?.proposal_ref,row.selection.proposalRef))
+      ||row.commandDigest!==originalDigest(row.command)))fail('release_journal_changed');
     return row;
   }
 
@@ -71,7 +73,7 @@ export function createInitialReleaseController({repo, reviewContext, authorize, 
     const value = await reviewContext(structuredClone(selection));
     if (!equal(value?.selection, selection) || !value?.handling?.case || !value?.handling?.source_request
       || value.handling.case.id !== selection.caseId || value.handling.case.service_request_id !== value.handling.source_request.id
-      || value.handling.lane !== 'guarded_v2' || !equal(value.proposal?.ref, selection.proposalRef)
+      || value.handling.lane !== 'guarded_v2' || !workflow.preparePayload&&!equal(value.proposal?.ref, selection.proposalRef)
       || value.handling.owner_observation?.store_id !== selection.scope.storeId
       || value.handling.owner_observation?.dataset_epoch !== selection.scope.datasetEpoch) fail('release_selection_changed');
     return value;
@@ -111,29 +113,35 @@ export function createInitialReleaseController({repo, reviewContext, authorize, 
       const {handling, proposal, reviewRefs, subject} = state;
       const {case: selected, source_request: request, policy_ref: policy, owner_observation: owner} = handling;
       const now = clock(), window = Math.min(300000, handling.policy?.max_decision_seconds * 1000);
-      if (!workflow.current(state) || handling.active_replacement_intent_id !== null
-        || !policy || !Array.isArray(reviewRefs) || !proposal.content?.runtime?.runtime_store
-        || proposal.ref.dataset_epoch !== selection.scope.datasetEpoch
-        || !equal(proposal.content.case_ref, handling.case_ref) || !equal(proposal.content.request_ref, handling.source_request_ref)
+      const proposalCurrent=workflow.preparePayload||(
+        handling.active_replacement_intent_id===null&&proposal?.content?.runtime?.runtime_store
+        &&proposal.ref.dataset_epoch===selection.scope.datasetEpoch
+        &&equal(proposal.content.case_ref,handling.case_ref)&&equal(proposal.content.request_ref,handling.source_request_ref));
+      if (!workflow.current(state) || !proposalCurrent || !policy || !Array.isArray(reviewRefs)
         || !identifier(subject) || !Number.isSafeInteger(window) || window < 1000
         || typeof reason !== 'string' || !reason.trim() || reason.length > 4096 || !reason.isWellFormed() || reason.includes('\0')) {
         fail('release_review_unavailable');
       }
       const expiresAt = now + window;
-      const command = {schema, request_id: nextId(), operation:workflow.operation,
-        expected_store: {store_id: owner.store_id, dataset_epoch: owner.dataset_epoch},
-        resource: {kind: 'Case', id: selected.id}, expected_version: selected.version,
-        payload: {decision_id: nextId(), request_version: request.version, policy_ref: policy, review_refs: reviewRefs,
+      const requestId=nextId();
+      const payload=workflow.preparePayload?workflow.preparePayload(state,{reason,expiresAt,nextId})
+        : {decision_id: nextId(), request_version: request.version, policy_ref: policy, review_refs: reviewRefs,
           reason, valid_until: new Date(expiresAt).toISOString(), release_id: nextId(), plan_id: nextId(),
-          proposal_ref: proposal.ref, runtime_store: proposal.content.runtime.runtime_store,...workflow.prepare(state,options,nextId)}};
+          proposal_ref: proposal.ref, runtime_store: proposal.content.runtime.runtime_store,...workflow.prepare(state,options,nextId)};
+      const command = {schema, request_id:requestId, operation:operationFor(selection),
+        expected_store: {store_id: owner.store_id, dataset_epoch: owner.dataset_epoch},
+        resource: {kind: 'Case', id: selected.id}, expected_version: selected.version,payload};
       const row = {schema: workflow.journal, reviewId: nextId(), state: 'prepared', selection: structuredClone(selection),
-        subject, activationId: owner.activation_id, expiresAt, command, commandDigest: originalDigest(command)};
+        subject, activationId: owner.activation_id, expiresAt, command, commandDigest: originalDigest(command),
+        ...(workflow.reviewBasis?{basis:workflow.reviewBasis(state)}:{})};
       await approveOriginal(row, 'review');
       return repo.update((read, write) => {
         const old = validateOriginal(val(read, key));
+        workflow.checkConcurrent?.(read,key,selection);
         if (old && ['applying', 'unknown', 'complete'].includes(old.state)) fail('release_original_required');
         if (old?.state === 'prepared' && old.expiresAt > clock()) {
           if (!equal(old.selection, selection) || old.command.payload.reason !== reason
+              || !equal(old.basis,row.basis)
               || workflow.samePending&&!workflow.samePending(old.command.payload,row.command.payload))fail('release_review_pending');
           return project(old);
         }
@@ -161,10 +169,12 @@ export function createInitialReleaseController({repo, reviewContext, authorize, 
       const basis = await current(selection), {handling, reviewRefs, subject} = basis;
       if (['applying', 'unknown', 'complete'].includes(original.state)) return project(original);
       if (original.state !== 'prepared') fail('release_review_changed');
-      if (!workflow.current(basis,original.command.payload)
-        || handling.case.version !== original.command.expected_version || handling.source_request.version !== original.command.payload.request_version
-        || handling.owner_observation.activation_id !== original.activationId || subject !== original.subject
-        || !equal(handling.policy_ref, original.command.payload.policy_ref) || !equal(reviewRefs, original.command.payload.review_refs)) {
+      const dependenciesCurrent=workflow.reviewBasis?equal(workflow.reviewBasis(basis),original.basis)
+        :handling.source_request.version===original.command.payload.request_version
+          &&equal(handling.policy_ref,original.command.payload.policy_ref)&&equal(reviewRefs,original.command.payload.review_refs);
+      if (!workflow.current(basis,original.command.payload) || !dependenciesCurrent
+        || handling.case.version !== original.command.expected_version
+        || handling.owner_observation.activation_id !== original.activationId || subject !== original.subject) {
         fail('release_selection_changed');
       }
       const auth = await approveOriginal(original, 'apply');

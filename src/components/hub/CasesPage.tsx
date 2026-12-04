@@ -201,7 +201,8 @@ export function CasesPage({sourceKey='',caseId='',proposalRef=''}:{sourceKey?:st
  return <CasesWorkbench model={model} view={view} busy={listBusy||detailBusy} error={error} onViewChange={change} onRefresh={()=>{setCursor(null);setRefresh(v=>v+1);}} onLoadMore={()=>setCursor(model?.page?.nextCursor||null)} onLoadMoreActivity={()=>setActivityCursor(model?.detail?.activity?.nextCursor||null)} renderPlanProposals={({detail,scope})=><>
     <GeneratedProposalsPanel key={JSON.stringify([caseViewScope(scope),detail.case.id])} scope={scope} caseId={detail.case.id} refresh={refresh} read={read}
       proposalHref={ref=>caseHref(scope.sourceKey,detail.case.id)+'?proposal='+mappingId(ref)} toReference={graphRef} selectedSha256={retainedProposal?.model.proposal.reference.sha256}/>
-    {detail.case.currentPlanRevisionId&&<CaseReplacementStatus scope={scope} caseId={detail.case.id} refresh={refresh} read={read}/>}
+    {detail.case.currentPlanRevisionId&&<CaseReplacementStatus scope={scope} caseId={detail.case.id} refresh={refresh}
+      read={read} onRefresh={()=>setRefresh(value=>value+1)}/>}
   </>} renderSection={({detail,section,scope})=>section==='plan'&&proposalRef&&scope.sourceKey===sourceKey&&detail.case.id===caseId
   ? retainedProposal?.ref===proposalRef&&caseViewScope(retainedProposal.model.scope)===caseViewScope(scope)
    ? <InitialReleasePanel key={JSON.stringify([caseViewScope(scope),caseId,proposalRef])} model={retainedProposal.model} scope={scope}

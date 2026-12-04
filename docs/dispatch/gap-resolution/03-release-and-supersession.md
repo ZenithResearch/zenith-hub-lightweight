@@ -85,6 +85,13 @@ invent Runtime cancel permission. If cancellation loses an expected-version race
 the original command is retained; a new cancellation intent/version requires an
 explicitly authorized continuation, not a guessed replacement command.
 
+Cases reviews reauthorization and abandonment on the retained intent version.
+Reauthorization shows the verified previous run version and keeps the original
+replacement and disposition. Abandonment records a separate Service decision
+and leaves the selected plan in place. Discarding a local draft or prepared
+review makes no Service call. If Apply loses its result, Cases recovers the
+sealed original command through the owner result query.
+
 Runtime must provide an authorized bounded run/effect-settlement read, or a
 qualified equivalent using declared exact effect references. Its settlement proof
 must cover all Attempts and effects of the exact terminal run, with terminal

@@ -13,8 +13,9 @@ import {createRuntimeObservationAccess} from './runtime-observation-access.mjs';
 import {createInitialReleaseContext} from './initial-release-context.mjs';
 import {createInitialReleaseController} from './initial-release-controller.mjs';
 import {createGuardedServiceAccess} from './guarded-service-access.mjs';
-import {createReplacementObservation} from './replacement-observation.mjs';
+import {createReplacementBasisReader,replacementObservation} from './replacement-observation.mjs';
 import {createReplacementContext,replacementOperation,replacementWorkflow} from './replacement-review.mjs';
+import {createReplacementDispositionContext,eligibleReplacementActions,replacementDispositionReviews,replacementDispositionWorkflow} from './replacement-disposition.mjs';
 import {caseGraphEvidenceRef} from './handling-graph.mjs';
 import {caseViewScope} from './view-cache.mjs';
 import {reject} from '../objects/registry.mjs';
@@ -34,14 +35,35 @@ export function createCasesRuntime({reader,root,env,repo,guardedService=root&&re
   }
  }:undefined;
  const graphs=createCaseExecutionOverlayReader({read:action=>reader.read(action),readRuntime,clock});
- const loadProposal=createInitialReleaseContext({reader,async resolveSelection(binding){
+ const resolveSelection=async binding=>{
   try{return await guardedService?.resolveSelection(binding)??null;}
   catch(error){if(error?.code==='release_authority_changed')return null;throw error;}
- }});
+ };
+ const loadProposal=createInitialReleaseContext({reader,resolveSelection});
  const initialRelease=guardedService&&repo?createInitialReleaseController({repo,reviewContext:loadProposal,clock,...guardedService}):undefined;
  const replacementContext=createReplacementContext({reader,loadProposal,readRuntime,clock});
  const replacement=guardedService&&repo?createInitialReleaseController({repo,reviewContext:replacementContext,clock,
    ...guardedService,workflow:replacementWorkflow}):undefined;
+ const readBasis=createReplacementBasisReader(reader);
+ const replacementDisposition=guardedService&&repo?createInitialReleaseController({repo,clock,...guardedService,
+   reviewContext:createReplacementDispositionContext({readBasis,loadProposal,resolveSelection,readRuntime,clock}),
+   workflow:replacementDispositionWorkflow}):undefined;
+ const readReplacement=async selection=>{
+  const basis=await readBasis(selection),model=replacementObservation(selection,basis),intent=basis?.retained?.intent;
+  if(!replacementDisposition||!model||!intent)return model;
+  const access=await resolveSelection({selection,handling:basis.handling});
+  if(!access?.canRecover)return model;
+  const actions=eligibleReplacementActions(basis,access).filter(action=>action!=='reauthorize'||intent.old_run_id===null||readRuntime);
+  const records=replacementDispositionReviews(await repo.read(),selection).map(entry=>entry.row);
+  const pending=records.find(row=>['applying','unknown'].includes(row.state));
+  const matching=records.filter(row=>row.selection.intentId===intent.intent_id)
+    .sort((left,right)=>right.selection.intentVersion-left.selection.intentVersion);
+  const latest=pending??matching[0];
+  const review=latest?.state==='prepared'&&latest.expiresAt<=clock()?null:
+    latest?await replacementDisposition.inspect(latest.selection):null;
+  if(!actions.length&&!review)return model;
+  return {...model,decision:{intentId:intent.intent_id,intentVersion:intent.version,actions,review}};
+ };
  const readProposal=async selection=>{
   const {proposal,handling,reviewRefs,subject,operations,canRecover}=await loadProposal(selection);
   const view={scope:selection.scope,caseId:selection.caseId,proposal:{reference:caseGraphEvidenceRef(proposal.ref),content:proposal.content}};
@@ -68,7 +90,7 @@ export function createCasesRuntime({reader,root,env,repo,guardedService=root&&re
   return {...view,current,review:review?.state==='prepared'&&review.expiresAt>clock()?review:null,
     action:{state:'reviewable',policyRef:caseGraphEvidenceRef(handling.policy_ref),reviewRefs:reviewRefs.map(caseGraphEvidenceRef)}};
  };
- return createCasesController({reader,graphs,readProposal,readReplacement:createReplacementObservation(reader),initialRelease,replacement,env});
+ return createCasesController({reader,graphs,readProposal,readReplacement,initialRelease,replacement,replacementDisposition,env});
 }
 
 export async function casesControllerForEnv(env=process.env){

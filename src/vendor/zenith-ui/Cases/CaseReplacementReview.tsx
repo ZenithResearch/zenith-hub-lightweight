@@ -5,6 +5,12 @@ import {sameCasesScope} from "./CaseGraphTypes.ts";
 import "./CaseInitialReleaseReview.css";
 
 export type ReplacementDisposition = "after_terminal"|"cancel_then_replace"|"retire_unadmitted";
+export type ReplacementIntentDecision = "reauthorize"|"abandon";
+export type CaseReplacementIntentReview = {
+  action:ReplacementIntentDecision;intentId:string;intentVersion:number;reason:string;expiresAt:number;
+  oldRunVersion?:number|null;
+  original:{requestId:string;commandDigest:string};
+};
 export type CaseReplacementModel = {
   scope:CasesScope;caseId:string;oldReleaseId:string;oldPlanId:string;oldRunId:string|null;
   intent:null|{id:string;state:string;disposition:ReplacementDisposition;uncertain:boolean;
@@ -59,5 +65,50 @@ export function CaseReplacementReview({model,scope,caseId,selected,onSelect,onRe
       </select></label>
       <div className="zn-case-release__actions"><button type="button" disabled={!mayReview} onClick={()=>{if(mayReview)onReview();}}>Review replacement</button></div>
     </>}
+  </section>;
+}
+
+const decisions:Record<ReplacementIntentDecision,{review:string;apply:string;reason:string}> = {
+  reauthorize:{review:"Review reauthorization",apply:"Apply reauthorization",reason:"Reason for reauthorization"},
+  abandon:{review:"Review abandonment",apply:"Abandon replacement intent",reason:"Reason for abandonment"},
+};
+
+export function CaseReplacementIntentActions({actions,busy,onReview}:{
+  actions:ReplacementIntentDecision[];busy:boolean;onReview:(action:ReplacementIntentDecision)=>void;
+}) {
+  return <div className="zn-case-release__actions">
+    {actions.filter(action=>Object.hasOwn(decisions,action)).map(action=><button key={action} type="button"
+      disabled={busy} onClick={()=>onReview(action)}>{decisions[action].review}</button>)}
+  </div>;
+}
+
+export function CaseReplacementIntentConfirmation({action,intentId,intentVersion,review,reason,busy,onReasonChange,
+  onPrepare,onApply,onDiscard}:{
+  action:ReplacementIntentDecision;intentId:string;intentVersion:number;review:CaseReplacementIntentReview|null;
+  reason:string;busy:boolean;onReasonChange:(value:string)=>void;onPrepare:()=>void;onApply:()=>void;onDiscard:()=>void;
+}) {
+  const labels=decisions[action];
+  if(!labels||review&&(review.action!==action||review.intentId!==intentId||review.intentVersion!==intentVersion))return null;
+  return <section className="zn-case-release zn-casecontent" aria-label={labels.review} aria-busy={busy}>
+    <h3>{labels.review}</h3>
+    <dl className="zn-case-release__facts">
+      <dt>Replacement intent</dt><dd>{intentId} · version {intentVersion}</dd>
+      {review&&<>
+        {action==="reauthorize"&&<>
+          <dt>Previous run version</dt><dd>{review.oldRunVersion??"No admitted run observed"}</dd>
+        </>}
+        <dt>Review expires</dt><dd><time dateTime={new Date(review.expiresAt).toISOString()}>{new Date(review.expiresAt).toLocaleString()}</time></dd>
+        <dt>Original command</dt><dd><code>{review.original.requestId}</code></dd>
+        <dt>Command digest</dt><dd><code>{review.original.commandDigest}</code></dd>
+      </>}
+    </dl>
+    {review?<p>{review.reason}</p>:<label>{labels.reason}
+      <textarea rows={3} maxLength={4096} value={reason} disabled={busy} onChange={event=>onReasonChange(event.target.value)}/>
+    </label>}
+    <div className="zn-case-release__actions">
+      {review?<button type="button" disabled={busy} onClick={onApply}>{labels.apply}</button>:
+        <button type="button" disabled={busy||!reason.trim()} onClick={onPrepare}>Prepare review</button>}
+      <button type="button" disabled={busy} onClick={onDiscard}>Discard local review</button>
+    </div>
   </section>;
 }

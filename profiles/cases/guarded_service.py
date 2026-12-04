@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 
 MAX_INPUT = 6_000_000
 MAX_RESULT = 2_000_000
-REVIEWED_COMMANDS = {"case.plan.approve-and-release", "case.plan.replacement.prepare"}
+REVIEWED_COMMANDS = {"case.plan.approve-and-release", "case.plan.replacement.prepare",
+                     "case.plan.replacement.reauthorize", "case.plan.replacement.abandon"}
 
 
 def invoke(value):

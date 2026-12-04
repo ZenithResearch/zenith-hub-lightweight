@@ -9,7 +9,8 @@ import {stableJSON} from '../objects/bundle.mjs';
 import {caseViewScope} from './view-cache.mjs';
 
 const bridge=path.resolve('profiles/cases/guarded_service.py');
-const commands=['case.plan.approve-and-release','case.plan.replacement.prepare'];
+const dispositions=['case.plan.replacement.reauthorize','case.plan.replacement.abandon'];
+const commands=['case.plan.approve-and-release','case.plan.replacement.prepare',...dispositions];
 const sha=value=>createHash('sha256').update(value).digest('hex');
 const digest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
@@ -24,7 +25,7 @@ const carryFields=['run_id','step_id','attempt_id','fence','output_id','receipt_
 const carryIds=carryFields.filter(field=>!['fence','expected_output_digest','output_type'].includes(field));
 const runtimeId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
 function approvedCarry(binding,proposalRef){
-  return (binding.carryForward??[]).filter(row=>row.proposalSha256===proposalRef.sha256).map(row=>row.selection);
+  return (binding.carryForward??[]).filter(row=>row.proposalSha256===proposalRef?.sha256).map(row=>row.selection);
 }
 function profileOperations(configuration,binding,scope){
   const issuer=JSON.parse(configuration),profile=issuer.service_v2,resource='cases/'+binding.caseId;
@@ -80,11 +81,17 @@ export function createGuardedServiceAccess({root,resolveSdk,clock=Date.now}){
   async function authorize(action){
     const {selection,command,subject,activationId,commandDigest,purpose}=action;
     const current=await selected(selection);
+    const disposition=dispositions.includes(command?.operation);
+    const selectionMatches=disposition
+      ?command.operation==='case.plan.replacement.'+selection.action
+        &&command.payload?.intent_id===selection.intentId&&command.payload?.intent_version===selection.intentVersion
+      :equal(command?.payload?.proposal_ref,selection.proposalRef);
     if(!current||current.binding.activationId!==activationId||current.binding.subject!==subject
       ||!['review','apply','recover'].includes(purpose)||command?.schema!=='service.command.v2'||!commands.includes(command.operation)
-      ||!equal(command.resource,{kind:'Case',id:selection.caseId})||!equal(command.payload?.proposal_ref,selection.proposalRef)
+      ||!equal(command.resource,{kind:'Case',id:selection.caseId})||!selectionMatches
       ||!equal(command.expected_store,{store_id:selection.scope.storeId,dataset_epoch:selection.scope.datasetEpoch})
-      ||purpose!=='recover'&&!equal(command.payload.review_refs,current.binding.reviewRefs)||commandDigest!==originalDigest(command))denied();
+      ||purpose!=='recover'&&command.operation!=='case.plan.replacement.abandon'&&!equal(command.payload.review_refs,current.binding.reviewRefs)
+      ||commandDigest!==originalDigest(command))denied();
     if(purpose!=='recover'&&command.operation==='case.plan.replacement.prepare'){
       const permitted=approvedCarry(current.binding,selection.proposalRef);
       if(!Array.isArray(command.payload.carry_forward)||command.payload.carry_forward.some(item=>!permitted.some(row=>equal(row,item))))denied();
