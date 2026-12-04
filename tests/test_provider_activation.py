@@ -692,6 +692,394 @@ class ProviderActivationTests(unittest.TestCase):
         run.assert_not_called()
 
 
+class RuntimeObservationRenewalPlanTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve() / "Process-Workspace"
+        self.root.mkdir(mode=0o700)
+        (self.root / "native").mkdir(mode=0o700, parents=True)
+        for directory in ("config", "logs", "data"):
+            (self.root / directory).mkdir(mode=0o700)
+        self.rows = []
+        for role, name in (("wallet-command", "castalia-wallet-service"),
+                           ("context-verifier", "process-runtime-secs-check")):
+            path = self.root / "native" / name
+            body = name.encode()
+            path.write_bytes(body)
+            path.chmod(0o500)
+            self.rows.append({"role": role, "filename": name, "sha256": hashlib.sha256(body).hexdigest(),
+                              "bytes": len(body), "mode": 0o500})
+        patch = mock.patch.multiple(process_mac, workspace_profile=mock.Mock(return_value={}),
+                                    native_rows=mock.Mock(return_value=self.rows))
+        patch.start()
+        self.addCleanup(patch.stop)
+        setup = self.root / "config/workspace-setup-plan.json"
+        setup_pin = hashlib.sha256(private_file(setup, {"fixture": "initial"})).hexdigest()
+        self.previous = self.write_receipt(1, setup_pin)
+        private_file(self.root / "config/workspace-admission.json", self.admission(setup_pin))
+        private_file(self.root / "config/frank-workspace.json", self.master(self.previous))
+        self.target = {
+            "expected_store": {"store_id": "123e4567-e89b-42d3-a456-426614174000",
+                               "dataset_epoch": "d2483146-3f67-4d03-ac20-b6615be6dc8c"},
+            "pin": {"process_id": "development-sop", "process_version": "development-v1",
+                    "compilation_hash": "95" * 32},
+            "run_id": "run-1",
+        }
+
+    def admission(self, pin):
+        return {"schema": "runtime.new-run-admission.v1", "enabled": False, "composition_digest": pin}
+
+    def holder(self, generation):
+        value = {"schema": "castalia.wallet-service-identity.v1", "store_id": "wallet-store",
+                 "subject_id": "service:frank-workspace", "purpose": "command",
+                 "application": "runtime", "key_generation": 1, "key_id": "holder-1", "public_key_hex": "d" * 64,
+                 "public_key_sha256": "e" * 64, "created_at": 900, "key_created_at": 900,
+                 "not_before": 900, "not_after": 10000, "state": "active", "revoked_at": None,
+                 "state_revision": generation}
+        if generation > 1:
+            value["previous_state_sha256"] = self.state_pin(self.holder(generation - 1))
+        return value
+
+    def state_pin(self, holder):
+        return hashlib.sha256(process_mac.workspace_bytes(holder).rstrip(b"\n")).hexdigest()
+
+    def master(self, selection):
+        path = Path(selection["path"])
+        receipt = json.loads(path.read_bytes())
+        return {"schema": "frank.workspace.v1", "runtime_endpoint": "http://127.0.0.1:8292",
+                "journal": str(self.root / "data/frank-workspace.db"), "wallet": {
+                    "executable": str(self.root / "native/castalia-wallet-service"),
+                    "executable_sha256": self.rows[0]["sha256"],
+                    "configuration": str(path.parent / "config/wallet-command.json"),
+                    "configuration_sha256": receipt["configuration_hashes"]["wallet-command.json"]}}
+
+    def write_receipt(self, generation, plan_pin, *, mutate=None, **extra):
+        authority = self.root / "authority"
+        if generation > 1:
+            authority /= f"renewals/{generation}"
+        receipt = {"schema": f"castalia.wallet-workspace-{'setup' if generation == 1 else 'renewal'}-complete.v1",
+                   "root": str(self.root), "activation": False, "native_generation": generation,
+                   "plan_sha256": plan_pin, "not_before": 1000, "not_after": 1000 + 100 * generation,
+                   "identity_not_after": 10000, "native_sha256": "a" * 64, "holder": self.holder(generation),
+                   "command_issuer": {"node_id": "issuer", "key_id": "issuer:fixture", "public_key_hex": "c" * 64},
+                   "journal_capacity": "local_review_pilot_512", "scope": process_mac.WORKSPACE_AUTHORING_SCOPE,
+                   "service_started": False, "runtime_store_initialized": False, "process_created": False,
+                   "run_created": False, **extra}
+        config = authority / "config"
+        start, end = receipt["not_before"], receipt["not_after"]
+        issuer, holder = receipt["command_issuer"], receipt["holder"]
+        command = {"schema": "secs.service-authority-configuration.v1", "wallet_root": str(self.root / "authority/wallet"),
+                   "native_root": str(self.root / "authority/native"), "issuer_root": str(self.root / "authority/command-issuer"),
+                   "journal_root": str(self.root / "authority/command-journal"), "native_generation": generation,
+                   "native_sha256": receipt["native_sha256"], "issuer_key_id": issuer["key_id"],
+                   "issuer_node_id": issuer["node_id"], "issuer_public_key_hex": issuer["public_key_hex"], "maximum_ttl": 30,
+                   "journal_capacity": receipt["journal_capacity"], "wallet_observation_pin": {
+                       "schema": "secs.wallet-current-startup-pin.v2", "store_id": holder["store_id"],
+                       "minimum_state_revision": holder["state_revision"], "minimum_key_generation": holder["key_generation"],
+                       "expected_wallet_reference_sha256": "f" * 64}}
+        command_pin = hashlib.sha256(private_file(config / "command-authority.json", command)).hexdigest()
+        wallet = {"schema": "castalia.wallet-service-command.v1", "native_configuration": str(config / "command-authority.json"),
+                  "native_configuration_sha256": command_pin, "wallet_root": command["wallet_root"], "application": "runtime",
+                  "store_binding": {"store_id": holder["store_id"], "subject_id": holder["subject_id"], "application": "runtime",
+                                    "purpose": holder["purpose"], "minimum_revision": holder["state_revision"]},
+                  "expected_state": {"state_revision": holder["state_revision"], "state_sha256": self.state_pin(holder)}}
+        receiver = {"schema": "runtime.receiver-configuration.v1", "audience": "runtime://receiver-local",
+                    "native_verifier": {"executable": str(self.root / "native/process-runtime-secs-check"), "sha256": self.rows[1]["sha256"]},
+                    "policy_file": str(config / "runtime-policy.json")}
+        policy = {"schema": "runtime.receiver-policy.v1", "audience": receiver["audience"],
+                  "keys": [{"key_id": issuer["key_id"], "public_key_hex": issuer["public_key_hex"], "not_before": start,
+                            "not_after": end, "production_authority": True, "revoked_at": None, "status": "active"}],
+                  "revoked_subject_keys": [], "descriptors": [], "permissions": []}
+        target = receipt.get("runtime_observation")
+        descriptors = {"runtime.process.get.v1": ("runtime-legacy", "b" * 64)}
+        resources = ["processes/"]
+        if receipt["scope"] == process_mac.WORKSPACE_PROVIDER_SCOPE:
+            descriptors["runtime.run.get.v1"] = ("runtime-legacy-run", "c" * 64)
+            resources.append("runs/" + receipt["run_id"])
+        if target is not None:
+            wallet.update(schema=process_mac.WORKSPACE_OBSERVATION_COMMAND, runtime_observation=target)
+            descriptors.update(process_mac.WORKSPACE_OBSERVATION_DESCRIPTORS)
+            resources.extend(("store", "versions/" + target["pin"]["process_version"] + "/graph",
+                              "runs/" + target["run_id"] + "/observation"))
+        for (op, (handler, fingerprint)), resource in zip(descriptors.items(), resources):
+            policy["descriptors"].append({"operation": op, "handler_id": handler, "fingerprint": fingerprint})
+            policy["permissions"].append({"operation": op, "resource": resource, "resource_match": "prefix" if resource.endswith("/") else "exact", "key_id": holder["key_id"],
+                                           "subject_id": holder["subject_id"], "active": True, "effect": "allow",
+                                           "not_before_ms": start * 1000, "not_after_ms": end * 1000})
+        files = {"wallet-command.json": wallet, "runtime-policy.json": policy, "runtime-receiver.json": receiver}
+        if mutate is not None:
+            mutate(files)
+        receipt["configuration_hashes"] = {name: hashlib.sha256(private_file(config / name, value)).hexdigest()
+                                            for name, value in files.items()}
+        receipt["configuration_hashes"]["command-authority.json"] = command_pin
+        path = authority / "COMPLETE.json"
+        return {"path": str(path), "sha256": hashlib.sha256(private_file(path, receipt)).hexdigest()}
+
+    def plan(self, *, action="enable", predecessor=None):
+        return {"schema": process_mac.WORKSPACE_OBSERVATION_REVIEW, "workspace_root": str(self.root),
+                "previous_complete": self.previous if predecessor is None else predecessor,
+                "not_before": "1050", "not_after": "1300", "wallet_command_sha256": self.rows[0]["sha256"],
+                "verifier_sha256": self.rows[1]["sha256"], "observation": {"action": action, "target": self.target}}
+
+    def read_plan(self, value, *, allow=True, selection=None):
+        raw = private_file(self.root / process_mac.WORKSPACE_RENEW_PLAN, value)
+        selection = hashlib.sha256(raw).hexdigest() if selection is None else selection
+        return process_mac.workspace_renewal_plan(self.root, selection, observation_review=allow)
+
+    def select_observation(self):
+        plan = self.plan()
+        raw = process_mac.workspace_bytes(plan)
+        plan_pin = hashlib.sha256(raw).hexdigest()
+        private_file(self.root / "config" / f"workspace-renewal-plan-history-{plan_pin}.json", plan)
+        selected = self.write_receipt(2, plan_pin, previous_complete=self.previous,
+                                      runtime_observation=self.target, not_before=int(plan["not_before"]), not_after=int(plan["not_after"]))
+        private_file(self.root / process_mac.WORKSPACE_SELECTION,
+                     {"schema": "hub.workspace-native-selection.v1", "native_generation": 2,
+                      "complete_sha256": selected["sha256"]})
+        return selected
+
+    def test_frozen_wallet_shape_validates_only_in_read_only_opt_in(self):
+        plan = self.plan()
+        raw, loaded = self.read_plan(plan)
+        self.assertEqual(process_mac.workspace_bytes(plan), raw)
+        self.assertEqual(loaded, plan)
+        with self.assertRaises(process_mac.InstallError):
+            self.read_plan(plan, allow=False)
+
+    def test_nested_unknown_fields_action_null_and_downgrade_deny(self):
+        for edit in (
+            lambda plan: plan.update(schema="castalia.wallet-workspace-renewal.v1"),
+            lambda plan: plan.update(extra=True),
+            lambda plan: plan.update(observation=None),
+            lambda plan: plan["observation"].update(action="replace"),
+            lambda plan: plan["observation"]["target"].update(run_id="runs/run-1"),
+            lambda plan: plan["observation"]["target"]["expected_store"].update(activation_id="unexpected"),
+            lambda plan: plan["observation"]["target"]["expected_store"].update(dataset_epoch="INVALID"),
+            lambda plan: plan["observation"]["target"]["pin"].update(compilation_hash="AB" * 32),
+            lambda plan: plan["observation"]["target"]["pin"].update(process_version=4),
+        ):
+            value = json.loads(json.dumps(self.plan()))
+            edit(value)
+            with self.assertRaises(process_mac.InstallError):
+                self.read_plan(value)
+        downgraded = {key: value for key, value in self.plan().items() if key != "observation"}
+        downgraded["schema"] = "castalia.wallet-workspace-renewal.v1"
+        with self.assertRaises(process_mac.InstallError):
+            self.read_plan(downgraded)
+
+    def test_altered_bytes_review_selection_root_and_policy_pin_deny(self):
+        plan = self.plan()
+        for changed in ({**plan, "workspace_root": str(self.root.parent)},
+                        {**plan, "verifier_sha256": "0" * 64},
+                        {**plan, "not_after": "10001"},
+                        {**plan, "previous_complete": {**self.previous, "sha256": "0" * 64}}):
+            with self.assertRaises(process_mac.InstallError):
+                self.read_plan(changed)
+        with self.assertRaises(process_mac.InstallError):
+            self.read_plan(plan, selection="0" * 64)
+        binary = self.root / "native/process-runtime-secs-check"
+        binary.chmod(0o700)
+        binary.write_bytes(b"altered verifier")
+        binary.chmod(0o500)
+        with self.assertRaises(process_mac.InstallError):
+            self.read_plan(plan)
+
+    def test_digest_valid_predecessor_with_other_verifier_pin_denies(self):
+        plan = self.plan()
+        self.rows[1]["sha256"] = "0" * 64
+        setup = self.root / "config/workspace-setup-plan.json"
+        predecessor = self.write_receipt(1, hashlib.sha256(setup.read_bytes()).hexdigest())
+        self.rows[1]["sha256"] = plan["verifier_sha256"]
+        with self.assertRaisesRegex(process_mac.InstallError, "predecessor verifier differs"):
+            self.read_plan({**plan, "previous_complete": predecessor})
+
+    def test_stale_or_different_target_denies_exact_active_target_rolls_back(self):
+        selected = self.select_observation()
+        with self.assertRaisesRegex(process_mac.InstallError, "another predecessor"):
+            self.read_plan(self.plan())
+        plan = self.plan(action="rollback", predecessor=selected)
+        plan["not_after"] = "1400"
+        _,loaded = self.read_plan(plan)
+        self.assertEqual(loaded, plan)
+        changed = json.loads(json.dumps(plan))
+        changed["observation"]["target"]["run_id"] = "run-2"
+        with self.assertRaisesRegex(process_mac.InstallError, "current target"):
+            self.read_plan(changed)
+        changed["observation"]["action"] = "enable"
+        with self.assertRaisesRegex(process_mac.InstallError, "rolled back before replacement"):
+            self.read_plan(changed)
+
+    def test_receipt_validator_preserves_provider_binding_and_exact_rollback(self):
+        old = {"scope": process_mac.WORKSPACE_PROVIDER_SCOPE, "actor_id": "actor-1", "handoff_id": "a" * 64,
+               "run_id": "handoff-" + "a" * 48}
+        current = {**old, "runtime_observation": self.target}
+        process_mac.workspace_observation_receipt(old, current, self.plan()["observation"])
+        process_mac.workspace_observation_receipt(current, old, self.plan(action="rollback")["observation"])
+        for new in (old, {**current, "actor_id": "different"}, {**current, "runtime_observation": {}}):
+            with self.assertRaises(process_mac.InstallError):
+                process_mac.workspace_observation_receipt(old, new, self.plan()["observation"])
+        with self.assertRaises(process_mac.InstallError):
+            process_mac.workspace_observation_receipt(current, {**old, "runtime_observation": None},
+                                                      self.plan(action="rollback")["observation"])
+
+    def install_transports(self, *, journal="bound", mutate=None):
+        self.native_calls = []
+        self.migrations = []
+        self.readiness = []
+        if journal == "bound":
+            (self.root / "data/frank-workspace.db").write_bytes(b"existing settled Frank history")
+
+        def native(argv, root, *, native_renewal=False):
+            self.assertTrue(native_renewal)
+            self.assertEqual(root, self.root)
+            plan_file, pin = argv[3], argv[5]
+            raw = plan_file.read_bytes()
+            plan = json.loads(raw)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), pin)
+            self.native_calls.append((argv[1], pin, plan["observation"]["action"]))
+            current = json.loads(Path(plan["previous_complete"]["path"]).read_bytes())
+            generation = current["native_generation"] + 1
+            output = self.root / f"authority/renewals/{generation}/COMPLETE.json"
+            if output.exists():
+                self.assertEqual(argv[1], "resume-renewal")
+                complete = {"path": str(output), "sha256": hashlib.sha256(output.read_bytes()).hexdigest()}
+            else:
+                self.assertEqual(argv[1], "renew")
+                extras = {"runtime_observation": plan["observation"]["target"]} if plan["observation"]["action"] == "enable" else {}
+                complete = self.write_receipt(generation, pin, mutate=mutate, previous_complete=plan["previous_complete"],
+                                              not_before=int(plan["not_before"]), not_after=int(plan["not_after"]), **extras)
+            return {"schema": "castalia.wallet-workspace-renewal-output.v1", "status": "configured_not_activated",
+                    "complete": complete}
+
+        def frank(root, action, master, pin, input_path=None, input_pin=None):
+            self.assertEqual(root, self.root)
+            self.assertEqual(hashlib.sha256(master.read_bytes()).hexdigest(), pin)
+            if action == "check-renewal":
+                self.readiness.append(pin)
+                return {"schema": "frank.workspace-renewal-readiness.v1", "configuration_sha256": pin, "journal": journal,
+                        "ready": True, "pending_commands": 0, "cleanup_retained": False}
+            self.assertEqual(action, "migrate-binding")
+            raw = input_path.read_bytes()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), input_pin)
+            item = json.loads(raw)
+            self.migrations.append(item)
+            return {"schema": "frank.workspace-migration-result.v1", "configuration_sha256": pin,
+                    "previous_configuration_sha256": item["previous_configuration"]["sha256"],
+                    "previous_complete_sha256": item["previous_complete"]["sha256"],
+                    "renewed_complete_sha256": item["renewed_complete"]["sha256"],
+                    "migration_sha256": input_pin, "commands_preserved": True}
+
+        patch = mock.patch.multiple(process_mac, workspace_run=mock.Mock(side_effect=native),
+                                    workspace_frank=mock.Mock(side_effect=frank), workspace_stopped=mock.Mock(),
+                                    installed=mock.Mock(), workspace_master=mock.Mock(side_effect=lambda root, receipt:
+                                        self.master({"path": str(root / "authority/COMPLETE.json" if receipt["native_generation"] == 1
+                                                                else root / f"authority/renewals/{receipt['native_generation']}/COMPLETE.json")})))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def prepare(self, action="enable", *, at=1055, selection=None):
+        with mock.patch.object(process_mac.time, "time", return_value=at):
+            proposal = process_mac.workspace_action(self.root, "workspace-runtime-observation-prepare",
+                json.dumps({"action": action, "target": self.target}), selection=selection)
+        self.assertEqual(proposal["operations"], list(process_mac.WORKSPACE_OBSERVATION_DESCRIPTORS))
+        self.assertTrue(proposal["same_identity"])
+        return proposal["plan_sha256"]
+
+    def apply(self, pin, *, resume=False):
+        action = "workspace-runtime-observation-resume" if resume else "workspace-runtime-observation-apply"
+        return process_mac.workspace_action(self.root, action, selection=pin)
+
+    def test_reviewed_enable_and_exact_new_generation_rollback_with_bound_journal(self):
+        self.install_transports()
+        pin = self.prepare()
+        self.assertEqual(self.native_calls, [])
+        self.assertEqual(process_mac.workspace_selected(self.root), (Path(self.previous["path"]), None))
+        with self.assertRaises(process_mac.InstallError):
+            process_mac.workspace_action(self.root, "workspace-renew", selection=pin)
+        enabled = self.apply(pin)
+        self.assertEqual(self.migrations[0]["schema"], "frank.workspace-migration.v1")
+        self.assertEqual(self.migrations[0]["previous_complete"], self.previous)
+        self.assertEqual(self.migrations[0]["renewed_complete"], enabled["complete"])
+        self.assertEqual(self.apply(pin, resume=True), enabled)
+        self.assertEqual(len(self.native_calls), 1)
+        with self.assertRaisesRegex(process_mac.InstallError, "explicitly"):
+            process_mac.workspace_prepare_renewal(self.root, pin)
+        rollback_pin = self.prepare("rollback", at=1056, selection=pin)
+        rolled_back = self.apply(rollback_pin)
+        self.assertEqual(self.migrations[1], {"schema": "frank.workspace-observation-rollback.v1",
+            "previous_configuration": self.migrations[1]["previous_configuration"],
+            "previous_complete": enabled["complete"], "renewed_complete": rolled_back["complete"],
+            "runtime_observation": self.target})
+        self.assertNotEqual(enabled["complete"], rolled_back["complete"])
+        self.assertEqual(process_mac.workspace_selected(self.root)[0], Path(rolled_back["complete"]["path"]))
+        self.assertEqual(process_mac.workspace_ready(self.root)["native_generation"], 3)
+        self.assertNotIn("runtime_observation", process_mac.workspace_ready(self.root))
+        self.assertFalse(process_mac.workspace_admission(self.root)[0]["enabled"])
+        self.assertEqual(len(self.readiness), 4)
+        self.assertEqual((self.root / "data/frank-workspace.db").read_bytes(), b"existing settled Frank history")
+        with self.assertRaisesRegex(process_mac.InstallError, "no longer selected"):
+            self.apply(pin, resume=True)
+
+    def test_resume_after_selector_publication_uses_only_reviewed_predecessor(self):
+        self.install_transports(journal="absent")
+        pin = self.prepare()
+        ready = process_mac.workspace_ready
+
+        def lose_ack(root, **kwargs):
+            value = ready(root, **kwargs)
+            if kwargs.get("own_renewal"):
+                raise process_mac.InstallError("returned successor verification interrupted")
+            return value
+
+        with mock.patch.object(process_mac, "workspace_ready", side_effect=lose_ack):
+            with self.assertRaisesRegex(process_mac.InstallError, "interrupted"):
+                self.apply(pin)
+        hold = self.root / process_mac.WORKSPACE_RENEW_HOLD
+        self.assertTrue(hold.exists())
+        self.assertEqual(process_mac.workspace_selected(self.root)[0].parent.name, "2")
+        with self.assertRaisesRegex(process_mac.InstallError, "exact retained"):
+            self.apply("0" * 64, resume=True)
+        receipt = self.apply(pin, resume=True)
+        self.assertFalse(hold.exists())
+        self.assertEqual(receipt["complete"]["path"], str(process_mac.workspace_selected(self.root)[0]))
+        self.assertEqual(self.native_calls, [("renew", pin, "enable"), ("resume-renewal", pin, "enable")])
+        self.assertEqual(self.migrations, [])
+
+    def test_policy_substitution_cannot_reach_frank_or_native_selector(self):
+        def broaden(files):
+            files["runtime-policy.json"]["permissions"][-1]["resource"] = "runs/other/observation"
+
+        self.install_transports(mutate=broaden)
+        pin = self.prepare()
+        old_master = (self.root / "config/frank-workspace.json").read_bytes()
+        with self.assertRaisesRegex(process_mac.InstallError, "exact reviewed operations"):
+            self.apply(pin)
+        self.assertTrue((self.root / process_mac.WORKSPACE_RENEW_HOLD).exists())
+        self.assertEqual(process_mac.workspace_selected(self.root), (Path(self.previous["path"]), None))
+        self.assertEqual(self.migrations, [])
+        self.assertEqual((self.root / "config/frank-workspace.json").read_bytes(), old_master)
+
+    def test_successor_policy_rechecked_after_frank_before_selector(self):
+        self.install_transports()
+        original = process_mac.workspace_frank.side_effect
+        pin = self.prepare()
+
+        def mutate_after_readiness(*args):
+            result = original(*args)
+            if args[1] == "check-renewal" and args[2] == self.root / "config/frank-workspace.json":
+                policy = self.root / "authority/renewals/2/config/runtime-policy.json"
+                policy.write_bytes(policy.read_bytes() + b" ")
+            return result
+
+        process_mac.workspace_frank.side_effect = mutate_after_readiness
+        with self.assertRaisesRegex(process_mac.InstallError, "native configuration changed"):
+            self.apply(pin)
+        self.assertEqual(len(self.migrations), 1)
+        self.assertTrue((self.root / process_mac.WORKSPACE_RENEW_HOLD).exists())
+        self.assertEqual(process_mac.workspace_selected(self.root), (Path(self.previous["path"]), None))
+
+
 class ProviderReleaseProfileTests(unittest.TestCase):
     def test_checked_in_provider_profile_matches_closed_runtime_schema(self):
         profile = json.loads((SOURCE.parent / "release.workspace.v1.json").read_text())

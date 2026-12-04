@@ -6,6 +6,7 @@ import {DatabaseSync,backup} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {readPrivate,privateDirectory} from '../setup/state.mjs';
 import {stableJSON} from '../objects/bundle.mjs';
+import {caseSourceEvidenceFiles} from '../cases/source-evidence.mjs';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=code=>{throw Object.assign(Error(code),{code,status:409});};
 async function sync(file){const handle=await fs.open(file,constants.O_RDONLY|constants.O_NOFOLLOW);try{await handle.sync();}finally{await handle.close();}}
@@ -78,6 +79,7 @@ export async function backupLegacyIntake({app,root,legacy,read,reviewId}){
     const entry=manifest.files.find(value=>value.path==='application/representations/'+file.storage_key);
     if(!entry||entry.sha256!==file.sha256||entry.byteLength!==file.byte_length)fail('intake_backup_manifest_invalid');
    }
+   for(const receipt of await caseSourceEvidenceFiles(path.join(destination,'application'),snapshot.documents))if(!manifest.files.some(f=>f.path==='application/'+receipt.relative&&f.sha256===sha(receipt.raw)))fail('intake_backup_manifest_invalid');
   }finally{saved.close();}
   return {directory:destination,manifestFile,manifest};
  }
@@ -109,6 +111,7 @@ export async function backupLegacyIntake({app,root,legacy,read,reviewId}){
    if(value.length!==file.byte_length||sha(value)!==file.sha256)fail('intake_backup_representation_changed');
    const relative='application/representations/'+file.storage_key;await write(path.join(destination,relative),value);await register(relative,original);
   }
+  for(const receipt of await caseSourceEvidenceFiles(app.repository.dataDir,snapshot.documents)){const relative='application/'+receipt.relative;await write(path.join(destination,relative),receipt.raw);await register(relative,receipt.path);}
   const intakeRoot=path.join(root,'request-intake'),softwareRoot=config.software?.root;
   if(typeof softwareRoot!=='string'||!path.isAbsolute(softwareRoot))fail('intake_backup_software_missing');
   await directory(softwareRoot,{privateLeaf:false});

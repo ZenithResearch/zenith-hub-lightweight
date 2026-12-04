@@ -1,0 +1,608 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:zenith:hub:receiver-owner:v1",
+  "$defs": {
+    "Selection": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "case_reader"
+        },
+        "root": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        },
+        "receiptSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "packageSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "root",
+        "receiptSha256",
+        "packageSha256"
+      ],
+      "additionalProperties": false
+    },
+    "Metadata": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "owner.store-metadata.v1"
+        },
+        "service": {
+          "const": "service-management"
+        },
+        "store_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "dataset_epoch": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "activation_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "iri_namespace": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "schema",
+        "service",
+        "store_id",
+        "dataset_epoch",
+        "activation_id",
+        "created_at",
+        "iri_namespace"
+      ],
+      "additionalProperties": false
+    },
+    "Admission": {
+      "type": "object",
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "keyId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "requestIriBase": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "namespace",
+        "subject",
+        "storeId",
+        "keyId",
+        "policyId",
+        "requestIriBase"
+      ],
+      "additionalProperties": false
+    },
+    "Binding": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-receiver-owner-binding.v1"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "receiverId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "admission": {
+          "type": "object",
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{20}$"
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "storeId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "keyId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "policyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "requestIriBase": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "namespace",
+            "subject",
+            "storeId",
+            "keyId",
+            "policyId",
+            "requestIriBase"
+          ],
+          "additionalProperties": false
+        },
+        "database": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "const": "owner.store-metadata.v1"
+            },
+            "service": {
+              "const": "service-management"
+            },
+            "store_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            },
+            "dataset_epoch": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            },
+            "activation_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "iri_namespace": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "schema",
+            "service",
+            "store_id",
+            "dataset_epoch",
+            "activation_id",
+            "created_at",
+            "iri_namespace"
+          ],
+          "additionalProperties": false
+        },
+        "semanticRoot": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^/",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "softwareSelection": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "case_reader"
+            },
+            "root": {
+              "type": "string",
+              "pattern": "^/",
+              "maxLength": 4096
+            },
+            "receiptSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "packageSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "root",
+            "receiptSha256",
+            "packageSha256"
+          ],
+          "additionalProperties": false
+        },
+        "adapter": {
+          "type": "object",
+          "properties": {
+            "bridgeSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "bindingModuleSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "softwareModuleSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "bridgeSha256",
+            "bindingModuleSha256",
+            "softwareModuleSha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "receiverId",
+        "admission",
+        "database",
+        "metadata",
+        "semanticRoot",
+        "softwareSelection",
+        "adapter"
+      ],
+      "additionalProperties": false
+    },
+    "Software": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-service-software.v2"
+        },
+        "root": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        },
+        "python": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "case_reader"
+            },
+            "root": {
+              "type": "string",
+              "pattern": "^/",
+              "maxLength": 4096
+            },
+            "receiptSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "packageSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "root",
+            "receiptSha256",
+            "packageSha256"
+          ],
+          "additionalProperties": false
+        },
+        "ownerBinding": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "sha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "root",
+        "python",
+        "selection",
+        "ownerBinding"
+      ],
+      "additionalProperties": false
+    },
+    "Proof": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-receiver-proof.v2"
+        },
+        "ownerBindingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "ownerBindingSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "softwareSelectionSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 1048576
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "receiverId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{20}$"
+            },
+            "operation": {
+              "enum": [
+                "request.create",
+                "request.execution",
+                "request.qualify",
+                "request.accept",
+                "request.convert"
+              ]
+            },
+            "resourceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "policyId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "activationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "keyId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "storeId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "caseOperationId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+            }
+          },
+          "required": [
+            "receiverId",
+            "operation",
+            "resourceId",
+            "policyId",
+            "activationId",
+            "keyId",
+            "storeId"
+          ],
+          "additionalProperties": false
+        },
+        "policySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "expiresAt": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "schema",
+        "ownerBindingId",
+        "ownerBindingSha256",
+        "softwareSelectionSha256",
+        "action",
+        "scope",
+        "policySha256",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "Registry": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-receiver-owner-registry.v1"
+        },
+        "cutoverId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+        },
+        "metadata": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "semanticRoot": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^/",
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "softwareSelection": {
+          "$ref": "#/$defs/Selection"
+        },
+        "software": {
+          "type": "object",
+          "properties": {
+            "root": {
+              "type": "string",
+              "pattern": "^/",
+              "maxLength": 4096
+            },
+            "python": {
+              "type": "string",
+              "pattern": "^/",
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "root",
+            "python"
+          ],
+          "additionalProperties": false
+        },
+        "storeAlias": {
+          "type": "string",
+          "pattern": "^urn:zenith:hub:service-store:[a-f0-9]{64}$"
+        },
+        "retainedAliases": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^urn:zenith:hub:service-store:[a-f0-9]{64}$"
+          }
+        },
+        "adapter": {
+          "type": "object",
+          "properties": {
+            "bridgeSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "bindingModuleSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "softwareModuleSha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "bridgeSha256",
+            "bindingModuleSha256",
+            "softwareModuleSha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "cutoverId",
+        "metadata",
+        "semanticRoot",
+        "softwareSelection",
+        "software",
+        "storeAlias",
+        "retainedAliases",
+        "adapter"
+      ],
+      "additionalProperties": false
+    },
+    "SoftwareTemplate": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "zenith.hub-owner-service-software.v1"
+        },
+        "root": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        },
+        "python": {
+          "type": "string",
+          "pattern": "^/",
+          "maxLength": 4096
+        },
+        "selection": {
+          "$ref": "#/$defs/Selection"
+        },
+        "ownerRegistry": {
+          "type": "object",
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "sha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "root",
+        "python",
+        "selection",
+        "ownerRegistry"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$comment": "Private local adapter contracts. Path containment, canonical UUIDs, exact file digests, namespace/subject agreement, current policy/time and full receiving-owner metadata are enforced by both server and Python boundary; schema validation alone is not authority."
+}

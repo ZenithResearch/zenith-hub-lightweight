@@ -1,0 +1,3134 @@
+{
+  "provenance": {
+    "kind": "synthetic-disposable-owner-fixture",
+    "native_production_authority_qualified": false,
+    "runtime_graph": "explicit synthetic authenticated owner port; no live service",
+    "runtime_dispatch": false,
+    "matrix_dispatch": false
+  },
+  "scope": {
+    "workspaceId": "synthetic-overlay-fixture",
+    "sourceKey": "local-intake",
+    "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+    "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+    "viewerId": "overlay-fixture-reader",
+    "authorityEpoch": "synthetic-authority-one"
+  },
+  "observations": {
+    "handling": {
+      "schema": "zenith.hub-cases-observation.v1",
+      "scope": {
+        "workspaceId": "synthetic-overlay-fixture",
+        "sourceKey": "local-intake",
+        "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+        "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "viewerId": "overlay-fixture-reader",
+        "authorityEpoch": "synthetic-authority-one"
+      },
+      "operation": "case.handling.inspect",
+      "result": {
+        "schema": "service.query-result.v2",
+        "request_id": "overlay-fixture-read",
+        "operation": "case.handling.inspect",
+        "store": {
+          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+        },
+        "observed_at": "2030-01-01T00:00:00+00:00",
+        "data": {
+          "case_id": "case-1",
+          "owner_observation": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+          },
+          "case": {
+            "id": "case-1",
+            "service_request_id": "request-1",
+            "obligation": "Prepare a quote",
+            "state": "planned",
+            "version": 2,
+            "created_at": "2030-01-01T00:00:00.000000Z",
+            "updated_at": "2030-01-01T00:00:00.000000Z",
+            "plan_scope": "Inspect and prepare a quote",
+            "closure_resolution": null,
+            "current_plan_revision_id": "plan-one"
+          },
+          "source_request": {
+            "id": "request-1",
+            "version": 4,
+            "case_id": "case-1"
+          },
+          "case_ref": {
+            "schema": "service.object-ref.v1",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "object_id": "urn:legacy:cases:case-1",
+            "object_revision": 2,
+            "sha256": "45695b7ffc3cdc73075b85ffd456bddbf8076d7557e3b6efab080e5461d50517",
+            "byte_length": 4093,
+            "object_type": "https://zenith-research.ca/ontology/terms/Case",
+            "canonical_id": "case-1",
+            "canonical_version": 2,
+            "schema_id": "urn:service-management:native-case-record:v1",
+            "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+            "profile_id": "urn:service-management:semantic-profile:v1",
+            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad"
+          },
+          "source_request_ref": {
+            "schema": "service.object-ref.v1",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "object_id": "urn:legacy:requests:request-1",
+            "object_revision": 1,
+            "sha256": "700294ba29f50c7f815e838a9b2ed9c5bbc4358769f9ad2a8c327117884a66c6",
+            "byte_length": 2904,
+            "object_type": "https://zenith-research.ca/ontology/terms/Request",
+            "canonical_id": "request-1",
+            "canonical_version": 4,
+            "schema_id": "urn:service-management:native-request-record:v1",
+            "schema_sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1",
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+            "profile_id": "urn:service-management:semantic-profile:v1",
+            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad"
+          },
+          "lane": "guarded_v2",
+          "policy_ref": {
+            "byte_length": 2817,
+            "canonical_id": "policy-one",
+            "canonical_version": 1,
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/policy-one",
+            "object_revision": 1,
+            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+            "profile_id": "urn:service-management:semantic-profile:v1",
+            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+            "schema": "service.object-ref.v1",
+            "schema_id": "urn:service-management:guarded-policy:v1",
+            "schema_sha256": "84442cdb412a6c35647cf806166baba298ad1edd6f38c30ad60e0db0ab07ca0b",
+            "sha256": "053fd01aa33e4a142f00f4151152f500ab9c2ff9d70b83158dfdf183d9ede578",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+          },
+          "policy": {
+            "policy_id": "policy-one",
+            "revision": 1,
+            "max_decision_seconds": 3600,
+            "release_review_requirements": [],
+            "closure_review_requirements": []
+          },
+          "selected_plan_ref": {
+            "schema": "service.object-ref.v1",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+            "object_revision": 1,
+            "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+            "byte_length": 35708,
+            "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+            "canonical_id": "plan-one",
+            "canonical_version": 1,
+            "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+            "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+            "profile_id": "urn:service-management:semantic-profile:v1",
+            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad"
+          },
+          "legacy_plan": false,
+          "selected_release_id": "release-one",
+          "active_replacement_intent_id": null,
+          "latest_replacement_intent_id": null
+        }
+      }
+    },
+    "plan": {
+      "schema": "zenith.hub-cases-observation.v1",
+      "scope": {
+        "workspaceId": "synthetic-overlay-fixture",
+        "sourceKey": "local-intake",
+        "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+        "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "viewerId": "overlay-fixture-reader",
+        "authorityEpoch": "synthetic-authority-one"
+      },
+      "operation": "case.plan.inspect",
+      "result": {
+        "schema": "service.query-result.v2",
+        "request_id": "overlay-fixture-read",
+        "operation": "case.plan.inspect",
+        "store": {
+          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+        },
+        "observed_at": "2030-01-01T00:00:00+00:00",
+        "data": {
+          "case_id": "case-1",
+          "owner_observation": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+          },
+          "native_revision": {
+            "author": "operator",
+            "authority_mode": "verified_call",
+            "carry_forward": [],
+            "case_id": "case-1",
+            "case_version_before": 1,
+            "command_id": "command-5",
+            "created_at": "2030-01-01T00:00:00.000000Z",
+            "id": "plan-one",
+            "inputs": {
+              "location": "onsite"
+            },
+            "new_pin": {
+              "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+              "process_id": "inspection",
+              "process_version": "inspection-v1"
+            },
+            "prior_pin": null,
+            "prior_revision_id": null,
+            "reason": "Approve exact retained handling",
+            "revision_number": 1,
+            "schema": "service.case-plan-revision.v1",
+            "superseded_run_id": null
+          },
+          "plan_ref": {
+            "schema": "service.object-ref.v1",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+            "object_revision": 1,
+            "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+            "byte_length": 35708,
+            "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+            "canonical_id": "plan-one",
+            "canonical_version": 1,
+            "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+            "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+            "profile_id": "urn:service-management:semantic-profile:v1",
+            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad"
+          },
+          "legacy_projection_only": false
+        }
+      }
+    },
+    "maps": {
+      "schema": "zenith.hub-cases-observation.v1",
+      "scope": {
+        "workspaceId": "synthetic-overlay-fixture",
+        "sourceKey": "local-intake",
+        "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+        "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "viewerId": "overlay-fixture-reader",
+        "authorityEpoch": "synthetic-authority-one"
+      },
+      "operation": "case.execution-map.list",
+      "result": {
+        "schema": "service.query-result.v2",
+        "request_id": "overlay-fixture-read",
+        "operation": "case.execution-map.list",
+        "store": {
+          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+        },
+        "observed_at": "2030-01-01T00:00:00+00:00",
+        "data": {
+          "case_id": "case-1",
+          "owner_observation": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+          },
+          "plan_ref": {
+            "byte_length": 35708,
+            "canonical_id": "plan-one",
+            "canonical_version": 1,
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+            "object_revision": 1,
+            "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+            "profile_id": "urn:service-management:semantic-profile:v1",
+            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+            "schema": "service.object-ref.v1",
+            "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+            "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+            "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+          },
+          "map_refs": [
+            {
+              "byte_length": 17229,
+              "canonical_id": "map-one",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "063c08b5f3edcd4761267d541f134389843cf827ef973162725478ba4b3383f7",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-one",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:execution-map-profile:v1",
+              "profile_sha256": "8ce8cd941569ef8d74351fc80ad4cd32d34b8afe772212bbb5b67e52911b7e9c",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:case-execution-map:v1",
+              "schema_sha256": "eab8b7e5534a35fb6911ce44f356c51aa2ee8d21fa404a7b8cbdee93acfeda40",
+              "sha256": "cfae5d2658bcf34e3db3002cd6db69a91e010433ad21362ba203b11df349861b",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            }
+          ],
+          "next_cursor": null,
+          "visibility_revision": "1d19d588578f48e922cd0a701a8a22348e758ae8ca6e92de9437eab2f731ba34",
+          "coverage": "case_plan",
+          "complete": true
+        }
+      }
+    },
+    "map": {
+      "schema": "zenith.hub-cases-observation.v1",
+      "scope": {
+        "workspaceId": "synthetic-overlay-fixture",
+        "sourceKey": "local-intake",
+        "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+        "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "viewerId": "overlay-fixture-reader",
+        "authorityEpoch": "synthetic-authority-one"
+      },
+      "operation": "case.execution-map.inspect",
+      "result": {
+        "schema": "service.query-result.v2",
+        "request_id": "overlay-fixture-read",
+        "operation": "case.execution-map.inspect",
+        "store": {
+          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+        },
+        "observed_at": "2030-01-01T00:00:00+00:00",
+        "data": {
+          "case_id": "case-1",
+          "owner_observation": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+          },
+          "map_ref": {
+            "byte_length": 17229,
+            "canonical_id": "map-one",
+            "canonical_version": 1,
+            "context_id": "urn:service-management:semantic-context:v1",
+            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "definition_set_digest": "063c08b5f3edcd4761267d541f134389843cf827ef973162725478ba4b3383f7",
+            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-one",
+            "object_revision": 1,
+            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+            "profile_id": "urn:service-management:execution-map-profile:v1",
+            "profile_sha256": "8ce8cd941569ef8d74351fc80ad4cd32d34b8afe772212bbb5b67e52911b7e9c",
+            "schema": "service.object-ref.v1",
+            "schema_id": "urn:service-management:case-execution-map:v1",
+            "schema_sha256": "eab8b7e5534a35fb6911ce44f356c51aa2ee8d21fa404a7b8cbdee93acfeda40",
+            "sha256": "cfae5d2658bcf34e3db3002cd6db69a91e010433ad21362ba203b11df349861b",
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+          },
+          "document": {
+            "@context": {
+              "@version": 1.1,
+              "assertion": {
+                "@id": "sm:assertion"
+              },
+              "binding": {
+                "@id": "sm:binding",
+                "@type": "@json"
+              },
+              "carryForwardOutputs": {
+                "@id": "sm:carryForwardOutputs",
+                "@type": "@id"
+              },
+              "case": {
+                "@id": "dcterms:subject",
+                "@type": "@id"
+              },
+              "caseSnapshot": {
+                "@id": "sm:caseSnapshot",
+                "@type": "@id"
+              },
+              "chronologicalPredecessor": {
+                "@id": "sm:chronologicalPredecessor",
+                "@type": "@id"
+              },
+              "content": {
+                "@id": "sm:content",
+                "@type": "@json"
+              },
+              "createdBy": {
+                "@id": "prov:wasAttributedTo",
+                "@type": "@id"
+              },
+              "currentApprovedPlan": {
+                "@id": "sm:currentApprovedPlan",
+                "@type": "@id"
+              },
+              "dcterms": "http://purl.org/dc/terms/",
+              "description": "dcterms:description",
+              "id": "@id",
+              "label": "rdfs:label",
+              "legacyPlan": {
+                "@id": "sm:legacyPlan",
+                "@type": "@json"
+              },
+              "manifestSnapshot": {
+                "@id": "sm:manifestSnapshot",
+                "@type": "@id"
+              },
+              "nativeApproval": {
+                "@id": "sm:nativeApproval",
+                "@type": "@id"
+              },
+              "planSnapshot": {
+                "@id": "sm:planSnapshot",
+                "@type": "@id"
+              },
+              "policySnapshot": {
+                "@id": "sm:policySnapshot",
+                "@type": "@id"
+              },
+              "profile": {
+                "@id": "sm:profile",
+                "@type": "@id"
+              },
+              "projection": {
+                "@id": "sm:projection",
+                "@type": "@json"
+              },
+              "prov": "http://www.w3.org/ns/prov#",
+              "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+              "record": {
+                "@id": "sm:record",
+                "@type": "@json"
+              },
+              "recordSchema": {
+                "@id": "sm:recordSchema",
+                "@type": "@id"
+              },
+              "references": {
+                "@id": "dcterms:references",
+                "@type": "@id"
+              },
+              "requestSnapshot": {
+                "@id": "sm:requestSnapshot",
+                "@type": "@id"
+              },
+              "requests": {
+                "@id": "dcterms:references",
+                "@type": "@id"
+              },
+              "revisionMetadata": {
+                "@id": "sm:revisionMetadata",
+                "@type": "@json"
+              },
+              "sm": "urn:service-management:terms:",
+              "snapshot": {
+                "@id": "sm:snapshot",
+                "@type": "@json"
+              },
+              "source": {
+                "@id": "dcterms:source",
+                "@type": "@id"
+              },
+              "sourceEvidence": {
+                "@id": "dcterms:references",
+                "@type": "@id"
+              },
+              "subject": {
+                "@id": "dcterms:subject",
+                "@type": "@id"
+              },
+              "supersededBy": {
+                "@id": "zn:supersededBy",
+                "@type": "@id"
+              },
+              "type": "@type",
+              "wasDerivedFrom": {
+                "@id": "prov:wasDerivedFrom",
+                "@type": "@id"
+              },
+              "wasRevisionOf": {
+                "@id": "prov:wasRevisionOf",
+                "@type": "@id"
+              },
+              "zn": "https://zenith-research.ca/ontology/terms/"
+            },
+            "binding": {
+              "basis": "native-command",
+              "canonical_id": "map-one",
+              "canonical_version": 1,
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "observed_at": "2030-01-01T00:00:00.000000Z",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "content": {
+              "schema": "urn:service-management:case-execution-map:v1",
+              "value": {
+                "case_ref": {
+                  "byte_length": 2867,
+                  "canonical_id": "case-1",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:legacy:cases:case-1",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:native-case-record:v1",
+                  "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                  "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "completion_semantics": "runtime-support-only",
+                "content_ref": {
+                  "byte_length": 20041,
+                  "canonical_id": "artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:case-handling-plan:v1",
+                  "schema_sha256": "7c6269d7dee817b853908f9c0b47a0e7ce4a7b043e5aa210ff558de2a7700a29",
+                  "sha256": "583fe2d6010f8ad4b0746f27cea1b75c9a46a62baf3f5f3da0dfacd9e455cc91",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "manifest_ref": {
+                  "byte_length": 3597,
+                  "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:source-evidence:v1",
+                  "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                  "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "map_id": "map-one",
+                "nodes": [
+                  {
+                    "aggregation": "all-success",
+                    "node_id": "design",
+                    "step_ids": [
+                      "compute"
+                    ]
+                  },
+                  {
+                    "aggregation": "observe-only",
+                    "node_id": "review",
+                    "step_ids": [
+                      "compute"
+                    ]
+                  }
+                ],
+                "pin": {
+                  "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                  "process_id": "inspection",
+                  "process_version": "inspection-v1"
+                },
+                "plan_ref": {
+                  "byte_length": 35708,
+                  "canonical_id": "plan-one",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+                  "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+                  "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "runtime_graph_ref": {
+                  "byte_length": 4928,
+                  "canonical_id": "map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:source-evidence:v1",
+                  "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                  "sha256": "351f9ec2aabb51922ec34c00416be97d7d52736b629528090847588c75e109e2",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "runtime_store": {
+                  "activation_id": "33333333-3333-4333-8333-333333333333",
+                  "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                  "store_id": "11111111-1111-4111-8111-111111111111"
+                },
+                "schema": "case-execution-map.v1",
+                "source_refs": [
+                  {
+                    "byte_length": 2951,
+                    "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:source-evidence:v1",
+                    "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                    "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  }
+                ]
+              }
+            },
+            "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-one",
+            "profile": "urn:service-management:execution-map-profile:v1",
+            "projection": {
+              "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-one",
+              "type": "https://zenith-research.ca/ontology/terms/Artifact"
+            },
+            "record": {
+              "case_ref": {
+                "byte_length": 2867,
+                "canonical_id": "case-1",
+                "canonical_version": 1,
+                "context_id": "urn:service-management:semantic-context:v1",
+                "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                "object_id": "urn:legacy:cases:case-1",
+                "object_revision": 1,
+                "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                "profile_id": "urn:service-management:semantic-profile:v1",
+                "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                "schema": "service.object-ref.v1",
+                "schema_id": "urn:service-management:native-case-record:v1",
+                "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "completion_semantics": "runtime-support-only",
+              "content_ref": {
+                "byte_length": 20041,
+                "canonical_id": "artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                "canonical_version": 1,
+                "context_id": "urn:service-management:semantic-context:v1",
+                "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                "object_revision": 1,
+                "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                "profile_id": "urn:service-management:semantic-profile:v1",
+                "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                "schema": "service.object-ref.v1",
+                "schema_id": "urn:service-management:case-handling-plan:v1",
+                "schema_sha256": "7c6269d7dee817b853908f9c0b47a0e7ce4a7b043e5aa210ff558de2a7700a29",
+                "sha256": "583fe2d6010f8ad4b0746f27cea1b75c9a46a62baf3f5f3da0dfacd9e455cc91",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "manifest_ref": {
+                "byte_length": 3597,
+                "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                "canonical_version": 1,
+                "context_id": "urn:service-management:semantic-context:v1",
+                "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                "object_revision": 1,
+                "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                "profile_id": "urn:service-management:semantic-profile:v1",
+                "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                "schema": "service.object-ref.v1",
+                "schema_id": "urn:service-management:source-evidence:v1",
+                "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "map_id": "map-one",
+              "nodes": [
+                {
+                  "aggregation": "all-success",
+                  "node_id": "design",
+                  "step_ids": [
+                    "compute"
+                  ]
+                },
+                {
+                  "aggregation": "observe-only",
+                  "node_id": "review",
+                  "step_ids": [
+                    "compute"
+                  ]
+                }
+              ],
+              "pin": {
+                "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                "process_id": "inspection",
+                "process_version": "inspection-v1"
+              },
+              "plan_ref": {
+                "byte_length": 35708,
+                "canonical_id": "plan-one",
+                "canonical_version": 1,
+                "context_id": "urn:service-management:semantic-context:v1",
+                "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+                "object_revision": 1,
+                "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+                "profile_id": "urn:service-management:semantic-profile:v1",
+                "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                "schema": "service.object-ref.v1",
+                "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+                "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+                "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "runtime_graph_ref": {
+                "byte_length": 4928,
+                "canonical_id": "map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                "canonical_version": 1,
+                "context_id": "urn:service-management:semantic-context:v1",
+                "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                "object_revision": 1,
+                "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                "profile_id": "urn:service-management:semantic-profile:v1",
+                "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                "schema": "service.object-ref.v1",
+                "schema_id": "urn:service-management:source-evidence:v1",
+                "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                "sha256": "351f9ec2aabb51922ec34c00416be97d7d52736b629528090847588c75e109e2",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "runtime_store": {
+                "activation_id": "33333333-3333-4333-8333-333333333333",
+                "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                "store_id": "11111111-1111-4111-8111-111111111111"
+              },
+              "schema": "case-execution-map.v1",
+              "source_refs": [
+                {
+                  "byte_length": 2951,
+                  "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:source-evidence:v1",
+                  "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                  "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                }
+              ]
+            },
+            "recordSchema": "urn:service-management:case-execution-map:v1",
+            "references": [
+              "urn:legacy:cases:case-1",
+              "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+              "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+              "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+              "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+              "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476"
+            ],
+            "subject": "urn:legacy:cases:case-1",
+            "type": "https://zenith-research.ca/ontology/terms/Artifact"
+          },
+          "unmapped_node_ids": [
+            "unmapped"
+          ]
+        }
+      }
+    },
+    "release": {
+      "schema": "zenith.hub-cases-observation.v1",
+      "scope": {
+        "workspaceId": "synthetic-overlay-fixture",
+        "sourceKey": "local-intake",
+        "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+        "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "viewerId": "overlay-fixture-reader",
+        "authorityEpoch": "synthetic-authority-one"
+      },
+      "operation": "case.release.inspect",
+      "result": {
+        "schema": "service.query-result.v2",
+        "request_id": "overlay-fixture-read",
+        "operation": "case.release.inspect",
+        "store": {
+          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+        },
+        "observed_at": "2030-01-01T00:00:00+00:00",
+        "data": {
+          "case_id": "case-1",
+          "owner_observation": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+            "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+          },
+          "release": {
+            "case_id": "case-1",
+            "case_version_before": 1,
+            "committed_by_native": "operator",
+            "created_at": "2030-01-01T00:00:00.000000Z",
+            "decision_ref": {
+              "byte_length": 7664,
+              "canonical_id": "decision-one",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/decision-one",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:handling-decision:v1",
+              "schema_sha256": "68c20a155621a19f07e26df5ff894b13a41645228c737654ecacd86be624ba40",
+              "sha256": "9447caa19d265c1dd7333f8c05f781f3ea8a43a9e53e5995b249c85a04939ccd",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "entity_iri": "urn:example:operator",
+            "event_id": "handoff-b5c324e3ea4af088b032dc2b1a9da519751433a4fe78a896892dd823",
+            "handoff_command_digest": "a3f5fd8b4e088abcdb800fbc3d2209a5ba42c470c8cb5f35f30ddd580ab83b84",
+            "ordinal": 1,
+            "pin": {
+              "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+              "process_id": "inspection",
+              "process_version": "inspection-v1"
+            },
+            "plan_id": "plan-one",
+            "plan_ref": {
+              "byte_length": 35708,
+              "canonical_id": "plan-one",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+              "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+              "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "policy_ref": {
+              "byte_length": 2817,
+              "canonical_id": "policy-one",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/policy-one",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:guarded-policy:v1",
+              "schema_sha256": "84442cdb412a6c35647cf806166baba298ad1edd6f38c30ad60e0db0ab07ca0b",
+              "sha256": "053fd01aa33e4a142f00f4151152f500ab9c2ff9d70b83158dfdf183d9ede578",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "previous_release_id": null,
+            "proposal_ref": {
+              "byte_length": 20041,
+              "canonical_id": "artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:case-handling-plan:v1",
+              "schema_sha256": "7c6269d7dee817b853908f9c0b47a0e7ce4a7b043e5aa210ff558de2a7700a29",
+              "sha256": "583fe2d6010f8ad4b0746f27cea1b75c9a46a62baf3f5f3da0dfacd9e455cc91",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "release_id": "release-one",
+            "request_version": 4,
+            "run_id": null,
+            "runtime_store": {
+              "activation_id": "33333333-3333-4333-8333-333333333333",
+              "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+              "store_id": "11111111-1111-4111-8111-111111111111"
+            },
+            "schema": "service.release.v2",
+            "subject": "operator"
+          },
+          "delivery": {
+            "event_id": "handoff-b5c324e3ea4af088b032dc2b1a9da519751433a4fe78a896892dd823",
+            "revision_id": "plan-one",
+            "state": "pending",
+            "attempts": 0,
+            "last_error": null,
+            "uncertain": false,
+            "run_id": null
+          },
+          "retirement_verified": false
+        }
+      }
+    }
+  },
+  "objects": [
+    {
+      "ref": {
+        "byte_length": 35708,
+        "canonical_id": "plan-one",
+        "canonical_version": 1,
+        "context_id": "urn:service-management:semantic-context:v1",
+        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+        "object_revision": 1,
+        "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+        "profile_id": "urn:service-management:semantic-profile:v1",
+        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+        "schema": "service.object-ref.v1",
+        "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+        "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+        "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+      },
+      "observation": {
+        "schema": "zenith.hub-cases-observation.v1",
+        "scope": {
+          "workspaceId": "synthetic-overlay-fixture",
+          "sourceKey": "local-intake",
+          "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+          "viewerId": "overlay-fixture-reader",
+          "authorityEpoch": "synthetic-authority-one"
+        },
+        "operation": "case.object.read",
+        "result": {
+          "schema": "service.query-result.v2",
+          "request_id": "overlay-fixture-read",
+          "operation": "case.object.read",
+          "store": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+          },
+          "observed_at": "2030-01-01T00:00:00+00:00",
+          "data": {
+            "case_id": "case-1",
+            "owner_observation": {
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+            },
+            "object_ref": {
+              "byte_length": 35708,
+              "canonical_id": "plan-one",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/CasePlan",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+              "schema_sha256": "1413e9cfe3aeeb6be207ce70e95681a31ec1e122b342c1c0bb957b61be6b1304",
+              "sha256": "95fcf3649da42c0f1366cfc8d71525a411169b745c18f852128a2e87bbd09a3a",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "document": {
+              "@context": {
+                "@version": 1.1,
+                "assertion": {
+                  "@id": "sm:assertion"
+                },
+                "binding": {
+                  "@id": "sm:binding",
+                  "@type": "@json"
+                },
+                "carryForwardOutputs": {
+                  "@id": "sm:carryForwardOutputs",
+                  "@type": "@id"
+                },
+                "case": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "caseSnapshot": {
+                  "@id": "sm:caseSnapshot",
+                  "@type": "@id"
+                },
+                "chronologicalPredecessor": {
+                  "@id": "sm:chronologicalPredecessor",
+                  "@type": "@id"
+                },
+                "content": {
+                  "@id": "sm:content",
+                  "@type": "@json"
+                },
+                "createdBy": {
+                  "@id": "prov:wasAttributedTo",
+                  "@type": "@id"
+                },
+                "currentApprovedPlan": {
+                  "@id": "sm:currentApprovedPlan",
+                  "@type": "@id"
+                },
+                "dcterms": "http://purl.org/dc/terms/",
+                "description": "dcterms:description",
+                "id": "@id",
+                "label": "rdfs:label",
+                "legacyPlan": {
+                  "@id": "sm:legacyPlan",
+                  "@type": "@json"
+                },
+                "manifestSnapshot": {
+                  "@id": "sm:manifestSnapshot",
+                  "@type": "@id"
+                },
+                "nativeApproval": {
+                  "@id": "sm:nativeApproval",
+                  "@type": "@id"
+                },
+                "planSnapshot": {
+                  "@id": "sm:planSnapshot",
+                  "@type": "@id"
+                },
+                "policySnapshot": {
+                  "@id": "sm:policySnapshot",
+                  "@type": "@id"
+                },
+                "profile": {
+                  "@id": "sm:profile",
+                  "@type": "@id"
+                },
+                "projection": {
+                  "@id": "sm:projection",
+                  "@type": "@json"
+                },
+                "prov": "http://www.w3.org/ns/prov#",
+                "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+                "record": {
+                  "@id": "sm:record",
+                  "@type": "@json"
+                },
+                "recordSchema": {
+                  "@id": "sm:recordSchema",
+                  "@type": "@id"
+                },
+                "references": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "requestSnapshot": {
+                  "@id": "sm:requestSnapshot",
+                  "@type": "@id"
+                },
+                "requests": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "revisionMetadata": {
+                  "@id": "sm:revisionMetadata",
+                  "@type": "@json"
+                },
+                "sm": "urn:service-management:terms:",
+                "snapshot": {
+                  "@id": "sm:snapshot",
+                  "@type": "@json"
+                },
+                "source": {
+                  "@id": "dcterms:source",
+                  "@type": "@id"
+                },
+                "sourceEvidence": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "subject": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "supersededBy": {
+                  "@id": "zn:supersededBy",
+                  "@type": "@id"
+                },
+                "type": "@type",
+                "wasDerivedFrom": {
+                  "@id": "prov:wasDerivedFrom",
+                  "@type": "@id"
+                },
+                "wasRevisionOf": {
+                  "@id": "prov:wasRevisionOf",
+                  "@type": "@id"
+                },
+                "zn": "https://zenith-research.ca/ontology/terms/"
+              },
+              "binding": {
+                "basis": "native-command",
+                "canonical_id": "plan-one",
+                "canonical_version": 1,
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "observed_at": "2030-01-01T00:00:00.000000Z",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+                "validation_context": {
+                  "decision_ref": {
+                    "byte_length": 7664,
+                    "canonical_id": "decision-one",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/decision-one",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:handling-decision:v1",
+                    "schema_sha256": "68c20a155621a19f07e26df5ff894b13a41645228c737654ecacd86be624ba40",
+                    "sha256": "9447caa19d265c1dd7333f8c05f781f3ea8a43a9e53e5995b249c85a04939ccd",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "derivation": null,
+                  "native_projection_ref": {
+                    "byte_length": 4541,
+                    "canonical_id": "native-9fa75f146bac700408450d6fa46e80d1037e2900ed7ed7cc",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/native-9fa75f146bac700408450d6fa46e80d1037e2900ed7ed7cc",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:source-evidence:v1",
+                    "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                    "sha256": "5fb950b44ff09a3ea9fc8e5d58c4ab16d81b093a6756be4706d6cc28ce2a78d0",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "previous_plan_ref": null,
+                  "supplemental_source_refs": []
+                }
+              },
+              "case": "urn:legacy:cases:case-1",
+              "caseSnapshot": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-046008443b5959ee908f1110a6a2d5680e84ef9f87707923",
+              "content": {
+                "schema": "urn:service-management:case-handling-plan:v1",
+                "value": {
+                  "case_ref": {
+                    "byte_length": 2867,
+                    "canonical_id": "case-1",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:legacy:cases:case-1",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:native-case-record:v1",
+                    "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                    "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "constraints": [
+                    "No automatic reply"
+                  ],
+                  "handling_graph": {
+                    "edges": [],
+                    "nodes": [
+                      {
+                        "content_refs": [],
+                        "evidence_requirements": [],
+                        "id": "design",
+                        "instructions": "Retained instructions",
+                        "kind": "task",
+                        "label": "Same label",
+                        "responsibility": {
+                          "entity": {
+                            "iri": "urn:example:designer",
+                            "type": "zn:Person"
+                          },
+                          "role_id": null,
+                          "route": null,
+                          "source_ref": {
+                            "byte_length": 4018,
+                            "canonical_id": "map-directory",
+                            "canonical_version": 1,
+                            "context_id": "urn:service-management:semantic-context:v1",
+                            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                            "object_revision": 1,
+                            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                            "profile_id": "urn:service-management:semantic-profile:v1",
+                            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                            "schema": "service.object-ref.v1",
+                            "schema_id": "urn:service-management:recipient-directory:v1",
+                            "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                            "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                          }
+                        },
+                        "review_requirement_ids": []
+                      },
+                      {
+                        "content_refs": [],
+                        "evidence_requirements": [],
+                        "id": "review",
+                        "instructions": "Retained instructions",
+                        "kind": "task",
+                        "label": "Same label",
+                        "responsibility": {
+                          "entity": {
+                            "iri": "urn:example:operator",
+                            "type": "zn:Agent"
+                          },
+                          "role_id": null,
+                          "route": null,
+                          "source_ref": {
+                            "byte_length": 4018,
+                            "canonical_id": "map-directory",
+                            "canonical_version": 1,
+                            "context_id": "urn:service-management:semantic-context:v1",
+                            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                            "object_revision": 1,
+                            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                            "profile_id": "urn:service-management:semantic-profile:v1",
+                            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                            "schema": "service.object-ref.v1",
+                            "schema_id": "urn:service-management:recipient-directory:v1",
+                            "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                            "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                          }
+                        },
+                        "review_requirement_ids": []
+                      },
+                      {
+                        "content_refs": [],
+                        "evidence_requirements": [],
+                        "id": "unmapped",
+                        "instructions": "Retained instructions",
+                        "kind": "task",
+                        "label": "Same label",
+                        "responsibility": {
+                          "entity": {
+                            "iri": "urn:example:operator",
+                            "type": "zn:Agent"
+                          },
+                          "role_id": null,
+                          "route": null,
+                          "source_ref": {
+                            "byte_length": 4018,
+                            "canonical_id": "map-directory",
+                            "canonical_version": 1,
+                            "context_id": "urn:service-management:semantic-context:v1",
+                            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                            "object_revision": 1,
+                            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                            "profile_id": "urn:service-management:semantic-profile:v1",
+                            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                            "schema": "service.object-ref.v1",
+                            "schema_id": "urn:service-management:recipient-directory:v1",
+                            "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                            "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                          }
+                        },
+                        "review_requirement_ids": []
+                      }
+                    ]
+                  },
+                  "inputs": {},
+                  "instructions": "Inspect and prepare a quote",
+                  "obligation": "Prepare a quote",
+                  "request_ref": {
+                    "byte_length": 2904,
+                    "canonical_id": "request-1",
+                    "canonical_version": 4,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:legacy:requests:request-1",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Request",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:native-request-record:v1",
+                    "schema_sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1",
+                    "sha256": "700294ba29f50c7f815e838a9b2ed9c5bbc4358769f9ad2a8c327117884a66c6",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "review_requirements": [],
+                  "runtime": {
+                    "inputs": {
+                      "location": "onsite"
+                    },
+                    "manifest_ref": {
+                      "byte_length": 3597,
+                      "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                      "canonical_version": 1,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:source-evidence:v1",
+                      "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                      "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    },
+                    "pin": {
+                      "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                      "process_id": "inspection",
+                      "process_version": "inspection-v1"
+                    },
+                    "runtime_store": {
+                      "activation_id": "33333333-3333-4333-8333-333333333333",
+                      "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                      "store_id": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "schema": "case-handling-plan.v1",
+                  "source_refs": [
+                    {
+                      "byte_length": 2951,
+                      "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                      "canonical_version": 1,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:source-evidence:v1",
+                      "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                      "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    }
+                  ]
+                }
+              },
+              "createdBy": "urn:example:operator",
+              "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+              "manifestSnapshot": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-44f1a610e70c9f6096425f5fe8cfbf2c7a11279c5592070b",
+              "nativeApproval": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/native-9fa75f146bac700408450d6fa46e80d1037e2900ed7ed7cc",
+              "policySnapshot": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-e5960a7900cc7328b279a11431896311a5c1386a7e8a710b",
+              "profile": "urn:service-management:semantic-profile:v1",
+              "projection": {
+                "case": "urn:legacy:cases:case-1",
+                "content": {
+                  "schema": "urn:service-management:case-handling-plan:v1",
+                  "value": {
+                    "case_ref": {
+                      "byte_length": 2867,
+                      "canonical_id": "case-1",
+                      "canonical_version": 1,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:legacy:cases:case-1",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:native-case-record:v1",
+                      "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                      "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    },
+                    "constraints": [
+                      "No automatic reply"
+                    ],
+                    "handling_graph": {
+                      "edges": [],
+                      "nodes": [
+                        {
+                          "content_refs": [],
+                          "evidence_requirements": [],
+                          "id": "design",
+                          "instructions": "Retained instructions",
+                          "kind": "task",
+                          "label": "Same label",
+                          "responsibility": {
+                            "entity": {
+                              "iri": "urn:example:designer",
+                              "type": "zn:Person"
+                            },
+                            "role_id": null,
+                            "route": null,
+                            "source_ref": {
+                              "byte_length": 4018,
+                              "canonical_id": "map-directory",
+                              "canonical_version": 1,
+                              "context_id": "urn:service-management:semantic-context:v1",
+                              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                              "object_revision": 1,
+                              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                              "profile_id": "urn:service-management:semantic-profile:v1",
+                              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                              "schema": "service.object-ref.v1",
+                              "schema_id": "urn:service-management:recipient-directory:v1",
+                              "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                              "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                            }
+                          },
+                          "review_requirement_ids": []
+                        },
+                        {
+                          "content_refs": [],
+                          "evidence_requirements": [],
+                          "id": "review",
+                          "instructions": "Retained instructions",
+                          "kind": "task",
+                          "label": "Same label",
+                          "responsibility": {
+                            "entity": {
+                              "iri": "urn:example:operator",
+                              "type": "zn:Agent"
+                            },
+                            "role_id": null,
+                            "route": null,
+                            "source_ref": {
+                              "byte_length": 4018,
+                              "canonical_id": "map-directory",
+                              "canonical_version": 1,
+                              "context_id": "urn:service-management:semantic-context:v1",
+                              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                              "object_revision": 1,
+                              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                              "profile_id": "urn:service-management:semantic-profile:v1",
+                              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                              "schema": "service.object-ref.v1",
+                              "schema_id": "urn:service-management:recipient-directory:v1",
+                              "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                              "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                            }
+                          },
+                          "review_requirement_ids": []
+                        },
+                        {
+                          "content_refs": [],
+                          "evidence_requirements": [],
+                          "id": "unmapped",
+                          "instructions": "Retained instructions",
+                          "kind": "task",
+                          "label": "Same label",
+                          "responsibility": {
+                            "entity": {
+                              "iri": "urn:example:operator",
+                              "type": "zn:Agent"
+                            },
+                            "role_id": null,
+                            "route": null,
+                            "source_ref": {
+                              "byte_length": 4018,
+                              "canonical_id": "map-directory",
+                              "canonical_version": 1,
+                              "context_id": "urn:service-management:semantic-context:v1",
+                              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                              "object_revision": 1,
+                              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                              "profile_id": "urn:service-management:semantic-profile:v1",
+                              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                              "schema": "service.object-ref.v1",
+                              "schema_id": "urn:service-management:recipient-directory:v1",
+                              "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                              "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                            }
+                          },
+                          "review_requirement_ids": []
+                        }
+                      ]
+                    },
+                    "inputs": {},
+                    "instructions": "Inspect and prepare a quote",
+                    "obligation": "Prepare a quote",
+                    "request_ref": {
+                      "byte_length": 2904,
+                      "canonical_id": "request-1",
+                      "canonical_version": 4,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:legacy:requests:request-1",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Request",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:native-request-record:v1",
+                      "schema_sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1",
+                      "sha256": "700294ba29f50c7f815e838a9b2ed9c5bbc4358769f9ad2a8c327117884a66c6",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    },
+                    "review_requirements": [],
+                    "runtime": {
+                      "inputs": {
+                        "location": "onsite"
+                      },
+                      "manifest_ref": {
+                        "byte_length": 3597,
+                        "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                        "canonical_version": 1,
+                        "context_id": "urn:service-management:semantic-context:v1",
+                        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                        "object_revision": 1,
+                        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                        "profile_id": "urn:service-management:semantic-profile:v1",
+                        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                        "schema": "service.object-ref.v1",
+                        "schema_id": "urn:service-management:source-evidence:v1",
+                        "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                        "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                      },
+                      "pin": {
+                        "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                        "process_id": "inspection",
+                        "process_version": "inspection-v1"
+                      },
+                      "runtime_store": {
+                        "activation_id": "33333333-3333-4333-8333-333333333333",
+                        "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                        "store_id": "11111111-1111-4111-8111-111111111111"
+                      }
+                    },
+                    "schema": "case-handling-plan.v1",
+                    "source_refs": [
+                      {
+                        "byte_length": 2951,
+                        "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                        "canonical_version": 1,
+                        "context_id": "urn:service-management:semantic-context:v1",
+                        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                        "object_revision": 1,
+                        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                        "profile_id": "urn:service-management:semantic-profile:v1",
+                        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                        "schema": "service.object-ref.v1",
+                        "schema_id": "urn:service-management:source-evidence:v1",
+                        "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                        "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                      }
+                    ]
+                  }
+                },
+                "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+                "revision": {
+                  "changeReason": "Approve exact retained handling",
+                  "createdAt": "2030-01-01T00:00:00.000000Z",
+                  "createdBy": "urn:example:operator",
+                  "revisionNumber": 1
+                },
+                "sourceEvidence": [
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-046008443b5959ee908f1110a6a2d5680e84ef9f87707923",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-2598ac1b7b698d639ae665d0de1257cc73b1f1c086df9350",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-e5960a7900cc7328b279a11431896311a5c1386a7e8a710b",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/decision-one",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-44f1a610e70c9f6096425f5fe8cfbf2c7a11279c5592070b",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/native-9fa75f146bac700408450d6fa46e80d1037e2900ed7ed7cc"
+                ],
+                "type": "zn:CasePlan"
+              },
+              "record": {
+                "case": "urn:legacy:cases:case-1",
+                "content": {
+                  "schema": "urn:service-management:case-handling-plan:v1",
+                  "value": {
+                    "case_ref": {
+                      "byte_length": 2867,
+                      "canonical_id": "case-1",
+                      "canonical_version": 1,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:legacy:cases:case-1",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:native-case-record:v1",
+                      "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                      "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    },
+                    "constraints": [
+                      "No automatic reply"
+                    ],
+                    "handling_graph": {
+                      "edges": [],
+                      "nodes": [
+                        {
+                          "content_refs": [],
+                          "evidence_requirements": [],
+                          "id": "design",
+                          "instructions": "Retained instructions",
+                          "kind": "task",
+                          "label": "Same label",
+                          "responsibility": {
+                            "entity": {
+                              "iri": "urn:example:designer",
+                              "type": "zn:Person"
+                            },
+                            "role_id": null,
+                            "route": null,
+                            "source_ref": {
+                              "byte_length": 4018,
+                              "canonical_id": "map-directory",
+                              "canonical_version": 1,
+                              "context_id": "urn:service-management:semantic-context:v1",
+                              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                              "object_revision": 1,
+                              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                              "profile_id": "urn:service-management:semantic-profile:v1",
+                              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                              "schema": "service.object-ref.v1",
+                              "schema_id": "urn:service-management:recipient-directory:v1",
+                              "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                              "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                            }
+                          },
+                          "review_requirement_ids": []
+                        },
+                        {
+                          "content_refs": [],
+                          "evidence_requirements": [],
+                          "id": "review",
+                          "instructions": "Retained instructions",
+                          "kind": "task",
+                          "label": "Same label",
+                          "responsibility": {
+                            "entity": {
+                              "iri": "urn:example:operator",
+                              "type": "zn:Agent"
+                            },
+                            "role_id": null,
+                            "route": null,
+                            "source_ref": {
+                              "byte_length": 4018,
+                              "canonical_id": "map-directory",
+                              "canonical_version": 1,
+                              "context_id": "urn:service-management:semantic-context:v1",
+                              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                              "object_revision": 1,
+                              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                              "profile_id": "urn:service-management:semantic-profile:v1",
+                              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                              "schema": "service.object-ref.v1",
+                              "schema_id": "urn:service-management:recipient-directory:v1",
+                              "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                              "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                            }
+                          },
+                          "review_requirement_ids": []
+                        },
+                        {
+                          "content_refs": [],
+                          "evidence_requirements": [],
+                          "id": "unmapped",
+                          "instructions": "Retained instructions",
+                          "kind": "task",
+                          "label": "Same label",
+                          "responsibility": {
+                            "entity": {
+                              "iri": "urn:example:operator",
+                              "type": "zn:Agent"
+                            },
+                            "role_id": null,
+                            "route": null,
+                            "source_ref": {
+                              "byte_length": 4018,
+                              "canonical_id": "map-directory",
+                              "canonical_version": 1,
+                              "context_id": "urn:service-management:semantic-context:v1",
+                              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                              "object_revision": 1,
+                              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                              "profile_id": "urn:service-management:semantic-profile:v1",
+                              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                              "schema": "service.object-ref.v1",
+                              "schema_id": "urn:service-management:recipient-directory:v1",
+                              "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                              "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                            }
+                          },
+                          "review_requirement_ids": []
+                        }
+                      ]
+                    },
+                    "inputs": {},
+                    "instructions": "Inspect and prepare a quote",
+                    "obligation": "Prepare a quote",
+                    "request_ref": {
+                      "byte_length": 2904,
+                      "canonical_id": "request-1",
+                      "canonical_version": 4,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:legacy:requests:request-1",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Request",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:native-request-record:v1",
+                      "schema_sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1",
+                      "sha256": "700294ba29f50c7f815e838a9b2ed9c5bbc4358769f9ad2a8c327117884a66c6",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    },
+                    "review_requirements": [],
+                    "runtime": {
+                      "inputs": {
+                        "location": "onsite"
+                      },
+                      "manifest_ref": {
+                        "byte_length": 3597,
+                        "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                        "canonical_version": 1,
+                        "context_id": "urn:service-management:semantic-context:v1",
+                        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                        "object_revision": 1,
+                        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                        "profile_id": "urn:service-management:semantic-profile:v1",
+                        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                        "schema": "service.object-ref.v1",
+                        "schema_id": "urn:service-management:source-evidence:v1",
+                        "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                        "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                      },
+                      "pin": {
+                        "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                        "process_id": "inspection",
+                        "process_version": "inspection-v1"
+                      },
+                      "runtime_store": {
+                        "activation_id": "33333333-3333-4333-8333-333333333333",
+                        "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                        "store_id": "11111111-1111-4111-8111-111111111111"
+                      }
+                    },
+                    "schema": "case-handling-plan.v1",
+                    "source_refs": [
+                      {
+                        "byte_length": 2951,
+                        "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                        "canonical_version": 1,
+                        "context_id": "urn:service-management:semantic-context:v1",
+                        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                        "object_revision": 1,
+                        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                        "profile_id": "urn:service-management:semantic-profile:v1",
+                        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                        "schema": "service.object-ref.v1",
+                        "schema_id": "urn:service-management:source-evidence:v1",
+                        "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                        "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                      }
+                    ]
+                  }
+                },
+                "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:case-plans/plan-one",
+                "revision": {
+                  "changeReason": "Approve exact retained handling",
+                  "createdAt": "2030-01-01T00:00:00.000000Z",
+                  "createdBy": "urn:example:operator",
+                  "revisionNumber": 1
+                },
+                "sourceEvidence": [
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-046008443b5959ee908f1110a6a2d5680e84ef9f87707923",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-2598ac1b7b698d639ae665d0de1257cc73b1f1c086df9350",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-e5960a7900cc7328b279a11431896311a5c1386a7e8a710b",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/decision-one",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-44f1a610e70c9f6096425f5fe8cfbf2c7a11279c5592070b",
+                  "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/native-9fa75f146bac700408450d6fa46e80d1037e2900ed7ed7cc"
+                ],
+                "type": "zn:CasePlan"
+              },
+              "recordSchema": "https://zenith-research.ca/ontology/normalized/v0.1.0/schemas/case-plan.schema.json",
+              "requestSnapshot": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-2598ac1b7b698d639ae665d0de1257cc73b1f1c086df9350",
+              "revisionMetadata": {
+                "changeReason": "Approve exact retained handling",
+                "createdAt": "2030-01-01T00:00:00.000000Z",
+                "createdBy": "urn:example:operator",
+                "revisionNumber": 1
+              },
+              "sourceEvidence": [
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-046008443b5959ee908f1110a6a2d5680e84ef9f87707923",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-2598ac1b7b698d639ae665d0de1257cc73b1f1c086df9350",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-e5960a7900cc7328b279a11431896311a5c1386a7e8a710b",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/decision-one",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/snapshot-44f1a610e70c9f6096425f5fe8cfbf2c7a11279c5592070b",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/native-9fa75f146bac700408450d6fa46e80d1037e2900ed7ed7cc"
+              ],
+              "type": "https://zenith-research.ca/ontology/terms/CasePlan"
+            }
+          }
+        }
+      }
+    },
+    {
+      "ref": {
+        "byte_length": 20041,
+        "canonical_id": "artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+        "canonical_version": 1,
+        "context_id": "urn:service-management:semantic-context:v1",
+        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+        "object_revision": 1,
+        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+        "profile_id": "urn:service-management:semantic-profile:v1",
+        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+        "schema": "service.object-ref.v1",
+        "schema_id": "urn:service-management:case-handling-plan:v1",
+        "schema_sha256": "7c6269d7dee817b853908f9c0b47a0e7ce4a7b043e5aa210ff558de2a7700a29",
+        "sha256": "583fe2d6010f8ad4b0746f27cea1b75c9a46a62baf3f5f3da0dfacd9e455cc91",
+        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+      },
+      "observation": {
+        "schema": "zenith.hub-cases-observation.v1",
+        "scope": {
+          "workspaceId": "synthetic-overlay-fixture",
+          "sourceKey": "local-intake",
+          "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+          "viewerId": "overlay-fixture-reader",
+          "authorityEpoch": "synthetic-authority-one"
+        },
+        "operation": "case.object.read",
+        "result": {
+          "schema": "service.query-result.v2",
+          "request_id": "overlay-fixture-read",
+          "operation": "case.object.read",
+          "store": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+          },
+          "observed_at": "2030-01-01T00:00:00+00:00",
+          "data": {
+            "case_id": "case-1",
+            "owner_observation": {
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+            },
+            "object_ref": {
+              "byte_length": 20041,
+              "canonical_id": "artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:case-handling-plan:v1",
+              "schema_sha256": "7c6269d7dee817b853908f9c0b47a0e7ce4a7b043e5aa210ff558de2a7700a29",
+              "sha256": "583fe2d6010f8ad4b0746f27cea1b75c9a46a62baf3f5f3da0dfacd9e455cc91",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "document": {
+              "@context": {
+                "@version": 1.1,
+                "assertion": {
+                  "@id": "sm:assertion"
+                },
+                "binding": {
+                  "@id": "sm:binding",
+                  "@type": "@json"
+                },
+                "carryForwardOutputs": {
+                  "@id": "sm:carryForwardOutputs",
+                  "@type": "@id"
+                },
+                "case": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "caseSnapshot": {
+                  "@id": "sm:caseSnapshot",
+                  "@type": "@id"
+                },
+                "chronologicalPredecessor": {
+                  "@id": "sm:chronologicalPredecessor",
+                  "@type": "@id"
+                },
+                "content": {
+                  "@id": "sm:content",
+                  "@type": "@json"
+                },
+                "createdBy": {
+                  "@id": "prov:wasAttributedTo",
+                  "@type": "@id"
+                },
+                "currentApprovedPlan": {
+                  "@id": "sm:currentApprovedPlan",
+                  "@type": "@id"
+                },
+                "dcterms": "http://purl.org/dc/terms/",
+                "description": "dcterms:description",
+                "id": "@id",
+                "label": "rdfs:label",
+                "legacyPlan": {
+                  "@id": "sm:legacyPlan",
+                  "@type": "@json"
+                },
+                "manifestSnapshot": {
+                  "@id": "sm:manifestSnapshot",
+                  "@type": "@id"
+                },
+                "nativeApproval": {
+                  "@id": "sm:nativeApproval",
+                  "@type": "@id"
+                },
+                "planSnapshot": {
+                  "@id": "sm:planSnapshot",
+                  "@type": "@id"
+                },
+                "policySnapshot": {
+                  "@id": "sm:policySnapshot",
+                  "@type": "@id"
+                },
+                "profile": {
+                  "@id": "sm:profile",
+                  "@type": "@id"
+                },
+                "projection": {
+                  "@id": "sm:projection",
+                  "@type": "@json"
+                },
+                "prov": "http://www.w3.org/ns/prov#",
+                "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+                "record": {
+                  "@id": "sm:record",
+                  "@type": "@json"
+                },
+                "recordSchema": {
+                  "@id": "sm:recordSchema",
+                  "@type": "@id"
+                },
+                "references": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "requestSnapshot": {
+                  "@id": "sm:requestSnapshot",
+                  "@type": "@id"
+                },
+                "requests": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "revisionMetadata": {
+                  "@id": "sm:revisionMetadata",
+                  "@type": "@json"
+                },
+                "sm": "urn:service-management:terms:",
+                "snapshot": {
+                  "@id": "sm:snapshot",
+                  "@type": "@json"
+                },
+                "source": {
+                  "@id": "dcterms:source",
+                  "@type": "@id"
+                },
+                "sourceEvidence": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "subject": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "supersededBy": {
+                  "@id": "zn:supersededBy",
+                  "@type": "@id"
+                },
+                "type": "@type",
+                "wasDerivedFrom": {
+                  "@id": "prov:wasDerivedFrom",
+                  "@type": "@id"
+                },
+                "wasRevisionOf": {
+                  "@id": "prov:wasRevisionOf",
+                  "@type": "@id"
+                },
+                "zn": "https://zenith-research.ca/ontology/terms/"
+              },
+              "binding": {
+                "basis": "native-command",
+                "canonical_id": "artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                "canonical_version": 1,
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "observed_at": "2030-01-01T00:00:00.000000Z",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "content": {
+                "schema": "urn:service-management:case-handling-plan:v1",
+                "value": {
+                  "case_ref": {
+                    "byte_length": 2867,
+                    "canonical_id": "case-1",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:legacy:cases:case-1",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:native-case-record:v1",
+                    "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                    "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "constraints": [
+                    "No automatic reply"
+                  ],
+                  "handling_graph": {
+                    "edges": [],
+                    "nodes": [
+                      {
+                        "content_refs": [],
+                        "evidence_requirements": [],
+                        "id": "design",
+                        "instructions": "Retained instructions",
+                        "kind": "task",
+                        "label": "Same label",
+                        "responsibility": {
+                          "entity": {
+                            "iri": "urn:example:designer",
+                            "type": "zn:Person"
+                          },
+                          "role_id": null,
+                          "route": null,
+                          "source_ref": {
+                            "byte_length": 4018,
+                            "canonical_id": "map-directory",
+                            "canonical_version": 1,
+                            "context_id": "urn:service-management:semantic-context:v1",
+                            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                            "object_revision": 1,
+                            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                            "profile_id": "urn:service-management:semantic-profile:v1",
+                            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                            "schema": "service.object-ref.v1",
+                            "schema_id": "urn:service-management:recipient-directory:v1",
+                            "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                            "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                          }
+                        },
+                        "review_requirement_ids": []
+                      },
+                      {
+                        "content_refs": [],
+                        "evidence_requirements": [],
+                        "id": "review",
+                        "instructions": "Retained instructions",
+                        "kind": "task",
+                        "label": "Same label",
+                        "responsibility": {
+                          "entity": {
+                            "iri": "urn:example:operator",
+                            "type": "zn:Agent"
+                          },
+                          "role_id": null,
+                          "route": null,
+                          "source_ref": {
+                            "byte_length": 4018,
+                            "canonical_id": "map-directory",
+                            "canonical_version": 1,
+                            "context_id": "urn:service-management:semantic-context:v1",
+                            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                            "object_revision": 1,
+                            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                            "profile_id": "urn:service-management:semantic-profile:v1",
+                            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                            "schema": "service.object-ref.v1",
+                            "schema_id": "urn:service-management:recipient-directory:v1",
+                            "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                            "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                          }
+                        },
+                        "review_requirement_ids": []
+                      },
+                      {
+                        "content_refs": [],
+                        "evidence_requirements": [],
+                        "id": "unmapped",
+                        "instructions": "Retained instructions",
+                        "kind": "task",
+                        "label": "Same label",
+                        "responsibility": {
+                          "entity": {
+                            "iri": "urn:example:operator",
+                            "type": "zn:Agent"
+                          },
+                          "role_id": null,
+                          "route": null,
+                          "source_ref": {
+                            "byte_length": 4018,
+                            "canonical_id": "map-directory",
+                            "canonical_version": 1,
+                            "context_id": "urn:service-management:semantic-context:v1",
+                            "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                            "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                            "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                            "object_revision": 1,
+                            "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                            "profile_id": "urn:service-management:semantic-profile:v1",
+                            "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                            "schema": "service.object-ref.v1",
+                            "schema_id": "urn:service-management:recipient-directory:v1",
+                            "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                            "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                          }
+                        },
+                        "review_requirement_ids": []
+                      }
+                    ]
+                  },
+                  "inputs": {},
+                  "instructions": "Inspect and prepare a quote",
+                  "obligation": "Prepare a quote",
+                  "request_ref": {
+                    "byte_length": 2904,
+                    "canonical_id": "request-1",
+                    "canonical_version": 4,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:legacy:requests:request-1",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Request",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:native-request-record:v1",
+                    "schema_sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1",
+                    "sha256": "700294ba29f50c7f815e838a9b2ed9c5bbc4358769f9ad2a8c327117884a66c6",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "review_requirements": [],
+                  "runtime": {
+                    "inputs": {
+                      "location": "onsite"
+                    },
+                    "manifest_ref": {
+                      "byte_length": 3597,
+                      "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                      "canonical_version": 1,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:source-evidence:v1",
+                      "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                      "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    },
+                    "pin": {
+                      "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                      "process_id": "inspection",
+                      "process_version": "inspection-v1"
+                    },
+                    "runtime_store": {
+                      "activation_id": "33333333-3333-4333-8333-333333333333",
+                      "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                      "store_id": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "schema": "case-handling-plan.v1",
+                  "source_refs": [
+                    {
+                      "byte_length": 2951,
+                      "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                      "canonical_version": 1,
+                      "context_id": "urn:service-management:semantic-context:v1",
+                      "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                      "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                      "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                      "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                      "object_revision": 1,
+                      "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                      "profile_id": "urn:service-management:semantic-profile:v1",
+                      "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                      "schema": "service.object-ref.v1",
+                      "schema_id": "urn:service-management:source-evidence:v1",
+                      "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                      "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                      "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                    }
+                  ]
+                }
+              },
+              "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+              "profile": "urn:service-management:semantic-profile:v1",
+              "projection": {
+                "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-52e6ff669a84bbebce333ebc39e106b0819cbf70f4bf72b3",
+                "type": "https://zenith-research.ca/ontology/terms/Artifact"
+              },
+              "record": {
+                "case_ref": {
+                  "byte_length": 2867,
+                  "canonical_id": "case-1",
+                  "canonical_version": 1,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:legacy:cases:case-1",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Case",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:native-case-record:v1",
+                  "schema_sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320",
+                  "sha256": "d02d51f47cfabe9bfd2223c6fd4d8f07e14df07285fa630c348036f2da6ef360",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "constraints": [
+                  "No automatic reply"
+                ],
+                "handling_graph": {
+                  "edges": [],
+                  "nodes": [
+                    {
+                      "content_refs": [],
+                      "evidence_requirements": [],
+                      "id": "design",
+                      "instructions": "Retained instructions",
+                      "kind": "task",
+                      "label": "Same label",
+                      "responsibility": {
+                        "entity": {
+                          "iri": "urn:example:designer",
+                          "type": "zn:Person"
+                        },
+                        "role_id": null,
+                        "route": null,
+                        "source_ref": {
+                          "byte_length": 4018,
+                          "canonical_id": "map-directory",
+                          "canonical_version": 1,
+                          "context_id": "urn:service-management:semantic-context:v1",
+                          "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                          "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                          "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                          "object_revision": 1,
+                          "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                          "profile_id": "urn:service-management:semantic-profile:v1",
+                          "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                          "schema": "service.object-ref.v1",
+                          "schema_id": "urn:service-management:recipient-directory:v1",
+                          "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                          "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                        }
+                      },
+                      "review_requirement_ids": []
+                    },
+                    {
+                      "content_refs": [],
+                      "evidence_requirements": [],
+                      "id": "review",
+                      "instructions": "Retained instructions",
+                      "kind": "task",
+                      "label": "Same label",
+                      "responsibility": {
+                        "entity": {
+                          "iri": "urn:example:operator",
+                          "type": "zn:Agent"
+                        },
+                        "role_id": null,
+                        "route": null,
+                        "source_ref": {
+                          "byte_length": 4018,
+                          "canonical_id": "map-directory",
+                          "canonical_version": 1,
+                          "context_id": "urn:service-management:semantic-context:v1",
+                          "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                          "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                          "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                          "object_revision": 1,
+                          "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                          "profile_id": "urn:service-management:semantic-profile:v1",
+                          "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                          "schema": "service.object-ref.v1",
+                          "schema_id": "urn:service-management:recipient-directory:v1",
+                          "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                          "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                        }
+                      },
+                      "review_requirement_ids": []
+                    },
+                    {
+                      "content_refs": [],
+                      "evidence_requirements": [],
+                      "id": "unmapped",
+                      "instructions": "Retained instructions",
+                      "kind": "task",
+                      "label": "Same label",
+                      "responsibility": {
+                        "entity": {
+                          "iri": "urn:example:operator",
+                          "type": "zn:Agent"
+                        },
+                        "role_id": null,
+                        "route": null,
+                        "source_ref": {
+                          "byte_length": 4018,
+                          "canonical_id": "map-directory",
+                          "canonical_version": 1,
+                          "context_id": "urn:service-management:semantic-context:v1",
+                          "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                          "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                          "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                          "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-directory",
+                          "object_revision": 1,
+                          "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                          "profile_id": "urn:service-management:semantic-profile:v1",
+                          "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                          "schema": "service.object-ref.v1",
+                          "schema_id": "urn:service-management:recipient-directory:v1",
+                          "schema_sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627",
+                          "sha256": "66a97259ae18b1aa27e293144efbb0bd6572957ebea092b95f5253dd042b5efd",
+                          "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                        }
+                      },
+                      "review_requirement_ids": []
+                    }
+                  ]
+                },
+                "inputs": {},
+                "instructions": "Inspect and prepare a quote",
+                "obligation": "Prepare a quote",
+                "request_ref": {
+                  "byte_length": 2904,
+                  "canonical_id": "request-1",
+                  "canonical_version": 4,
+                  "context_id": "urn:service-management:semantic-context:v1",
+                  "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                  "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                  "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                  "object_id": "urn:legacy:requests:request-1",
+                  "object_revision": 1,
+                  "object_type": "https://zenith-research.ca/ontology/terms/Request",
+                  "profile_id": "urn:service-management:semantic-profile:v1",
+                  "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                  "schema": "service.object-ref.v1",
+                  "schema_id": "urn:service-management:native-request-record:v1",
+                  "schema_sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1",
+                  "sha256": "700294ba29f50c7f815e838a9b2ed9c5bbc4358769f9ad2a8c327117884a66c6",
+                  "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                },
+                "review_requirements": [],
+                "runtime": {
+                  "inputs": {
+                    "location": "onsite"
+                  },
+                  "manifest_ref": {
+                    "byte_length": 3597,
+                    "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:source-evidence:v1",
+                    "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                    "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  },
+                  "pin": {
+                    "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                    "process_id": "inspection",
+                    "process_version": "inspection-v1"
+                  },
+                  "runtime_store": {
+                    "activation_id": "33333333-3333-4333-8333-333333333333",
+                    "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                    "store_id": "11111111-1111-4111-8111-111111111111"
+                  }
+                },
+                "schema": "case-handling-plan.v1",
+                "source_refs": [
+                  {
+                    "byte_length": 2951,
+                    "canonical_id": "artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:source-evidence:v1",
+                    "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                    "sha256": "868863504ccdcf930a54a18703974a7aef4a8c27bc7302ddcce03424851638f8",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  }
+                ]
+              },
+              "recordSchema": "urn:service-management:case-handling-plan:v1",
+              "references": [
+                "urn:legacy:cases:case-1",
+                "urn:legacy:requests:request-1",
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-090c1d8666cd1015445f4cba6c81561517f88fe8a001b476"
+              ],
+              "subject": "urn:legacy:cases:case-1",
+              "type": "https://zenith-research.ca/ontology/terms/Artifact"
+            }
+          }
+        }
+      }
+    },
+    {
+      "ref": {
+        "byte_length": 3597,
+        "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+        "canonical_version": 1,
+        "context_id": "urn:service-management:semantic-context:v1",
+        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+        "object_revision": 1,
+        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+        "profile_id": "urn:service-management:semantic-profile:v1",
+        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+        "schema": "service.object-ref.v1",
+        "schema_id": "urn:service-management:source-evidence:v1",
+        "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+        "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+      },
+      "observation": {
+        "schema": "zenith.hub-cases-observation.v1",
+        "scope": {
+          "workspaceId": "synthetic-overlay-fixture",
+          "sourceKey": "local-intake",
+          "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+          "viewerId": "overlay-fixture-reader",
+          "authorityEpoch": "synthetic-authority-one"
+        },
+        "operation": "case.object.read",
+        "result": {
+          "schema": "service.query-result.v2",
+          "request_id": "overlay-fixture-read",
+          "operation": "case.object.read",
+          "store": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+          },
+          "observed_at": "2030-01-01T00:00:00+00:00",
+          "data": {
+            "case_id": "case-1",
+            "owner_observation": {
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+            },
+            "object_ref": {
+              "byte_length": 3597,
+              "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:source-evidence:v1",
+              "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+              "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "document": {
+              "@context": {
+                "@version": 1.1,
+                "assertion": {
+                  "@id": "sm:assertion"
+                },
+                "binding": {
+                  "@id": "sm:binding",
+                  "@type": "@json"
+                },
+                "carryForwardOutputs": {
+                  "@id": "sm:carryForwardOutputs",
+                  "@type": "@id"
+                },
+                "case": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "caseSnapshot": {
+                  "@id": "sm:caseSnapshot",
+                  "@type": "@id"
+                },
+                "chronologicalPredecessor": {
+                  "@id": "sm:chronologicalPredecessor",
+                  "@type": "@id"
+                },
+                "content": {
+                  "@id": "sm:content",
+                  "@type": "@json"
+                },
+                "createdBy": {
+                  "@id": "prov:wasAttributedTo",
+                  "@type": "@id"
+                },
+                "currentApprovedPlan": {
+                  "@id": "sm:currentApprovedPlan",
+                  "@type": "@id"
+                },
+                "dcterms": "http://purl.org/dc/terms/",
+                "description": "dcterms:description",
+                "id": "@id",
+                "label": "rdfs:label",
+                "legacyPlan": {
+                  "@id": "sm:legacyPlan",
+                  "@type": "@json"
+                },
+                "manifestSnapshot": {
+                  "@id": "sm:manifestSnapshot",
+                  "@type": "@id"
+                },
+                "nativeApproval": {
+                  "@id": "sm:nativeApproval",
+                  "@type": "@id"
+                },
+                "planSnapshot": {
+                  "@id": "sm:planSnapshot",
+                  "@type": "@id"
+                },
+                "policySnapshot": {
+                  "@id": "sm:policySnapshot",
+                  "@type": "@id"
+                },
+                "profile": {
+                  "@id": "sm:profile",
+                  "@type": "@id"
+                },
+                "projection": {
+                  "@id": "sm:projection",
+                  "@type": "@json"
+                },
+                "prov": "http://www.w3.org/ns/prov#",
+                "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+                "record": {
+                  "@id": "sm:record",
+                  "@type": "@json"
+                },
+                "recordSchema": {
+                  "@id": "sm:recordSchema",
+                  "@type": "@id"
+                },
+                "references": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "requestSnapshot": {
+                  "@id": "sm:requestSnapshot",
+                  "@type": "@id"
+                },
+                "requests": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "revisionMetadata": {
+                  "@id": "sm:revisionMetadata",
+                  "@type": "@json"
+                },
+                "sm": "urn:service-management:terms:",
+                "snapshot": {
+                  "@id": "sm:snapshot",
+                  "@type": "@json"
+                },
+                "source": {
+                  "@id": "dcterms:source",
+                  "@type": "@id"
+                },
+                "sourceEvidence": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "subject": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "supersededBy": {
+                  "@id": "zn:supersededBy",
+                  "@type": "@id"
+                },
+                "type": "@type",
+                "wasDerivedFrom": {
+                  "@id": "prov:wasDerivedFrom",
+                  "@type": "@id"
+                },
+                "wasRevisionOf": {
+                  "@id": "prov:wasRevisionOf",
+                  "@type": "@id"
+                },
+                "zn": "https://zenith-research.ca/ontology/terms/"
+              },
+              "binding": {
+                "basis": "native-command",
+                "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                "canonical_version": 1,
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "observed_at": "2030-01-01T00:00:00.000000Z",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+              "profile": "urn:service-management:semantic-profile:v1",
+              "projection": {
+                "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                "type": "https://zenith-research.ca/ontology/terms/Artifact"
+              },
+              "record": {
+                "body": {
+                  "compiled": {
+                    "inputs": {
+                      "location": {
+                        "kind": "string"
+                      }
+                    },
+                    "process_id": "inspection",
+                    "roots": [
+                      "compute"
+                    ],
+                    "schema": "process.compiled.v1",
+                    "steps": [
+                      {
+                        "bindings": {},
+                        "capabilities": [],
+                        "depends_on": [],
+                        "inputs": {},
+                        "max_attempts": 1,
+                        "outputs": {},
+                        "resources": [],
+                        "step_id": "compute"
+                      }
+                    ],
+                    "topological_order": [
+                      "compute"
+                    ]
+                  },
+                  "ordinal": 1,
+                  "pin": {
+                    "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                    "process_id": "inspection",
+                    "process_version": "inspection-v1"
+                  },
+                  "published_at_ms": 1000,
+                  "runtime_store": {
+                    "activation_id": "33333333-3333-4333-8333-333333333333",
+                    "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                    "store_id": "11111111-1111-4111-8111-111111111111"
+                  },
+                  "source_revision": 1
+                },
+                "kind": "manifest",
+                "media_type": "application/json",
+                "source_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                "source_refs": []
+              },
+              "recordSchema": "urn:service-management:source-evidence:v1",
+              "references": [],
+              "type": "https://zenith-research.ca/ontology/terms/Artifact"
+            }
+          }
+        }
+      }
+    },
+    {
+      "ref": {
+        "byte_length": 4928,
+        "canonical_id": "map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+        "canonical_version": 1,
+        "context_id": "urn:service-management:semantic-context:v1",
+        "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+        "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+        "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+        "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+        "object_revision": 1,
+        "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+        "profile_id": "urn:service-management:semantic-profile:v1",
+        "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+        "schema": "service.object-ref.v1",
+        "schema_id": "urn:service-management:source-evidence:v1",
+        "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+        "sha256": "351f9ec2aabb51922ec34c00416be97d7d52736b629528090847588c75e109e2",
+        "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+      },
+      "observation": {
+        "schema": "zenith.hub-cases-observation.v1",
+        "scope": {
+          "workspaceId": "synthetic-overlay-fixture",
+          "sourceKey": "local-intake",
+          "storeId": "f3d526be-3cdc-4281-b206-60710d754b49",
+          "datasetEpoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+          "viewerId": "overlay-fixture-reader",
+          "authorityEpoch": "synthetic-authority-one"
+        },
+        "operation": "case.object.read",
+        "result": {
+          "schema": "service.query-result.v2",
+          "request_id": "overlay-fixture-read",
+          "operation": "case.object.read",
+          "store": {
+            "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+            "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0"
+          },
+          "observed_at": "2030-01-01T00:00:00+00:00",
+          "data": {
+            "case_id": "case-1",
+            "owner_observation": {
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "activation_id": "bf768462-8fd9-48bd-a778-8d9267f5f9e7"
+            },
+            "object_ref": {
+              "byte_length": 4928,
+              "canonical_id": "map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+              "canonical_version": 1,
+              "context_id": "urn:service-management:semantic-context:v1",
+              "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+              "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+              "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+              "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+              "object_revision": 1,
+              "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+              "profile_id": "urn:service-management:semantic-profile:v1",
+              "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+              "schema": "service.object-ref.v1",
+              "schema_id": "urn:service-management:source-evidence:v1",
+              "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+              "sha256": "351f9ec2aabb51922ec34c00416be97d7d52736b629528090847588c75e109e2",
+              "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+            },
+            "document": {
+              "@context": {
+                "@version": 1.1,
+                "assertion": {
+                  "@id": "sm:assertion"
+                },
+                "binding": {
+                  "@id": "sm:binding",
+                  "@type": "@json"
+                },
+                "carryForwardOutputs": {
+                  "@id": "sm:carryForwardOutputs",
+                  "@type": "@id"
+                },
+                "case": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "caseSnapshot": {
+                  "@id": "sm:caseSnapshot",
+                  "@type": "@id"
+                },
+                "chronologicalPredecessor": {
+                  "@id": "sm:chronologicalPredecessor",
+                  "@type": "@id"
+                },
+                "content": {
+                  "@id": "sm:content",
+                  "@type": "@json"
+                },
+                "createdBy": {
+                  "@id": "prov:wasAttributedTo",
+                  "@type": "@id"
+                },
+                "currentApprovedPlan": {
+                  "@id": "sm:currentApprovedPlan",
+                  "@type": "@id"
+                },
+                "dcterms": "http://purl.org/dc/terms/",
+                "description": "dcterms:description",
+                "id": "@id",
+                "label": "rdfs:label",
+                "legacyPlan": {
+                  "@id": "sm:legacyPlan",
+                  "@type": "@json"
+                },
+                "manifestSnapshot": {
+                  "@id": "sm:manifestSnapshot",
+                  "@type": "@id"
+                },
+                "nativeApproval": {
+                  "@id": "sm:nativeApproval",
+                  "@type": "@id"
+                },
+                "planSnapshot": {
+                  "@id": "sm:planSnapshot",
+                  "@type": "@id"
+                },
+                "policySnapshot": {
+                  "@id": "sm:policySnapshot",
+                  "@type": "@id"
+                },
+                "profile": {
+                  "@id": "sm:profile",
+                  "@type": "@id"
+                },
+                "projection": {
+                  "@id": "sm:projection",
+                  "@type": "@json"
+                },
+                "prov": "http://www.w3.org/ns/prov#",
+                "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+                "record": {
+                  "@id": "sm:record",
+                  "@type": "@json"
+                },
+                "recordSchema": {
+                  "@id": "sm:recordSchema",
+                  "@type": "@id"
+                },
+                "references": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "requestSnapshot": {
+                  "@id": "sm:requestSnapshot",
+                  "@type": "@id"
+                },
+                "requests": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "revisionMetadata": {
+                  "@id": "sm:revisionMetadata",
+                  "@type": "@json"
+                },
+                "sm": "urn:service-management:terms:",
+                "snapshot": {
+                  "@id": "sm:snapshot",
+                  "@type": "@json"
+                },
+                "source": {
+                  "@id": "dcterms:source",
+                  "@type": "@id"
+                },
+                "sourceEvidence": {
+                  "@id": "dcterms:references",
+                  "@type": "@id"
+                },
+                "subject": {
+                  "@id": "dcterms:subject",
+                  "@type": "@id"
+                },
+                "supersededBy": {
+                  "@id": "zn:supersededBy",
+                  "@type": "@id"
+                },
+                "type": "@type",
+                "wasDerivedFrom": {
+                  "@id": "prov:wasDerivedFrom",
+                  "@type": "@id"
+                },
+                "wasRevisionOf": {
+                  "@id": "prov:wasRevisionOf",
+                  "@type": "@id"
+                },
+                "zn": "https://zenith-research.ca/ontology/terms/"
+              },
+              "binding": {
+                "basis": "native-command",
+                "canonical_id": "map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                "canonical_version": 1,
+                "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                "observed_at": "2030-01-01T00:00:00.000000Z",
+                "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+              },
+              "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+              "profile": "urn:service-management:semantic-profile:v1",
+              "projection": {
+                "id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                "type": "https://zenith-research.ca/ontology/terms/Artifact"
+              },
+              "record": {
+                "body": {
+                  "observation": {
+                    "data": {
+                      "graph": {
+                        "nodes": [
+                          {
+                            "depends_on": [],
+                            "step_id": "compute"
+                          }
+                        ],
+                        "roots": [
+                          "compute"
+                        ],
+                        "schema": "runtime.execution-graph.v1",
+                        "topological_order": [
+                          "compute"
+                        ]
+                      },
+                      "graph_sha256": "1189456480eeecf23806b87085c8dcc49f56fd5871e83788b91fe6f394f21ef8",
+                      "observed_at_ms": 1000,
+                      "pin": {
+                        "compilation_hash": "c61844f2fbce222ca205a74df4007df8ac3df69e62e4244e1cd9f7298a7a1fc3",
+                        "process_id": "inspection",
+                        "process_version": "inspection-v1"
+                      },
+                      "source_revision": 1,
+                      "store": {
+                        "activation_id": "33333333-3333-4333-8333-333333333333",
+                        "dataset_epoch": "22222222-2222-4222-8222-222222222222",
+                        "store_id": "11111111-1111-4111-8111-111111111111"
+                      }
+                    },
+                    "operation": "version.graph",
+                    "request_id": "map-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                    "schema": "owner.runtime-query-result.v1"
+                  },
+                  "schema": "service.runtime-graph-observation.v1"
+                },
+                "kind": "manifest",
+                "media_type": "application/json",
+                "source_id": "map-graph-3e561b98d8c1dbd2a3a06a741e7eb77dbc4ca99892d211b9",
+                "source_refs": [
+                  {
+                    "byte_length": 3597,
+                    "canonical_id": "artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                    "canonical_version": 1,
+                    "context_id": "urn:service-management:semantic-context:v1",
+                    "context_sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2",
+                    "dataset_epoch": "755ee4b5-51b0-4414-9385-67be8eb658c0",
+                    "definition_set_digest": "d5358ba194381f86378875ec815e032a19f97a72ad78aed6e9381158cb8414cb",
+                    "object_id": "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537",
+                    "object_revision": 1,
+                    "object_type": "https://zenith-research.ca/ontology/terms/Artifact",
+                    "profile_id": "urn:service-management:semantic-profile:v1",
+                    "profile_sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad",
+                    "schema": "service.object-ref.v1",
+                    "schema_id": "urn:service-management:source-evidence:v1",
+                    "schema_sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3",
+                    "sha256": "fa649e8dd518f435d4e7a5727f6e57778fa2afbe76b0315bba7ccf6d665dd31b",
+                    "store_id": "f3d526be-3cdc-4281-b206-60710d754b49"
+                  }
+                ]
+              },
+              "recordSchema": "urn:service-management:source-evidence:v1",
+              "references": [
+                "urn:zenith:service-store:f3d526be-3cdc-4281-b206-60710d754b49:artifacts/artifact-b912219b9a60ae44977b75cb1603dec230b4d60c471c1537"
+              ],
+              "type": "https://zenith-research.ca/ontology/terms/Artifact"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

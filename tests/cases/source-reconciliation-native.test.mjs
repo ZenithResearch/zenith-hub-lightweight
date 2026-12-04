@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {createHash} from 'node:crypto';
+import {HubApplication} from '../../src/lib/application/database.mjs';
+import {emptySetup,emptyResources} from '../../src/lib/application/model.mjs';
+import {CaseSourceRepository} from '../../src/lib/cases/source-repository.mjs';
+import {captureCaseReaderSoftware} from '../../src/lib/cases/reader-setup.mjs';
+import {createCaseReaderNativePorts} from '../../src/lib/cases/reader-native.mjs';
+import {createNativeCaseSourceReconciliation} from '../../src/lib/cases/source-reconciliation-native.mjs';
+import {createLocalCaseAccess} from '../../src/lib/cases/local-access.mjs';
+import {stableJSON} from '../../src/lib/objects/bundle.mjs';
+import {run} from '../../src/lib/requests/service.mjs';
+const selectionFile=process.env.ZENITH_CASE_SOURCE_TEST_SELECTION;
+const sha=v=>createHash('sha256').update(v).digest('hex'),bytes=v=>stableJSON(v)+'\n';
+async function write(file,raw){await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});await fs.writeFile(file,raw,{mode:0o600});}
+for(const operation of ['move','restore'])test('installed owner '+operation+' reconciliation preserves actual Cases and rejects old authority',{skip:!selectionFile},async t=>{
+ const selection=JSON.parse(await fs.readFile(selectionFile,'utf8')),root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-source-native-')));await write(path.join(root,'.source-test-root.json'),JSON.stringify({root}));
+ let app;t.after(async()=>{await app?.close();await fs.rm(root,{recursive:true,force:true});});
+ const ports=createCaseReaderNativePorts(),software=await captureCaseReaderSoftware(selection,ports.verifySoftware),python=software.software.python,database=path.join(root,'source.sqlite');
+ const invoke=(operation,database)=>run(python,['-I','-B',path.resolve('tests/cases/source-reconciliation-owner.py')],{operation,root,database});
+ const metadata=await invoke('initialize',database);app=await HubApplication.open({setupRoot:root,dataDir:path.join(root,'objects')});await app.initialize({setup:emptySetup(),resources:emptyResources()});
+ const sources=new CaseSourceRepository(app),workspaceId=(await sources.read()).workspaceId,source={schema:'zenith.hub-case-source.v1',sourceKey:'intake',workspaceId,kind:'local_intake',label:'Disposable native source',store:{storeId:metadata.store_id,datasetEpoch:metadata.dataset_epoch},activationId:metadata.activation_id,adapter:'service-local-v2',bindingRef:'original-binding',readerRef:'original-reader',registeredAt:new Date().toISOString(),retired:false};
+ const binding={schema:'zenith.hub-case-adapter-binding.v1',id:source.bindingRef,sourceKey:source.sourceKey,workspaceId,store:{store_id:metadata.store_id,dataset_epoch:metadata.dataset_epoch},activationId:metadata.activation_id,database,software:software.software,softwareWitness:software.witness};
+ const permission={schema:'zenith.hub-case-read-permission.v1',id:source.readerRef,subject:'native-reviewer',sourceKey:source.sourceKey,workspaceId,store:binding.store,activationId:binding.activationId,authorityEpoch:'original-epoch',bindingSha256:sha(bytes(binding)),allowRead:true,expiresAt:Date.now()+3600000,namespaceIds:['native'],storeWide:false,operations:['store.describe','case.list','case.inspect','case.activity','request.inspect']};
+ await write(path.join(root,'case-readers/bindings/original-binding.json'),bytes(binding));await write(path.join(root,'case-readers/readers/original-reader.json'),bytes(permission));await write(path.join(root,'case-readers/reader.key'),'e'.repeat(64));await sources.register(source);
+ const access=createLocalCaseAccess({root}),oldReader=await access.resolveReader(source.readerRef,source),oldAdapter=await access.resolveAdapter(source.bindingRef,source.adapter),action={operation:'case.list',resourceId:null,payload:{limit:25,cursor:null,state:null}};
+ const before=await oldAdapter.read({source,reader:oldReader,action}),page=await oldAdapter.read({source,reader:oldReader,action:{...action,payload:{...action.payload,limit:1}}});assert.equal(before.data.rows.length,2);assert.ok(page.data.next_cursor);
+ const transition=await invoke(operation,database),setup=createNativeCaseSourceReconciliation({root,app,sources}),review=await setup.prepare({sourceKey:'intake',expectedRevision:1,ownerPlan:{path:transition.path,planId:transition.planId,sha256:transition.sha256},software:selection,readmission:'same-scope'});
+ assert.deepEqual((await sources.read()).sources[0].value,source);await setup.apply(review,{reviewId:review.reviewId});
+ const current=(await sources.read()).sources[0].value,reader=await access.resolveReader(current.readerRef,current),adapter=await access.resolveAdapter(current.bindingRef,current.adapter);await adapter.identity({source:current,reader});
+ const after=await adapter.read({source:current,reader,action});assert.deepEqual(after.data.rows.map(r=>r.case_ref.iri).sort(),before.data.rows.map(r=>r.case_ref.iri).sort());assert.deepEqual(after.data.rows.map(r=>r.id).sort(),['native-case-1','native-case-2']);
+ assert.equal(current.store.storeId,source.store.storeId);assert.equal(current.store.datasetEpoch===source.store.datasetEpoch,operation==='move');await assert.rejects(access.resolveReader(source.readerRef,current),{code:'case_read_forbidden'});
+ if(operation==='restore')await assert.rejects(adapter.read({source:current,reader,action:{...action,payload:{...action.payload,cursor:page.data.next_cursor}}}));
+});

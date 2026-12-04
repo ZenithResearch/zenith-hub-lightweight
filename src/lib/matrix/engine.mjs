@@ -18,16 +18,27 @@ export async function createChatEngine({directory,endpoint,session,request=reque
   if(message.kind==='result'){const p=pending.get(message.id);if(!p)return;pending.delete(message.id);clearTimeout(p.timer);if(!pending.size)child.channel?.unref();message.error?p.reject(failure(message.error)):p.resolve(message.value);}
   else if(message.kind==='request'){
    try{check(message,message.endpoint===endpoint&&allowedSdkRequest(message.options?.method,message.route)&&typeof message.route==='string'&&message.route.length<=16384,'matrix_chat_sdk_action_denied');
-    await authorize?.();
+    const ownerCommand=pending.get(message.commandId);
+    check(ownerCommand,!!ownerCommand,'matrix_chat_sdk_action_denied');
+    await authorize?.();await ownerCommand.authorizeCommand?.();
+    check(ownerCommand,pending.get(message.commandId)===ownerCommand,'matrix_chat_sdk_action_denied');
     const value=await request(endpoint,message.route,{method:message.options.method,body:message.options.body,token:session.token,timeout:8000,allowPrivateHosts});if(child.connected)child.send({kind:'response',id:message.id,value});
    }catch(e){if(child.connected)child.send({kind:'response',id:message.id,error:e.code?.startsWith('matrix_chat_')?e.code:'matrix_chat_unavailable'});}
   }
  });
- const run=(operation,args={})=>new Promise((resolve,reject)=>{
+ const run=(operation,args={},authorizeCommand)=>new Promise((resolve,reject)=>{
   if(closed){reject(failure('matrix_chat_crypto_unavailable'));return;}
-  const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(failure('matrix_chat_crypto_unavailable'));child.kill('SIGTERM');},60000);pending.set(id,{resolve,reject,timer});child.channel?.ref();child.send({kind:'command',id,operation,args});
+  const id=++sequence,timer=setTimeout(()=>{pending.delete(id);reject(failure('matrix_chat_crypto_unavailable'));child.kill('SIGTERM');},60000);pending.set(id,{resolve,reject,timer,authorizeCommand});child.channel?.ref();child.send({kind:'command',id,operation,args});
  });
  try{await run('init',{directory,endpoint,session});}catch(e){child.kill('SIGTERM');throw e;}
  let owner;const sync=async()=>{await owner.ready;return run('sync');};owner=registerSyncOwner(endpoint,session.token,sync);unregister=owner.release;
- return {requestRoomKey:args=>run('requestRoomKey',args),devices:()=>run('devices'),deviceAction:action=>run('deviceAction',action),get closed(){return closed;},sync,decrypt:(event,roomId)=>run('decrypt',{event,roomId}),encrypt:(roomId,body)=>run('encrypt',{roomId,body}),async close(){if(closed)return;child.ref();await run('close');await new Promise(resolve=>{if(closed)resolve();else child.once('exit',resolve);});}};
+ async function readCaseEvent(sourceEvent){
+  check(authorize,typeof authorize==='function','matrix_chat_case_event_unavailable');
+  await authorize();const value=await run('readCaseEvent',sourceEvent);await authorize();return value;
+ }
+ async function encryptCase(selection,authorizeCase){
+  check(authorizeCase,typeof authorizeCase==='function','matrix_chat_case_encryption_unreviewed');
+  await authorizeCase();const value=await run('encryptCase',selection,authorizeCase);await authorizeCase();return value;
+ }
+ return {requestRoomKey:args=>run('requestRoomKey',args),devices:()=>run('devices'),deviceAction:action=>run('deviceAction',action),get closed(){return closed;},sync,decrypt:(event,roomId)=>run('decrypt',{event,roomId}),readCaseEvent,encrypt:(roomId,body)=>run('encrypt',{roomId,body}),encryptCase,async close(){if(closed)return;child.ref();await run('close');await new Promise(resolve=>{if(closed)resolve();else child.once('exit',resolve);});}};
 }

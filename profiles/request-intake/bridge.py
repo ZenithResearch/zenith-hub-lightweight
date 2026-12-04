@@ -75,6 +75,19 @@ def run(root, envelope):
     expected = hmac.new(key, raw, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, envelope["mac"]):
         raise ValueError("Invalid receiver proof")
+    owner=None;owner_module=None;owner_raw=None
+    if proof.get('schema')=='zenith.hub-receiver-proof.v2':
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('hub_receiver_owner_binding',Path(__file__).resolve().with_name('owner_binding.py'))
+        owner_module=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner_module)
+        owner_module.need(owner_module.closed(proof,'schema action scope policySha256 expiresAt ownerBindingId ownerBindingSha256 softwareSelectionSha256'))
+        owner=owner_module.load(root,{'id':proof['ownerBindingId'],'sha256':proof['ownerBindingSha256']})
+        owner_module.need(owner_module.sha(owner_module.canonical(owner['softwareSelection']).encode())==proof['softwareSelectionSha256'])
+    else:
+        # An identified database never falls back to a legacy proof's unpinned
+        # writer, even if an old policy file is accidentally restored.
+        if any((root/name).exists() or (root/name).is_symlink() for name in ('service.sqlite.activation.json','service.sqlite.identity-journal.json')):
+            raise ServiceError('forbidden')
     action = base64.b64decode(proof["action"], validate=True)
     scope = proof["scope"]
     v2 = "policyId" in scope or "activationId" in scope
@@ -106,7 +119,7 @@ def run(root, envelope):
             policy_raw = private_file(policy_path)
             policy = json.loads(policy_raw)
             if v2:
-                expected_admission = {
+                expected_admission = owner["admission"] if owner is not None else {
                     "namespace": scope["receiverId"],
                     "subject": "hub-matrix-" + scope["receiverId"],
                     "storeId": "urn:zenith:hub:service-store:" + hashlib.sha256(str(root / "service.sqlite").encode()).hexdigest(),
@@ -123,6 +136,9 @@ def run(root, envelope):
                         or not scope["activationId"] or len(scope["activationId"]) > 128
                         or policy.get("activationId") != scope["activationId"]):
                     raise ServiceError("forbidden")
+            if owner is not None:
+                current=owner_module.load(root,{'id':proof['ownerBindingId'],'sha256':proof['ownerBindingSha256']})
+                if current!=owner or current['receiverId']!=scope['receiverId'] or current['admission']['keyId']!=hashlib.sha256(private_file(root/'receiver.key',128)).hexdigest():raise ServiceError('forbidden')
             if case_operation is not None:
                 parent = root / "case-policies"
                 info = parent.lstat()
@@ -155,7 +171,19 @@ def run(root, envelope):
             return VerifiedCall(("hub-case-" if case_operation is not None else "hub-matrix-") + scope["receiverId"], AUDIENCE, command.digest,
                                 proof["expiresAt"], "verified_call")
 
-    service = Service(SQLiteUnitOfWork(root / "service.sqlite"), verifier=ReceiverVerifier())
+    if owner is None:
+        service = Service(SQLiteUnitOfWork(root / "service.sqlite"), verifier=ReceiverVerifier())
+    else:
+        import service_management
+        if not Path(service_management.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):raise ServiceError('forbidden')
+        from service_management.store_identity import StoreMetadata
+        metadata=StoreMetadata.parse(owner['metadata'])
+        repository=None
+        if owner['semanticRoot'] is not None:
+            from service_management.semantic_repository import SemanticRepository
+            repository=SemanticRepository(Path(owner['semanticRoot']),metadata)
+        storage=SQLiteUnitOfWork(root/'service.sqlite',identity_mode='required',expected_metadata=metadata)
+        service=Service(storage,verifier=ReceiverVerifier(),semantic_repository=repository)
     value = service.query(action) if scope["operation"] == "request.execution" else service.execute(action)
     if scope["operation"] == "request.create":
         return {"result":value}
