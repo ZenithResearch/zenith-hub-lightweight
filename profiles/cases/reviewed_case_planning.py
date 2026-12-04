@@ -1,0 +1,312 @@
+"""Private, narrow owner SDK and Frank assembly pipe for inert Case planning."""
+
+import base64
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import sys
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+MAX_INPUT = 6_000_000
+MAX_RESULT = 2_000_000
+MAX_NATIVE_REQUEST = 65_536
+ZERO_ID = "00000000-0000-0000-0000-000000000000"
+MANIFEST = "case.plan.manifest.prepare-reviewed"
+PROPOSAL = "case.plan.generated-proposal.publish-reviewed"
+MANIFEST_LIST = "case.plan.manifest.list"
+RECOVER = "command.result.get"
+WRITES = {MANIFEST, PROPOSAL}
+
+
+class PlanningPipeError(Exception):
+    pass
+
+
+def require(condition, code="case_planning_not_qualified"):
+    if not condition:
+        raise PlanningPipeError(code)
+
+
+def exact(value, *fields):
+    require(type(value) is dict and set(value) == set(fields))
+    return value
+
+
+def endpoint_port(endpoint):
+    host = urlsplit(endpoint)
+    require(host.port is not None and host.port > 0 and endpoint == f"http://127.0.0.1:{host.port}")
+    return host.port
+
+
+def service_transport(endpoint):
+    from service_management.contracts import canonical
+    from service_management.errors import ServiceError
+    from service_management.native_authority import MAX_AUTHORITY_BYTES
+
+    port = endpoint_port(endpoint)
+
+    def call(path, body, evidence):
+        require(path in ("/v2/commands", "/v2/queries") and type(evidence) is bytes
+                and 0 < len(evidence) <= MAX_AUTHORITY_BYTES)
+        envelope = canonical({"schema": "service.transport.v2", "request": json.loads(body),
+                              "authority_base64": base64.b64encode(evidence).decode("ascii")}).encode()
+        client = HTTPConnection("127.0.0.1", port, timeout=8)
+        try:
+            client.request("POST", path, body=envelope, headers={"Content-Type": "application/json"})
+            response = client.getresponse()
+            raw = response.read(MAX_RESULT + 1)
+            require(len(raw) <= MAX_RESULT, "case_planning_result_unavailable")
+            result = json.loads(raw)
+            if response.status == 404 and isinstance(result, dict) and result.get("code") == "not_found":
+                raise ServiceError("not_found")
+            require(response.status == 200, "case_planning_result_unavailable")
+            return result
+        finally:
+            client.close()
+
+    return call
+
+
+def service_dispatch(value):
+    from service_management.contracts import canonical, load_json
+    from service_management.errors import ServiceError
+    from service_management.guarded_client import GuardedClient
+    from service_management.read_client import ReadClient
+
+    exact(value, "mode", "endpoint", "requestJson", "authorityBase64")
+    raw = value["requestJson"].encode()
+    require(len(raw) <= MAX_NATIVE_REQUEST)
+    body = load_json(raw)
+    require(canonical(body).encode() == raw)
+    evidence = base64.b64decode(value["authorityBase64"], validate=True)
+    transport = service_transport(value["endpoint"])
+    operation = body.get("operation")
+    if value["mode"] == "issue" and operation in WRITES:
+        return GuardedClient(transport).execute(body, evidence)
+    require(value["mode"] == "query")
+    if operation == MANIFEST_LIST:
+        return ReadClient(transport).query(body, evidence)["data"]
+    require(operation == RECOVER and body.get("payload", {}).get("command", {}).get("operation") in WRITES)
+    try:
+        observed = ReadClient(transport).query(body, evidence)["data"]
+    except ServiceError as error:
+        if error.code == "not_found":
+            return {"status": "absent"}
+        raise
+    return {"status": "committed", "commandDigest": observed["command_digest"], "result": observed["result"]}
+
+
+def pinned(descriptor, maximum=262144):
+    from service_management.wallet_service_authority import _read_pinned
+
+    exact(descriptor, "path", "sha256")
+    return _read_pinned(Path(descriptor["path"]), descriptor["sha256"], maximum, executable=False)
+
+
+def read_wallet(selection, *, application, store, resource, operations, subject=None):
+    from service_management.contracts import canonical, load_json
+    from service_management.wallet_service_authority import (
+        CastaliaWalletRuntimeAuthority, CastaliaWalletServiceAuthority, MAX_CONFIGURATION_BYTES,
+        MAX_EXECUTABLE_BYTES, _read_pinned,
+    )
+
+    exact(selection, "executable", "executable_sha256", "configuration", "configuration_sha256")
+    service = application == "service"
+    base = CastaliaWalletServiceAuthority if service else CastaliaWalletRuntimeAuthority
+    scope_key = "service_v2" if service else "runtime_procedure"
+    profile_schema = ("castalia.wallet-service-command.service-v2.v1" if service
+                      else "castalia.wallet-service-command.runtime-procedure.v1")
+    wire = "service.query.v2" if service else "procedure.query.v1"
+    native_names = {operation: f"{application}.{operation}.v{2 if service else 1}" for operation in operations}
+    expected = {canonical({"operation": name, "resource": resource}) for name in native_names.values()}
+
+    class QueryOnlyWallet(base):
+        def _check_profile(self):
+            _read_pinned(self.executable, self.executable_sha256, MAX_EXECUTABLE_BYTES, executable=True)
+            config = exact(load_json(_read_pinned(self.configuration, self.configuration_sha256,
+                MAX_CONFIGURATION_BYTES, executable=False)), "schema", "native_configuration",
+                "native_configuration_sha256", "wallet_root", "application", "store_binding", "expected_state", scope_key)
+            scope = exact(config[scope_key], "expected_store", "grants")
+            grants = scope["grants"]
+            require(config["schema"] == profile_schema and config["application"] == application
+                    and config["store_binding"].get("application") == application
+                    and (subject is None or config["store_binding"].get("subject_id") == subject)
+                    and scope["expected_store"] == store and type(grants) is list
+                    and len(grants) == len(expected) and {canonical(grant) for grant in grants} == expected)
+
+    owner = QueryOnlyWallet(**selection)
+
+    def authorize(request):
+        require(request.get("schema") == wire and request.get("operation") in native_names)
+        if service:
+            require(request.get("expected_store") == {key: store[key] for key in ("store_id", "dataset_epoch")}
+                    and request.get("resource") == {"kind": "Case", "id": resource.removeprefix("cases/")})
+        else:
+            from process_runtime_client.procedure_contract import resource_for, validate_wire
+
+            validate_wire(request, "query")
+            require(request["expected_store"] == store and resource_for(request) == resource)
+        raw = canonical(request).encode()
+        return owner._invoke("query", raw) if service else owner._invoke_runtime("query", raw)
+
+    return authorize
+
+
+def _proposal_bits(config, origin, *, read, service_client, service_evidence, planning, eligibility, version,
+                   store, subject, case_ref, request_ref, policy_ref, request_id, manifest_ref):
+    from frank_executor.reviewed_case_proposal import assemble_reviewed_case_proposal
+    from process_runtime.procedure_composition import _reviewed_publication
+    from process_runtime_client.procedure import ProcedureClient
+    from service_management.contracts import load_json
+    from service_management.guarded_contracts import ref_shape
+    from service_management.semantic_profile import SOURCE_SCHEMA
+
+    require(config is not None, "case_planning_authored_source_required")
+    exact(config, "authored_template_ref", "runtime_reader", "runtime_publication", "manifest_bytes")
+    ref = ref_shape(config["authored_template_ref"])
+    template = read("case.object.read", {"ref": ref})
+    require(template["object_ref"] == ref and template["document"]["recordSchema"] == SOURCE_SCHEMA
+            and template["document"]["record"]["kind"] == "original", "case_planning_authored_source_required")
+    body = exact(template["document"]["record"]["body"], "schema", "handling", "runtime_inputs", "runtime_support")
+    require(body["schema"] == "zenith.hub-case-planning-template.v1", "case_planning_authored_source_required")
+    require(type(body["handling"]) is dict and type(body["runtime_inputs"]) is dict
+            and type(body["runtime_support"]) is list, "case_planning_authored_source_required")
+    supported_refs = body["handling"].get("source_refs")
+    require(type(supported_refs) is list and ref not in supported_refs, "case_planning_authored_source_required")
+    handling = {**body["handling"], "source_refs": [*supported_refs, ref]}
+
+    runtime_store, namespace, procedure_id = (origin[key] for key in ("runtime_store", "namespace", "procedure_id"))
+    runtime_configuration = exact(load_json(pinned(config["runtime_publication"])), "schema", "expected_store", "publication")
+    require(runtime_configuration["schema"] in ("runtime.procedure-configuration.v1", "runtime.procedure-configuration.v2")
+            and runtime_configuration["expected_store"] == runtime_store)
+    selected = _reviewed_publication(runtime_configuration["publication"], runtime_store)
+    require(selected.source == {name: origin[name] for name in ("namespace", "procedure_id", "source_ref")}
+            and selected.manifest_sha256 == origin["manifest"]["content_hash"])
+    manifest = pinned(config["manifest_bytes"], 1024 * 1024)
+    require(config["manifest_bytes"]["sha256"] == origin["manifest"]["content_hash"]
+            and len(manifest) == origin["manifest"]["byte_length"])
+    runtime_evidence = read_wallet(config["runtime_reader"], application="runtime", store=runtime_store,
+        resource=f"procedures/{namespace}/sources/{procedure_id}", operations={
+            "procedure.source.get", "procedure.source.history", "procedure.publication.get", "procedure.file.get",
+        })
+    procedure_client = ProcedureClient(version["endpoint"], authority=runtime_evidence, timeout=5)
+
+    def procedure(operation, payload):
+        return procedure_client.query({"schema": "procedure.query.v1", "operation": operation,
+            "request_id": str(uuid4()), "expected_store": runtime_store, "namespace": namespace, "payload": payload})["data"]
+
+    source_selection = {"procedure_id": procedure_id, "source_ref": origin["source_ref"]}
+    source = procedure("procedure.source.get", source_selection)["source"]
+
+    def read_file(artifact):
+        result = procedure("procedure.file.get", {**source_selection, "artifact": artifact})
+        return base64.b64decode(result["content_base64"], validate=True)
+
+    qualified = selected.frank.qualify_procedure_files(source, origin["source_ref"], read_file)
+    verifier = selected.frank.ProcedureManifestVerifier(reviewed_manifest_sha256=selected.manifest_sha256,
+                                                      source_files=qualified, adapters=selected.adapters)
+    intent = assemble_reviewed_case_proposal(
+        request_id=request_id, policy_ref=policy_ref,
+        eligibility_generation_sha256=eligibility["eligibility_generation_sha256"],
+        planning_reader=planning, planning_subject=subject, procedure_client=procedure_client,
+        service_reader=service_client, service_read_evidence=service_evidence,
+        manifest_raw=manifest, manifest_verifier=verifier, runtime_store=runtime_store,
+        namespace=namespace, procedure_id=procedure_id, source_ref=origin["source_ref"],
+        publication_ref=origin["publication_ref"], pin=origin["pin"], service_store=store,
+        case_ref=case_ref, request_ref=request_ref, service_manifest_ref=manifest_ref,
+        handling=handling, runtime_inputs=body["runtime_inputs"], runtime_support=body["runtime_support"],
+    )
+    return intent.command_bytes, intent.command_digest
+
+
+def prepare(value):
+    from service_management import reviewed_planning
+    from service_management.contracts import canonical, load_json
+    from service_management.guarded_contracts import GuardedCommand, ref_shape
+    from service_management.owner_procedure_reader import load_procedure_origin_reader
+    from service_management.owner_reviewed_planning import load_reviewed_planning_reader
+    from service_management.procedure_origin import validate_origin, verify_publication
+    from service_management.read_client import ReadClient
+
+    exact(value, "mode", "endpoint", "serviceStore", "subject", "caseId", "preparation", "kind", "requestId", "manifestRef")
+    config = exact(load_json(pinned(value["preparation"]), maximum=262144), "schema", "case_ref", "procedure_origin",
+                   "runtime_endpoint", "service_reader", "publication_reader", "planning_reader", "proposal")
+    require(config["schema"] == "zenith.hub-reviewed-case-plan-preparation.v1")
+    case_ref, origin = ref_shape(config["case_ref"]), config["procedure_origin"]
+    validate_origin(origin)
+    case_id, store, subject = value["caseId"], value["serviceStore"], value["subject"]
+    expected = {key: store[key] for key in ("store_id", "dataset_epoch")}
+    require(case_ref["canonical_id"] == case_id and all(case_ref[key] == expected[key] for key in expected))
+    service_evidence = read_wallet(config["service_reader"], application="service", store=store,
+        resource=f"cases/{case_id}", operations={"case.handling.inspect", "case.object.read"}, subject=subject)
+    client = ReadClient(service_transport(value["endpoint"]))
+
+    def read(operation, payload):
+        query = {"schema": "service.query.v2", "operation": operation, "request_id": str(uuid4()),
+                 "expected_store": expected, "resource": {"kind": "Case", "id": case_id}, "payload": payload}
+        data = client.query(query, service_evidence(query))["data"]
+        require(data["case_id"] == case_id and data["owner_observation"] == store, "case_planning_selection_changed")
+        return data
+
+    current = read("case.handling.inspect", {})
+    require(current["case_ref"] == case_ref and current["case"]["state"] == "open"
+            and current["case"]["current_plan_revision_id"] is None and current["lane"] == "guarded_v2"
+            and not current["legacy_plan"] and current["active_replacement_intent_id"] is None,
+            "case_planning_selection_changed")
+    request_ref, policy_ref = current["source_request_ref"], current["policy_ref"]
+    p, r = (exact(config[key], "path", "sha256") for key in ("publication_reader", "planning_reader"))
+    publication_reader = load_procedure_origin_reader(p["path"], p["sha256"])
+    planning = load_reviewed_planning_reader(r["path"], r["sha256"], expected_service=store,
+        expected_runtime=origin["runtime_store"], endpoint=config["runtime_endpoint"], publication_reader=publication_reader)
+    scope = {"subject": subject, "case_ref": case_ref}
+    eligibility = planning.eligibility(origin, **scope)
+    generation = eligibility["eligibility_generation_sha256"]
+    reviewed_planning.observe_eligibility(planning, origin, generation, **scope)
+    version = reviewed_planning.observe_version(planning, origin, **scope)
+    request_id = value["requestId"]
+    if value["kind"] == "manifest":
+        require(value["manifestRef"] is None)
+        command = {"schema": "service.command.v2", "request_id": request_id, "operation": MANIFEST,
+            "expected_store": expected, "resource": {"kind": "Case", "id": case_id},
+            "expected_version": current["case"]["version"], "payload": {
+                "expected_activation_id": store["activation_id"], "request_version": current["source_request"]["version"],
+                "case_ref": case_ref, "request_ref": request_ref, "policy_ref": policy_ref, "procedure_origin": origin,
+                "eligibility_generation_sha256": generation,
+            }}
+        original = GuardedCommand.parse(canonical(command).encode())
+        verify_publication(publication_reader, origin, version, command_digest=original.digest, **scope)
+        command_json, command_digest = canonical(original.as_dict()).encode(), original.digest
+    else:
+        require(value["kind"] == "proposal")
+        command_json, command_digest = _proposal_bits(config["proposal"], origin, read=read,
+            service_client=client, service_evidence=service_evidence, planning=planning, eligibility=eligibility,
+            version={**version, "endpoint": config["runtime_endpoint"]}, store=store, subject=subject, case_ref=case_ref,
+            request_ref=request_ref, policy_ref=policy_ref, request_id=request_id, manifest_ref=ref_shape(value["manifestRef"]))
+    require(read("case.handling.inspect", {}) == current, "case_planning_selection_changed")
+    require(load_json(pinned(value["preparation"]), maximum=262144) == config)
+    original = json.loads(command_json)
+    recovery = {"schema": "service.query.v2", "request_id": ZERO_ID, "operation": RECOVER,
+        "expected_store": expected, "resource": original["resource"], "payload": {"command": original}}
+    require(len(command_json) <= MAX_NATIVE_REQUEST and len(canonical(recovery).encode()) <= MAX_NATIVE_REQUEST)
+    compiled = version["compiled"]
+    require(1 <= len(compiled["steps"]) <= 1000)
+    graph = {"schema": "runtime.execution-graph.v1", "roots": compiled["roots"],
+             "topological_order": compiled["topological_order"],
+             "nodes": [{key: step[key] for key in ("step_id", "depends_on")} for step in compiled["steps"]]}
+    return {"commandJson": command_json.decode(), "commandDigest": command_digest, "runtimeGraph": graph}
+
+
+if __name__ == "__main__":
+    try:
+        raw = sys.stdin.buffer.read(MAX_INPUT + 1)
+        require(len(raw) <= MAX_INPUT)
+        value = json.loads(raw)
+        result = prepare(value) if value.get("mode") == "prepare" else service_dispatch(value)
+        print(json.dumps({"result": result}, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
+    except PlanningPipeError as error:
+        print(json.dumps({"error": str(error)}, separators=(",", ":")))
+    except ImportError:
+        print('{"error":"case_planning_not_qualified"}')
+    except Exception:
+        print('{"error":"case_planning_result_unavailable"}')

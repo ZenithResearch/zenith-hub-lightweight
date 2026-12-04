@@ -890,17 +890,28 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "b9f5002375551e468f18d14ef5a7c6f6f6ccccc4",
+    "commit": "90df08eb5e4070e5b22731d41cb6b5e6fe37d92b",
     "files": [
       {
         "path": "src/vendor/zenith-ui/Procedures/ProcedureTypes.ts",
         "upstream_path": "src/Procedures/ProcedureTypes.ts",
-        "sha256": "4f7248860004a4453b99d11e05697daa27e4561120a7f45e114519c86dad25c1"
+        "sha256": "2b1c7333493fc6f3d667646714136235b6ed8129c300624d40d34a5e2a196335"
       },
       {
         "path": "src/vendor/zenith-ui/Procedures/ProcedureWorkspace.tsx",
         "upstream_path": "src/Procedures/ProcedureWorkspace.tsx",
-        "sha256": "d9a5308820ad73e9490bca837ab31eb1bdf2822a5921b49e82da673a9a56ddad"
+        "sha256": "c2a5d0f09f30d49509df594204b9c7ebde1ac76f3b6d6ffc04cc6d16eb800fd1"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "b1315b734688f6d44b986075050d2afe09cb74ea",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/Cases/CaseProcedurePlanning.tsx",
+        "upstream_path": "src/Cases/CaseProcedurePlanning.tsx",
+        "sha256": "cc8496c5014c8766d2eeaaa236a15871e3e46246bb564e7d7f83870e491557d4"
       }
     ]
   }

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Review SOP executable evidence and save an inert Case proposal — keep proof preparation, proposal recording and release separate.
+- Read owner publications and compare exact SOP revisions — see executable eligibility and preview retained text from source history.
 - Use Procedure v2 in the SOP library — show retained titles, revise imported originals, and recover scoped pending commands after reload.
 - Edit common SOP input and outcome schema fields directly — keep full schema editing available in Advanced JSON.
 - Add the reviewed Procedures workspace, exact revision history and original-file download — author or import SOP source and carry the retained publication selection into existing Case proposal review.

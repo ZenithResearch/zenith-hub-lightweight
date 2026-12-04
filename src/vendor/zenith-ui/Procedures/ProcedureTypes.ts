@@ -86,6 +86,24 @@ export type ProcedureReview = {
   attachments: { kind: string; name: string; media_type: string; byte_length: number; sha256: string }[];
 };
 
+export type ProcedureRuntimePin = { process_id: string; process_version: string; compilation_hash: string };
+
+export type ProcedurePublicationSummary = {
+  bindingRef: ProcedureFileRef;
+  pin: ProcedureRuntimePin;
+  manifest: { content_hash: string; media_type: string; byte_length: number };
+  publishedAtMs: number;
+};
+
+export type ProcedurePublicationEligibility = {
+  state: "eligible" | "source_superseded" | "selection_unavailable" | "selection_mismatch";
+  observedAtMs: number;
+};
+
+export type ProcedureTextPreview = { artifact: ProcedureFileRef; text: string; truncated: boolean };
+
+export type ProcedureSourceComparison = { selected: ProcedureSource; catalogHead: ProcedureSource };
+
 export type ProcedurePublication = {
   sourceRef: ProcedureFileRef;
   publicationRef: ProcedureFileRef;

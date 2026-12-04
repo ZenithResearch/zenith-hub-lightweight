@@ -1,0 +1,58 @@
+# Reviewed Case planning
+
+An explicitly configured Case Plan pairing connects one authorized Hub Case
+source and Case to one exact Runtime publication. This slice uses one owner
+selection and exposes no endpoint, authority material or raw executable data
+to the browser. SOP browsing, Requests and the existing release and
+replacement connections remain independent.
+
+The browser uses POST /api/cases/planning with a Case source key and Case ID.
+Inspection and manifest discovery are reads. **Verify executable evidence**
+prepares a review. Explicit Apply retains the Case-scoped manifest observation
+in Service. The proposal review uses an exact observation and an owner-authored
+handling template. It shows the whole handling graph and explicit executable
+support pairs. Apply is an inert proposal write.
+
+## Private composition
+
+The active Hub setup root holds the private case-readers/case-planning-bindings.json
+file. It uses schema zenith.hub-case-planning-bindings.v1 and a bounded bindings
+array. Each row needs the full Case read scope, Case ID, current activation,
+native subject, bounded expiry, numeric-loopback Service endpoint, the pinned
+Python bridge digest, and separately pinned preparation and issuer choices.
+The issuer uses castalia.wallet-service-command.service-case-planning.v2. Its
+grants enumerate the exact Case manifest list and reviewed mutations, plus
+independently scoped command.result.get and the corresponding embedded
+operation. The manifest list proof binds the selected Service activation, and
+Hub checks the same activation in the result. The Hub SDK environment must
+contain qualified Service, Runtime and Frank packages to expose the proposal
+path. The reviewed manifest action can work without Frank.
+
+The preparation file has schema zenith.hub-reviewed-case-plan-preparation.v1
+and includes the exact case_ref, procedure_origin, runtime_endpoint, a
+query-only service_reader, and the Service reviewed configuration descriptors
+publication_reader and planning_reader. The proposal value is null until the
+owner admits the exact authored_template_ref, a query-only runtime_reader
+and the pinned runtime_publication and manifest_bytes descriptors. The
+reviewed Runtime configuration must match the selected source, manifest,
+installed Frank code and trusted adapters. The exact publication verifies
+the original manifest bytes.
+
+The owner-authored template is a Case-scoped Service source Artifact of kind
+original. Its body schema is zenith.hub-case-planning-template.v1 and its
+closed fields handling, runtime_inputs and runtime_support are authored
+explicitly. Frank reads and validates this evidence using its reviewed
+proposal assembler. A template requiring additional role-admission or custom
+instance-schema proof needs separate qualified composition.
+
+## Result recovery
+
+The application journal retains the exact canonical Service command before
+issuing its first proof. The view and pending command are scoped to the
+current Hub viewer and Case authority generation. Concurrent Apply attempts
+share the original review. Recover issues only a fresh command.result.get
+query around the original bytes. An authenticated absence leaves a distinct
+same-ID Retry action that rechecks current Case evidence and write authority.
+A returned receipt with a different Case or a release, replacement, review,
+decision or plan commitment is rejected. A successful proposal leaves the
+Case open.

@@ -2,13 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ProcedureWorkspace } from "@/vendor/zenith-ui/Procedures/ProcedureWorkspace";
 import type {
-  ProcedureAuthor, ProcedureFileRef, ProcedureJSON, ProcedurePendingCommand, ProcedurePublication, ProcedureReceipt, ProcedureReview,
-  ProcedureSource, ProcedureSourceSummary,
+  ProcedureAuthor, ProcedureFileRef, ProcedureJSON, ProcedurePendingCommand, ProcedurePublication, ProcedurePublicationEligibility,
+  ProcedurePublicationSummary, ProcedureReceipt, ProcedureReview, ProcedureSource, ProcedureSourceComparison,
+  ProcedureSourceSummary, ProcedureTextPreview,
 } from "@/vendor/zenith-ui/Procedures/ProcedureTypes";
 import {
   authorInputs, finishProcedure, matchesRef, parseCatalog, parsePublication, parseSource, procedureScope, publicationInputs,
-  PROCEDURE_PENDING_STORAGE_KEY, ProcedureOwnerChanged, ProcedureReviewExpired, readPendingProcedureCommands, readProcedure, readProcedureAccess, readRetainedFile, readSourceHistory,
-  reviewProcedure, storePendingProcedureCommands, supportsProcedureV2, type ProcedureAccess,
+  PROCEDURE_PENDING_STORAGE_KEY, ProcedureOwnerChanged, ProcedurePermissionDenied, ProcedureReviewExpired,
+  readPendingProcedureCommands, readProcedure, readProcedureAccess, readPublicationEligibility, readPublicationPage,
+  readRetainedFile, readRetainedTextPreview, readSelectedPublication, readSourceHistory, reviewProcedure,
+  storePendingProcedureCommands, supportsProcedureV2, type ProcedureAccess,
 } from "./procedure-client";
 
 function savedPending(owner: ProcedureAccess | null, clearMismatch = false) {
@@ -20,6 +23,24 @@ function writePending(owner: ProcedureAccess | null, commands: ProcedurePendingC
   if (!owner?.recoveryScope) return;
   try { storePendingProcedureCommands(window.localStorage, owner, commands); }
   catch { /* The owner journal still persists the exact request. */ }
+}
+
+type PublicationPage = {
+  rows: ProcedurePublicationSummary[];
+  nextCursor: string | null;
+  unavailable?: boolean;
+};
+
+async function exactSource(owner: ProcedureAccess, summary: ProcedureSourceSummary, signal: AbortSignal) {
+  const data = await readProcedure(owner, "procedure.source.get", {
+    procedure_id: summary.procedure_id, source_ref: summary.source_ref,
+  }, signal);
+  return parseSource(data, summary, owner);
+}
+
+async function stillAdmitted(error: unknown, owner: ProcedureAccess, source: ProcedureSource, signal: AbortSignal) {
+  if (error instanceof ProcedurePermissionDenied) await exactSource(owner, source, signal);
+  else if (error instanceof ProcedureOwnerChanged) throw error;
 }
 
 export function ProcedurePage() {
@@ -34,10 +55,24 @@ export function ProcedurePage() {
   const [review, setReview] = useState<ProcedureReview | null>(null);
   const [receipt, setReceipt] = useState<ProcedureReceipt | null>(null);
   const [publication, setPublication] = useState<ProcedurePublication | null>(null);
+  const [publicationPage, setPublicationPage] = useState<PublicationPage | null>(null);
+  const [eligibility, setEligibility] = useState<ProcedurePublicationEligibility | null>(null);
+  const [eligibilityUnavailable, setEligibilityUnavailable] = useState(false);
+  const [preview, setPreview] = useState<ProcedureTextPreview | null>(null);
+  const [comparison, setComparison] = useState<ProcedureSourceComparison | null>(null);
   const [recoveryId, setRecoveryId] = useState("");
   const [pending, setPending] = useState<ProcedurePendingCommand[]>([]);
   const active = useRef<AbortController | null>(null);
   const admittedAccess = useRef<ProcedureAccess | null>(null);
+
+  const clearSourceViews = useCallback(() => {
+    setPublication(null);
+    setPublicationPage(null);
+    setEligibility(null);
+    setEligibilityUnavailable(false);
+    setPreview(null);
+    setComparison(null);
+  }, []);
 
   const clearOwnerData = useCallback(() => {
     setCatalog(null);
@@ -45,12 +80,12 @@ export function ProcedurePage() {
     setSource(null);
     setSourceWritable(false);
     setHistory(null);
-    setPublication(null);
+    clearSourceViews();
     setReview(null);
     setReceipt(null);
     setPending([]);
     setRecoveryId("");
-  }, []);
+  }, [clearSourceViews]);
 
   function currentPending(owner: ProcedureAccess) {
     return [...new Map([...pending, ...savedPending(owner)].map(command => [command.id, command])).values()];
@@ -130,6 +165,7 @@ export function ProcedurePage() {
       setCatalog(current => next && current
         ? [...new Map([...current, ...page.rows].map(row => [row.procedure_id, row])).values()] : page.rows);
       const refreshed = page.rows.find(row => row.procedure_id === source?.procedure_id);
+      if (!next) setComparison(null);
       if (refreshed && source) {
         if (!matchesRef(refreshed.source_ref, source.source_ref)) setSourceWritable(false);
         else setSource({ ...source, displayMetadata: refreshed.displayMetadata, recordedAtMs: refreshed.recordedAtMs });
@@ -144,12 +180,9 @@ export function ProcedurePage() {
     void run(async signal => {
       setSource(null);
       setSourceWritable(false);
-      setPublication(null);
+      clearSourceViews();
       setHistory(existing => existing?.procedureId === selected.procedure_id ? existing : null);
-      const result = await readProcedure(access, "procedure.source.get", {
-        procedure_id: selected.procedure_id, source_ref: selected.source_ref,
-      }, signal);
-      setSource(parseSource(result, selected, access));
+      setSource(await exactSource(access, selected, signal));
       const head = from === "catalog" ? catalog?.find(row => row.procedure_id === selected.procedure_id)
         : from === "receipt" && !receipt?.recovered && !receipt?.continued ? receipt?.source : null;
       setSourceWritable(Boolean(head && matchesRef(head.source_ref, selected.source_ref)));
@@ -168,9 +201,13 @@ export function ProcedurePage() {
     });
   }
 
+  function hasAttachment(selected: ProcedureSource, file: { name: string; artifact: ProcedureFileRef }) {
+    return [...selected.originals, ...selected.instructions].some(entry =>
+      entry.name === file.name && matchesRef(entry.artifact, file.artifact));
+  }
+
   function downloadAttachment(selected: ProcedureSource, file: { name: string; artifact: ProcedureFileRef }) {
-    if (!access || source !== selected || ![...selected.originals, ...selected.instructions].some(entry =>
-      entry.name === file.name && matchesRef(entry.artifact, file.artifact))) return;
+    if (!access || source !== selected || !hasAttachment(selected, file)) return;
     void run(async signal => {
       const { bytes } = await readRetainedFile(access, selected, file.artifact, signal);
       if (signal.aborted) return;
@@ -222,6 +259,87 @@ export function ProcedurePage() {
     }, signal));
   }
 
+  function loadPublications(selected: ProcedureSource, next: boolean) {
+    if (!access || source !== selected || !supportsProcedureV2(access)) return;
+    const previous = next ? publicationPage : null;
+    if (next && !previous?.nextCursor) return;
+    void run(async signal => {
+      setPublication(null);
+      setEligibility(null);
+      setEligibilityUnavailable(false);
+      try {
+        const page = await readPublicationPage(access, selected, previous?.nextCursor ?? null, signal);
+        const rows = [...(previous?.rows ?? []), ...page.rows];
+        if (new Set(rows.map(row => row.bindingRef.revisionId)).size !== rows.length) {
+          throw Error("The owner repeated a publication in the next page.");
+        }
+        setPublicationPage({ ...page, rows });
+        setMessage("Publication history loaded for the selected source revision.");
+      } catch (error) {
+        await stillAdmitted(error, access, selected, signal);
+        setPublicationPage({ rows: [], nextCursor: null, unavailable: true });
+        setMessage("Publication listing is unavailable for this source and access scope.");
+      }
+    });
+  }
+
+  function openPublication(selected: ProcedureSource, row: ProcedurePublicationSummary) {
+    if (!access || source !== selected || !publicationPage?.rows.includes(row)) return;
+    void run(async signal => {
+      setPublication(null);
+      setEligibility(null);
+      setEligibilityUnavailable(false);
+      try {
+        setPublication(await readSelectedPublication(access, selected, row, signal));
+      } catch (error) {
+        await stillAdmitted(error, access, selected, signal);
+        setMessage("The exact publication could not be read for this source and access scope.");
+        return;
+      }
+      try {
+        setEligibility(await readPublicationEligibility(access, selected, row, signal));
+        setMessage("Publication and current eligibility read from the Procedure owner.");
+      } catch (error) {
+        await stillAdmitted(error, access, selected, signal);
+        setEligibilityUnavailable(true);
+        setMessage("The retained publication was confirmed. Current eligibility is unavailable.");
+      }
+    });
+  }
+
+  function previewAttachment(selected: ProcedureSource, file: { name: string; artifact: ProcedureFileRef }) {
+    if (!access || source !== selected || !hasAttachment(selected, file)) return;
+    void run(async signal => {
+      setPreview(null);
+      try {
+        setPreview(await readRetainedTextPreview(access, selected, file.artifact, signal));
+        setMessage("Verified retained text is available in the file preview.");
+      } catch (error) {
+        await stillAdmitted(error, access, selected, signal);
+        setMessage(error instanceof Error ? error.message : "The owner did not confirm the file preview.");
+      }
+    });
+  }
+
+  const catalogHead = source && catalog?.find(row => row.procedure_id === source.procedure_id
+    && row.source_version > source.source_version);
+
+  function compareSource(selected: ProcedureSource) {
+    if (!access || source !== selected || !catalogHead) return;
+    void run(async signal => {
+      setComparison(null);
+      try {
+        const head = await exactSource(access, catalogHead, signal);
+        const chosen = await exactSource(access, selected, signal);
+        setComparison({ selected: chosen, catalogHead: head });
+        setMessage("Both exact revisions were read from the Procedure owner.");
+      } catch (error) {
+        await stillAdmitted(error, access, selected, signal);
+        setMessage("The selected revision could not be compared with the catalog head.");
+      }
+    });
+  }
+
   function selectPublication(selected: ProcedureSource, text: string, publish: boolean) {
     if (!access || review || source !== selected || publish && !sourceWritable) return;
     void run(async signal => {
@@ -230,6 +348,8 @@ export function ProcedurePage() {
         await prepare(access, "procedure.publish", payload, signal);
       } else {
         const readback = await readProcedure(access, "procedure.publication.get", payload, signal);
+        setEligibility(null);
+        setEligibilityUnavailable(false);
         setPublication(parsePublication(readback, access, payload));
         setMessage("Exact publication read from the Procedure owner.");
       }
@@ -273,9 +393,12 @@ export function ProcedurePage() {
         setSource(null);
         setSourceWritable(false);
         setHistory(null);
-        setPublication(null);
+        clearSourceViews();
       } else if (mode !== "recover") {
         setPublication(null);
+        setPublicationPage(null);
+        setEligibility(null);
+        setEligibilityUnavailable(false);
       }
       setMessage(result.recovered ? "The owner confirmed the original result."
         : result.publication ? "Procedure publication confirmed." : "Procedure source recorded.");
@@ -299,6 +422,10 @@ export function ProcedurePage() {
     busy={busy} message={message} catalog={catalog} hasMore={cursor !== null} source={source} sourceWritable={sourceWritable}
     history={history && { procedureId: history.procedureId, rows: history.rows, hasMore: history.nextCursor !== null }}
     review={review} receipt={receipt} lookupPublication={publication} recoveryId={recoveryId}
+    publications={publicationPage && { ...publicationPage, hasMore: publicationPage.nextCursor !== null }}
+    publicationEligibility={eligibility} eligibilityUnavailable={eligibilityUnavailable} preview={preview}
+    comparison={comparison} canCompare={Boolean(catalogHead)}
+    onLoadPublications={loadPublications} onReadPublication={openPublication} onPreview={previewAttachment} onCompare={compareSource}
     onRefresh={refresh} onCatalog={loadCatalog} onSelect={openSource} onHistory={loadHistory} onDownload={downloadAttachment} onAuthor={author}
     onReconcile={reconcile} onPublication={selectPublication} onApply={id => complete("apply", id)}
     onDiscardReview={() => { setReview(null); setMessage("Local review discarded."); }}

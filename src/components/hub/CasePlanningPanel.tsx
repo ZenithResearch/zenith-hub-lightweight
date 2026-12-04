@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import {useEffect, useRef, useState} from "react";
+import {CaseProcedurePlanning, type PlanningProcedure, type PlanningReview} from "@/vendor/zenith-ui/Cases/CaseProcedurePlanning";
+import type {CasesScope} from "@/vendor/zenith-ui/Cases/CasesTypes";
+import type {RetainedServiceRef} from "@/lib/cases/handling-graph.mjs";
+
+type Readiness = {state: "unavailable"; reason: string} | {
+  state: "available"; procedure: PlanningProcedure; canVerify: boolean; canPrepareProposal: boolean; canListManifests: boolean;
+};
+type Review = PlanningReview & {artifactRef?: RetainedServiceRef; manifestRef?: RetainedServiceRef;
+  runtimeGraph?: {schema: "runtime.execution-graph.v1"; nodes: {step_id: string}[]}};
+type Manifest = {manifestRef: RetainedServiceRef; sourceRevision: number; reviewed: boolean};
+type ManifestPage = {rows: Manifest[]; nextCursor: string | null};
+type Status = {readiness: Readiness; review: Review | null};
+type Operation = "inspect" | "list-manifests" | "prepare-manifest" | "prepare-proposal" | "apply" | "decline" | "recover" | "retry";
+
+class PlanningFailure extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+const id = (ref: RetainedServiceRef) => ref.sha256;
+const errorMessage = (code: string) => ({
+  case_planning_not_configured: "This Case has no reviewed SOP and executable pairing.",
+  case_planning_not_qualified: "The selected SOP, executable, or authored handling material needs current owner approval.",
+  case_planning_authority_changed: "Case planning access changed. Reopen the Case after checking its owner settings.",
+  case_planning_selection_changed: "The Case or selected SOP evidence changed. Refresh before preparing a new review.",
+  case_planning_original_absent: "The owner confirmed no result for the original command.",
+} as Record<string, string>)[code] || "The selected Case owner did not confirm this planning action.";
+
+export function CasePlanningPanel({scope, caseId, onRecorded, proposalHref}: {
+  scope: CasesScope; caseId: string; onRecorded: () => void; proposalHref: (ref: RetainedServiceRef) => string;
+}) {
+  const source = scope.sourceKey;
+  const active = useRef<AbortController | null>(null);
+  const [readiness, setReadiness] = useState<Readiness | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [manifests, setManifests] = useState<Manifest[]>([]);
+  const [selectedManifest, setSelectedManifest] = useState("");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+
+  async function request<T>(operation: Operation, fields: object, signal: AbortSignal): Promise<T> {
+    const response = await fetch("/api/cases/planning", {
+      method: "POST", headers: {"Content-Type": "application/json"}, cache: "no-store",
+      body: JSON.stringify({operation, source, caseId, ...fields}), signal,
+    });
+    const result = await response.json();
+    if (!response.ok) throw new PlanningFailure(response.status, errorMessage(result?.error));
+    return result;
+  }
+
+  async function loadManifests(signal: AbortSignal, pageCursor: string | null, append: boolean) {
+    const page = await request<ManifestPage>("list-manifests", {cursor: pageCursor}, signal);
+    if (signal.aborted) return;
+    setManifests(prior => [...new Map([...(append ? prior : []), ...page.rows].map(value => [id(value.manifestRef), value])).values()]);
+    setCursor(page.nextCursor);
+    if (!append) setSelectedManifest(page.rows.length === 1 && !page.nextCursor ? id(page.rows[0].manifestRef) : "");
+  }
+
+  useEffect(() => {
+    const life = new AbortController();
+    active.current = life;
+    void (async () => {
+      try {
+        const status = await request<Status>("inspect", {}, life.signal);
+        if (life.signal.aborted) return;
+        setReadiness(status.readiness);
+        setReview(status.review);
+        if (status.readiness.state === "available" && status.readiness.canListManifests) await loadManifests(life.signal, null, false);
+      } catch (failure) {
+        if (!life.signal.aborted) setError(failure instanceof Error ? failure.message : errorMessage(""));
+      } finally {
+        if (active.current === life) {active.current = null; setBusy(false);}
+      }
+    })();
+    return () => {active.current?.abort(); active.current = null;};
+    // The parent keys this panel to the exact admitted Case scope.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, caseId]);
+
+  function perform(task: (signal: AbortSignal) => Promise<void>) {
+    if (active.current) return;
+    const life = new AbortController();
+    active.current = life;
+    setBusy(true);
+    setError("");
+    void task(life.signal).catch(failure => {
+      if (life.signal.aborted) return;
+      if (failure instanceof PlanningFailure && [401, 403].includes(failure.status)) {
+        setReadiness(null); setReview(null); setManifests([]); setSelectedManifest("");
+      }
+      setError(failure instanceof Error ? failure.message : errorMessage(""));
+    }).finally(() => {if (active.current === life) {active.current = null; setBusy(false);}});
+  }
+
+  function prepare(kind: Review["kind"]) {
+    const manifest = manifests.find(row => id(row.manifestRef) === selectedManifest);
+    if (kind === "proposal" && !manifest) return;
+    perform(async signal => {
+      const value = await request<Review>(kind === "manifest" ? "prepare-manifest" : "prepare-proposal",
+        kind === "proposal" ? {manifestRef: manifest!.manifestRef} : {}, signal);
+      if (!signal.aborted) setReview(value);
+    });
+  }
+
+  function act(operation: "apply" | "decline" | "recover" | "retry", reviewId: string) {
+    perform(async signal => {
+      let value: Review;
+      try {value = await request<Review>(operation, {reviewId}, signal);}
+      catch (failure) {
+        // A lost response may follow admission. Re-read the retained operation
+        // status without automatically reissuing or retrying the command.
+        if (!signal.aborted && (operation === "apply" || operation === "retry")
+          && !(failure instanceof PlanningFailure && [401, 403].includes(failure.status))) {
+          const state = await request<Status>("inspect", {}, signal);
+          if (!signal.aborted) setReview(state.review);
+        }
+        throw failure;
+      }
+      if (signal.aborted) return;
+      setReview(value);
+      if (value.state === "complete" && value.kind === "manifest") await loadManifests(signal, null, false);
+      if (!signal.aborted && value.state === "complete" && value.kind === "proposal") onRecorded();
+    });
+  }
+
+  const available = readiness?.state === "available" ? readiness : null;
+  const view = review && {...review, ...(review.runtimeGraph ? {executableSteps: review.runtimeGraph.nodes.map(step => ({id:step.step_id}))} : {}),
+    ...(review.manifestRef ? {manifestLabel: review.manifestRef.canonical_id} : {}),
+    ...(review.kind === "proposal" && review.artifactRef ? {resultHref: proposalHref(review.artifactRef)} : {})};
+  return <CaseProcedurePlanning procedure={available?.procedure || null} busy={busy} error={error}
+    message={readiness?.state === "unavailable" ? errorMessage(readiness.reason) : readiness ? "" : busy ? "Checking Case planning access…" : ""}
+    manifests={manifests.map(row => ({key: id(row.manifestRef), label: `Version evidence · revision ${row.sourceRevision}`}))}
+    selectedManifest={selectedManifest} review={view} canVerify={Boolean(available?.canVerify)} canPrepare={Boolean(available?.canPrepareProposal)}
+    onManifest={setSelectedManifest} onPrepare={prepare} onReview={act}
+    onNextManifests={cursor ? () => perform(signal => loadManifests(signal, cursor, true)) : undefined}
+    sourceLink={<Link href="/workspace/procedures">Browse SOPs</Link>}/>;
+}

@@ -1,7 +1,8 @@
 import type {
   ProcedureAttachmentDraft, ProcedureAuthor, ProcedureDisplayMetadata, ProcedureFileRef, ProcedureInstruction, ProcedureJSON,
   ProcedurePendingCommand,
-  ProcedureOrigin, ProcedurePublication, ProcedureReceipt, ProcedureReview, ProcedureSource,
+  ProcedureOrigin, ProcedurePublication, ProcedurePublicationEligibility, ProcedurePublicationSummary, ProcedureReceipt,
+  ProcedureReview, ProcedureRuntimePin, ProcedureSource, ProcedureTextPreview,
   ProcedureSourceSummary, ProcedureStore, ProcedureWriteOperation,
 } from "@/vendor/zenith-ui/Procedures/ProcedureTypes";
 
@@ -24,7 +25,7 @@ const hasPattern = (value: unknown, pattern: RegExp): value is string =>
   typeof value === "string" && pattern.test(value) && value === value.trim();
 
 type ReadOperation = "procedure.source.catalog" | "procedure.source.get" | "procedure.source.history"
-  | "procedure.file.get" | "procedure.publication.get";
+  | "procedure.file.get" | "procedure.publication.get" | "procedure.publication.list" | "procedure.publication.eligibility";
 type Operation = ReadOperation | ProcedureWriteOperation;
 type WireVersion = 1 | 2;
 export type ProcedureAccess = { csrf: string; namespace: string; store: ProcedureStore; maxBytes: number;
@@ -32,6 +33,7 @@ export type ProcedureAccess = { csrf: string; namespace: string; store: Procedur
 export const PROCEDURE_PENDING_STORAGE_KEY = "zenith.sop.pending.v1";
 const MAX_PENDING_BYTES = 24 * 1024;
 export class ProcedureOwnerChanged extends Error {}
+export class ProcedurePermissionDenied extends ProcedureOwnerChanged {}
 export class ProcedureRetryAvailable extends Error {}
 export class ProcedureReviewExpired extends Error {}
 
@@ -229,7 +231,8 @@ export function parsePublication(value: unknown, access: ProcedureAccess, expect
 
 async function responseJSON(response: Response) {
   if (!response.ok) {
-    if ([401, 403].includes(response.status)) throw new ProcedureOwnerChanged("The Procedure owner denied this action. Refresh status before continuing.");
+    if (response.status === 401) throw new ProcedureOwnerChanged("Procedure owner authentication changed. Refresh status before continuing.");
+    if (response.status === 403) throw new ProcedurePermissionDenied("The Procedure owner denied this action. Refresh status before continuing.");
     const rejection: unknown = await response.json().catch(() => null);
     const code = rejection && typeof rejection === "object" && "error" in rejection ? rejection.error : null;
     if (code === "procedure_original_result_absent") throw Error("The owner has no committed result visible for this action. It may still be pending.");
@@ -300,6 +303,65 @@ export function parseCatalog(value: unknown, wire: WireVersion = 1) {
   const page = parseSourcePage(value, wire);
   requireValue(new Set(page.rows.map(row => row.procedure_id)).size === page.rows.length);
   return page;
+}
+
+function matchesPin(a: ProcedureRuntimePin, b: ProcedureRuntimePin) {
+  return a.process_id === b.process_id && a.process_version === b.process_version && a.compilation_hash === b.compilation_hash;
+}
+
+function sourceSelection(source: ProcedureSourceSummary) {
+  return { procedure_id: source.procedure_id, source_ref: source.source_ref };
+}
+
+export async function readPublicationPage(access: ProcedureAccess, source: ProcedureSourceSummary, cursor: string | null, signal?: AbortSignal) {
+  const value = object(await readProcedure(access, "procedure.publication.list", {
+    ...sourceSelection(source), cursor, limit: 20,
+  }, signal, 2));
+  requireValue(sameKeys(value, ["procedure_id", "source_ref", "next_cursor", "rows"])
+    && value.procedure_id === source.procedure_id && matchesRef(sourceReference(value.source_ref), source.source_ref)
+    && Array.isArray(value.rows) && value.rows.length <= 20
+    && (value.next_cursor === null || hasPattern(value.next_cursor, /^[A-Za-z0-9_-]{1,2048}$/)
+      && value.next_cursor !== cursor && value.rows.length > 0), "Publication listing did not match this exact source revision.");
+  const rows: ProcedurePublicationSummary[] = value.rows.map(item => {
+    const row = object(item);
+    requireValue(sameKeys(row, ["binding_ref", "pin", "manifest", "published_at_ms"])
+      && validInteger(row.published_at_ms, 1, 8_640_000_000_000_000));
+    return { bindingRef: sourceReference(row.binding_ref), pin: pin(row.pin),
+      manifest: artifact(row.manifest), publishedAtMs: row.published_at_ms };
+  });
+  requireValue(new Set(rows.map(row => row.bindingRef.revisionId)).size === rows.length
+    && new Set(rows.map(row => row.pin.process_version)).size === rows.length);
+  return { rows, nextCursor: value.next_cursor };
+}
+
+export async function readSelectedPublication(access: ProcedureAccess, source: ProcedureSourceSummary,
+  selected: ProcedurePublicationSummary, signal?: AbortSignal) {
+  const request = { ...sourceSelection(source), pin: selected.pin };
+  const response = await readProcedure(access, "procedure.publication.get", request, signal);
+  const publication = parsePublication(response, access, request);
+  const binding = object(object(response).binding);
+  const manifest = artifact(binding.manifest);
+  requireValue(matchesRef(publication.publicationRef, selected.bindingRef) && binding.published_at_ms === selected.publishedAtMs
+    && manifest.content_hash === selected.manifest.content_hash && manifest.media_type === selected.manifest.media_type
+    && manifest.byte_length === selected.manifest.byte_length,
+  "The owner did not confirm the selected publication.");
+  return publication;
+}
+
+export async function readPublicationEligibility(access: ProcedureAccess, source: ProcedureSourceSummary,
+  selected: ProcedurePublicationSummary, signal?: AbortSignal): Promise<ProcedurePublicationEligibility> {
+  const data = object(await readProcedure(access, "procedure.publication.eligibility", {
+    ...sourceSelection(source), pin: selected.pin, binding_ref: selected.bindingRef,
+  }, signal, 2));
+  const state = data.eligibility;
+  requireValue(sameKeys(data, ["procedure_id", "source_ref", "pin", "binding_ref", "eligibility", "selection_digest", "observed_at_ms"])
+    && data.procedure_id === source.procedure_id && matchesRef(sourceReference(data.source_ref), source.source_ref)
+    && matchesRef(sourceReference(data.binding_ref), selected.bindingRef) && matchesPin(pin(data.pin), selected.pin)
+    && (state === "eligible" || state === "source_superseded" || state === "selection_unavailable" || state === "selection_mismatch")
+    && (state === "eligible" || state === "selection_mismatch" ? hasPattern(data.selection_digest, SHA256) : data.selection_digest === null)
+    && validInteger(data.observed_at_ms, 1, 8_640_000_000_000_000),
+  "The owner did not confirm eligibility for the selected publication.");
+  return { state, observedAtMs: data.observed_at_ms };
 }
 
 export async function readSourceHistory(
@@ -421,6 +483,20 @@ export async function readRetainedFile(
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   requireValue(Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("") === file.sha256, mismatch);
   return { bytes, encoded };
+}
+
+export async function readRetainedTextPreview(access: ProcedureAccess, source: ProcedureSourceSummary, file: ProcedureFileRef,
+  signal?: AbortSignal): Promise<ProcedureTextPreview> {
+  requireValue(["text/plain", "text/markdown", "application/markdown"].includes(file.mediaType), "This file is available to download.");
+  const { bytes } = await readRetainedFile(access, source, file, signal);
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw Error("This file has no UTF-8 text preview. Download the original to inspect it.");
+  }
+  const limit = 64 * 1024;
+  return { artifact: file, text: text.slice(0, limit).replace(/[\uD800-\uDBFF]$/, ""), truncated: text.length > limit };
 }
 
 async function retainedInstructions(access: ProcedureAccess, source: ProcedureSource, signal?: AbortSignal) {

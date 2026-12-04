@@ -1,0 +1,260 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual as equal } from 'node:util';
+import { caseViewScope } from './view-cache.mjs';
+import { stableJSON } from '../objects/bundle.mjs';
+
+export const reviewedPlanning = Object.freeze({
+  manifest: 'case.plan.manifest.prepare-reviewed',
+  proposal: 'case.plan.generated-proposal.publish-reviewed',
+});
+export const nativePlanningLimit = 65_536;
+const manifestSchema = 'urn:service-management:source-evidence:v1';
+const handlingSchema = 'urn:service-management:case-handling-plan:v1';
+const schema = 'zenith.hub-case-planning-review.v1';
+const commandSchema = 'service.command.v2';
+const phases = new Set(['prepared', 'applying', 'unknown', 'absent', 'complete', 'declined']);
+const pending = state => ['applying', 'unknown', 'absent'].includes(state);
+const hash = text => createHash('sha256').update(text).digest('hex');
+const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/.test(value);
+const runtimeId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value);
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+const document = (read, key) => read.state.documents.find(entry => entry.key === key)?.value;
+const fail = (code, status = 409) => { throw Object.assign(Error(code), { code, status }); };
+const closed = (value, keys) => value && typeof value === 'object' && !Array.isArray(value)
+  && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+
+export const planningCommandDigest = commandJson => hash(commandSchema + '\0' + commandJson);
+export const logicalStore = scope => ({ store_id: scope.storeId, dataset_epoch: scope.datasetEpoch });
+
+/** Preserve the SDK's original canonical number/string bytes in the nested recovery command. */
+export function planningRecoveryJson(commandJson, requestId) {
+  const command = JSON.parse(commandJson);
+  return '{"expected_store":' + stableJSON(command.expected_store)
+    + ',"operation":"command.result.get","payload":{"command":' + commandJson + '}'
+    + ',"request_id":' + JSON.stringify(requestId) + ',"resource":' + stableJSON(command.resource)
+    + ',"schema":"service.query.v2"}';
+}
+
+function commandAt(row, selection) {
+  if (row?.schema !== schema || !phases.has(row.state) || !uuid(row.reviewId)
+    || !Object.hasOwn(reviewedPlanning, row.kind) || !id(row.subject) || !uuid(row.activationId)
+    || !digest(row.bindingDigest) || typeof row.commandJson !== 'string'
+    || planningCommandDigest(row.commandJson) !== row.commandDigest || !equal(row.selection, selection)) {
+    fail('case_planning_review_changed');
+  }
+  const command = JSON.parse(row.commandJson);
+  if (command.schema !== commandSchema || command.operation !== reviewedPlanning[row.kind] || !uuid(command.request_id)
+    || !equal(command.expected_store, logicalStore(selection.scope))
+    || !equal(command.resource, { kind: 'Case', id: selection.caseId })
+    || command.payload?.expected_activation_id !== row.activationId
+    || Buffer.byteLength(planningRecoveryJson(row.commandJson, '00000000-0000-0000-0000-000000000000')) > nativePlanningLimit) {
+    fail('case_planning_review_changed');
+  }
+  return command;
+}
+
+function references(command, kind) {
+  return kind === 'manifest'
+    ? { caseRef: command.payload.case_ref, requestRef: command.payload.request_ref }
+    : { caseRef: command.payload.content?.case_ref, requestRef: command.payload.content?.request_ref };
+}
+
+function runtimeGraph(value) {
+  if (value === null || value === undefined) return null;
+  const identifiers = values => Array.isArray(values) && values.length <= 1000 && values.every(runtimeId);
+  if (!closed(value, ['schema', 'nodes', 'roots', 'topological_order']) || value.schema !== 'runtime.execution-graph.v1'
+    || !Array.isArray(value.nodes) || !value.nodes.length || value.nodes.length > 1000
+    || !value.nodes.every(node => closed(node, ['step_id', 'depends_on']) && runtimeId(node.step_id) && identifiers(node.depends_on))
+    || !identifiers(value.roots) || !identifiers(value.topological_order)) fail('case_planning_result_unavailable');
+  return value;
+}
+
+function qualifyReceipt(result, row, command) {
+  const { caseRef, requestRef } = references(command, row.kind);
+  const artifact = result?.artifact_ref;
+  if (result?.schema !== 'service.result.v2' || result.operation !== command.operation
+    || result.request_id !== command.request_id || result.authority?.subject !== row.subject
+    || result.authority?.mode !== 'verified_call' || !equal(result.store, { ...command.expected_store, activation_id: row.activationId })
+    || result.case?.id !== row.selection.caseId || result.case?.state !== 'open'
+    || result.case?.version !== command.expected_version || result.case?.current_plan_revision_id !== null
+    || result.case?.service_request_id !== requestRef?.canonical_id || result.source_request?.id !== requestRef?.canonical_id
+    || result.source_request?.version !== command.payload.request_version || !equal(result.case_ref, caseRef)
+    || !equal(result.source_request_ref, requestRef) || !digest(artifact?.sha256)
+    || artifact.schema_id !== (row.kind === 'manifest' ? manifestSchema : handlingSchema)
+    || artifact.store_id !== command.expected_store.store_id || artifact.dataset_epoch !== command.expected_store.dataset_epoch
+    || ['release', 'replacement_intent', 'plan_ref', 'review_ref', 'decision_ref', 'supersession_ref']
+      .some(key => result[key] !== null)) {
+    fail('case_planning_result_unavailable');
+  }
+  return { artifactRef: artifact };
+}
+
+function project(row, selection) {
+  if (!row) return null;
+  const command = commandAt(row, selection), { reviewId, kind, state, expiresAt } = row;
+  const { procedure_id, source_ref, pin } = command.payload.procedure_origin;
+  const result = { reviewId, kind, state, expiresAt, original: { requestId: command.request_id, commandDigest: row.commandDigest },
+    procedure: { procedureId: procedure_id, sourceRef: source_ref, pin }, ...references(command, kind) };
+  const topology = runtimeGraph(row.runtimeGraph);
+  if (topology) result.runtimeGraph = topology;
+  if (kind === 'proposal') {
+    result.handlingGraph = command.payload.content.handling_graph;
+    result.runtimeSupport = command.payload.runtime_support;
+    result.manifestRef = command.payload.content.runtime.manifest_ref;
+  }
+  if (state === 'complete') result.artifactRef = row.receipt.artifactRef;
+  return result;
+}
+
+export function createCasePlanningController({ repo, readScope, port, clock = Date.now, nextId = randomUUID }) {
+  function keyFor(selection) {
+    return 'cases:planning:' + hash(stableJSON([caseViewScope(selection.scope), selection.caseId]));
+  }
+
+  async function select(action) {
+    if (typeof action.source !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(action.source) || !id(action.caseId)) {
+      fail('invalid_case_planning', 400);
+    }
+    return { scope: (await readScope(action.source)).scope, caseId: action.caseId };
+  }
+
+  function getRow(read, key, selection, reviewId) {
+    const row = document(read, key + ':' + reviewId);
+    if (row?.reviewId !== reviewId) fail('case_planning_review_changed');
+    commandAt(row, selection);
+    return row;
+  }
+
+  async function record(key, row, result) {
+    const receipt = qualifyReceipt(result, row, commandAt(row, row.selection));
+    return repo.update((read, write) => {
+      const old = getRow(read, key, row.selection, row.reviewId);
+      if (old.commandDigest !== row.commandDigest || !(pending(old.state) || old.state === 'complete')) {
+        fail('case_planning_review_changed');
+      }
+      if (old.state === 'complete') {
+        if (!equal(old.receipt, receipt)) fail('case_planning_result_unavailable');
+        return project(old, row.selection);
+      }
+      const next = { ...old, state: 'complete', receipt };
+      write.document(key + ':' + row.reviewId, 'application', next);
+      return project(next, row.selection);
+    });
+  }
+
+  async function markUncertain(key, row, state) {
+    return repo.update((read, write) => {
+      const old = getRow(read, key, row.selection, row.reviewId);
+      if (old.commandDigest !== row.commandDigest) fail('case_planning_review_changed');
+      if (!pending(old.state) || old.attempt !== row.attempt || old.state === state) return project(old, row.selection);
+      const next = { ...old, state };
+      write.document(key + ':' + row.reviewId, 'application', next);
+      return project(next, row.selection);
+    });
+  }
+
+  async function prepare(selection, action, key) {
+    const kind = action.operation === 'prepare-manifest' ? 'manifest' : 'proposal';
+    const manifestRef = action.manifestRef ?? null;
+    if (kind === 'proposal' && (!manifestRef || typeof manifestRef !== 'object' || Array.isArray(manifestRef))) {
+      fail('invalid_case_planning', 400);
+    }
+    const read = await repo.read(), current = document(read, key);
+    const previous = current ? getRow(read, key, selection, current.reviewId) : null;
+    if (previous && pending(previous.state)) fail('case_planning_recovery_required');
+    if (previous?.state === 'prepared' && previous.expiresAt > clock()) {
+      if (previous.kind !== kind || !equal(previous.manifestRef, manifestRef)) fail('case_planning_review_pending');
+      await port.admit(selection, previous, 'prepare');
+      return project(previous, selection);
+    }
+    const requestId = nextId();
+    const sealed = await port.prepare(selection, { kind, requestId, manifestRef });
+    const row = { schema, selection, kind, manifestRef, reviewId: nextId(), state: 'prepared', attempt: 0,
+      commandJson: sealed.commandJson, commandDigest: sealed.commandDigest, activationId: sealed.activationId,
+      subject: sealed.subject, bindingDigest: sealed.bindingDigest, expiresAt: Math.min(sealed.expiresAt, clock() + 300_000),
+      runtimeGraph: runtimeGraph(sealed.runtimeGraph) };
+    const command = commandAt(row, selection);
+    if (command.request_id !== requestId || !Number.isSafeInteger(row.expiresAt) || row.expiresAt <= clock()
+      || kind === 'proposal' && !equal(command.payload.content?.runtime?.manifest_ref, manifestRef)) {
+      fail('case_planning_review_changed');
+    }
+    return repo.update((inside, write) => {
+      if (!equal(document(inside, key), current)) fail('case_planning_review_pending');
+      write.document(key + ':' + row.reviewId, 'application', row);
+      write.document(key, 'application', { reviewId: row.reviewId });
+      return project(row, selection);
+    });
+  }
+
+  async function write(selection, action, key) {
+    const saved = getRow(await repo.read(), key, selection, action.reviewId);
+    if (action.operation === 'decline') {
+      await port.admit(selection, saved, 'view');
+      return repo.update((read, journal) => {
+        const row = getRow(read, key, selection, saved.reviewId);
+        if (row.state !== 'prepared' || row.commandDigest !== saved.commandDigest) fail('case_planning_review_changed');
+        const next = { ...row, state: 'declined' };
+        journal.document(key + ':' + row.reviewId, 'application', next);
+        return project(next, selection);
+      });
+    }
+    if (action.operation === 'recover') {
+      if (!pending(saved.state) && saved.state !== 'complete') fail('case_planning_recovery_required');
+      await port.admit(selection, saved, 'recover');
+      if (saved.state === 'complete') return project(saved, selection);
+      const response = await port.recover(selection, saved);
+      if (response.status === 'absent') return markUncertain(key, saved, 'absent');
+      if (response.status !== 'committed' || response.commandDigest !== saved.commandDigest) fail('case_planning_result_unavailable');
+      return record(key, saved, response.result);
+    }
+    const expectedState = action.operation === 'retry' ? 'absent' : 'prepared';
+    if (saved.state !== expectedState) {
+      await port.admit(selection, saved, 'view');
+      return project(saved, selection);
+    }
+    await port.admit(selection, saved, action.operation);
+    const reservation = await repo.update((read, journal) => {
+      const row = getRow(read, key, selection, saved.reviewId);
+      if (row.commandDigest !== saved.commandDigest) fail('case_planning_review_changed');
+      if (row.state !== expectedState || row.attempt !== saved.attempt) return { row, send: false };
+      if (action.operation !== 'retry' && row.expiresAt <= clock()) fail('case_planning_review_expired');
+      const next = { ...row, state: 'applying', attempt: row.attempt + 1 };
+      journal.document(key + ':' + row.reviewId, 'application', next);
+      return { row: next, send: true };
+    });
+    if (!reservation.send) return project(reservation.row, selection);
+    try {
+      return await record(key, reservation.row, await port.execute(selection, reservation.row, action.operation));
+    } catch {
+      return markUncertain(key, reservation.row, 'unknown');
+    }
+  }
+
+  return async action => {
+    const op = action?.operation;
+    const fields = { inspect: [], 'list-manifests': ['cursor'], 'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
+      apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'] };
+    if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'caseId', ...fields[op]])
+      || fields[op].includes('reviewId') && !uuid(action.reviewId)) fail('invalid_case_planning', 400);
+    const selection = await select(action), key = keyFor(selection);
+    if (op === 'inspect') {
+      const readiness = await port.inspect(selection);
+      const read = await repo.read(), current = document(read, key);
+      const review = current ? getRow(read, key, selection, current.reviewId) : null;
+      if (review) {
+        try { await port.admit(selection, review, 'view'); }
+        catch { return { readiness, review: null }; }
+      }
+      return { readiness, review: project(review, selection) };
+    }
+    if (op === 'list-manifests') {
+      if (action.cursor !== null && (typeof action.cursor !== 'string' || !action.cursor.length || action.cursor.length > 8192)) {
+        fail('invalid_case_planning', 400);
+      }
+      return port.listManifests(selection, action.cursor);
+    }
+    if (op === 'prepare-manifest' || op === 'prepare-proposal') return prepare(selection, action, key);
+    return write(selection, action, key);
+  };
+}

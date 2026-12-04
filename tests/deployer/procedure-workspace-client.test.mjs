@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   authorInputs, finishProcedure, parseCatalog, parsePublication, publicationInputs, readPendingProcedureCommands,
-  readProcedure, readProcedureAccess, readRetainedFile, readSourceHistory, reviewProcedure, storePendingProcedureCommands,
+  readProcedure, readProcedureAccess, readPublicationEligibility, readPublicationPage, readRetainedFile, readRetainedTextPreview,
+  readSelectedPublication, readSourceHistory, reviewProcedure, storePendingProcedureCommands,
 } from "../../src/components/hub/procedures/procedure-client.ts";
 import { editableSop, emptySopContent, updateSopFields } from "../../src/vendor/zenith-ui/Procedures/SopContent.ts";
 
@@ -293,4 +294,72 @@ test("only scoped opaque pending command selectors persist, surviving a fresh CS
   ]);
   assert.deepEqual(readPendingProcedureCommands(browser, { ...nextAccess, recoveryScope: "e".repeat(64) }, true), []);
   assert.equal(disk.size, 0);
+});
+
+test("publication discovery, exact read and eligibility independently bind the selected source and executable", async t => {
+  const pin = { process_id: "inspect", process_version: "inspect-v1", compilation_hash: "d".repeat(64) };
+  const manifest = { content_hash: "e".repeat(64), media_type: "application/json", byte_length: 503 };
+  const binding = { ...sourceRef, revisionId: "urn:test:publication:1", sha256: "f".repeat(64) };
+  const listed = { procedure_id: row.procedure_id, source_ref: sourceRef, next_cursor: null,
+    rows: [{ binding_ref: binding, pin, manifest, published_at_ms: 1200 }] };
+  const published = { binding_ref: binding, binding: { schema: "procedure.publication.v1", namespace: access.namespace,
+    procedure_id: row.procedure_id, source_ref: sourceRef, pin, manifest, published_at_ms: 1200, manifest_input: "manifest",
+    manifest_schema_ref: { id: "urn:test:schema", sha256: "e".repeat(64) } } };
+  let listedSource = sourceRef;
+  let returnedBinding = binding;
+  let eligibility = "eligible";
+  let generation = "1".repeat(64);
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    assert.equal(body.mode, "read");
+    const { operation, payload } = body;
+    if (operation === "procedure.publication.get") {
+      assert.equal(body.wire_version, undefined);
+      assert.deepEqual(payload, { procedure_id: row.procedure_id, source_ref: sourceRef, pin });
+      return fetched(operation, { ...published, binding_ref: returnedBinding });
+    }
+    assert.equal(body.wire_version, 2);
+    const data = operation === "procedure.publication.list" ? { ...listed, source_ref: listedSource }
+      : { binding_ref: returnedBinding, source_ref: sourceRef, procedure_id: row.procedure_id, pin,
+        observed_at_ms: 1234, eligibility, selection_digest: generation };
+    return Response.json({ schema: "hub.procedure-workspace-result.v1", result: {
+      schema: "procedure.query-result.v2", namespace: access.namespace, store, request_id: reviewId, operation, data,
+    } });
+  });
+  const list = await readPublicationPage(nextAccess, row, null);
+  assert.deepEqual(list.rows, [{ bindingRef: binding, pin, manifest, publishedAtMs: 1200 }]);
+  assert.equal((await readSelectedPublication(nextAccess, row, list.rows[0])).version, "inspect-v1");
+  assert.deepEqual(await readPublicationEligibility(nextAccess, row, list.rows[0]), { state: "eligible", observedAtMs: 1234 });
+  assert.deepEqual(calls.at(-1).payload, { procedure_id: row.procedure_id, source_ref: sourceRef, binding_ref: binding, pin });
+  eligibility = "source_superseded";
+  generation = null;
+  assert.deepEqual(await readPublicationEligibility(nextAccess, row, list.rows[0]), { state: "source_superseded", observedAtMs: 1234 });
+  returnedBinding = { ...binding, sha256: "c".repeat(64) };
+  await assert.rejects(readSelectedPublication(nextAccess, row, list.rows[0]), /did not confirm/);
+  await assert.rejects(readPublicationEligibility(nextAccess, row, list.rows[0]), /did not confirm/);
+  listedSource = { ...sourceRef, sha256: "b".repeat(64) };
+  await assert.rejects(readPublicationPage(nextAccess, row, null), /exact source revision/);
+});
+
+test("retained Markdown preview keeps markup as text and rejects media or digest substitution", async t => {
+  const text = "# Fixture\n<script>opaque</script>\n![image](https://example.invalid/image.png)";
+  const bytes = Buffer.from(text);
+  const markdown = { ...instructionRef, sha256: createHash("sha256").update(bytes).digest("hex"),
+    byteLength: bytes.length, mediaType: "text/markdown" };
+  let altered = false;
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    calls++;
+    assert.deepEqual(JSON.parse(options.body).payload, { procedure_id: row.procedure_id, source_ref: sourceRef, artifact: markdown });
+    return fetched("procedure.file.get", { artifact: markdown,
+      content_base64: (altered ? Buffer.alloc(bytes.length) : bytes).toString("base64") });
+  });
+  assert.deepEqual(await readRetainedTextPreview(access, row, markdown), { artifact: markdown, text, truncated: false });
+  assert.equal(calls, 1);
+  await assert.rejects(readRetainedTextPreview(access, row, { ...markdown, mediaType: "application/pdf" }), /available to download/);
+  assert.equal(calls, 1);
+  altered = true;
+  await assert.rejects(readRetainedTextPreview(access, row, markdown), /did not confirm/);
 });

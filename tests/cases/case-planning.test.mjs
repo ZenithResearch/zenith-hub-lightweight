@@ -1,0 +1,216 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createCasePlanningController, planningCommandDigest, planningRecoveryJson,
+  reviewedPlanning } from '../../src/lib/cases/case-planning-controller.mjs';
+import { createCasePlanningAccess } from '../../src/lib/cases/case-planning-access.mjs';
+import { stableJSON } from '../../src/lib/objects/bundle.mjs';
+
+const store = { store_id: '10000000-0000-4000-8000-000000000001', dataset_epoch: '10000000-0000-4000-8000-000000000002',
+  activation_id: '10000000-0000-4000-8000-000000000003' };
+const scope = { workspaceId: 'workspace', sourceKey: 'runtime-source', storeId: store.store_id,
+  datasetEpoch: store.dataset_epoch, viewerId: 'operator', authorityEpoch: 'source-session' };
+const selector = { source: scope.sourceKey, caseId: 'case-one' };
+const caseRef = { canonical_id: selector.caseId, canonical_version: 2, sha256: '1'.repeat(64) };
+const requestRef = { canonical_id: 'request-one', canonical_version: 4, sha256: '2'.repeat(64) };
+const manifestRef = { schema_id: 'urn:service-management:source-evidence:v1', canonical_id: 'manifest-first',
+  store_id: store.store_id, dataset_epoch: store.dataset_epoch, sha256: '3'.repeat(64) };
+const proposalRef = { ...manifestRef, schema_id: 'urn:service-management:case-handling-plan:v1',
+  canonical_id: 'proposal-first', sha256: '4'.repeat(64) };
+
+function fixture() {
+  const documents = new Map(), effects = [], prepared = [], queries = [];
+  let generation = scope.authorityEpoch, clock = 1000, lose = false, committed = false, badResult = false, allow = true;
+  const repo = {
+    async read() { return { state: { documents: [...documents].map(([key, value]) => ({ key, value: structuredClone(value) })) } }; },
+    async update(work) {
+      const read = { state: { documents: [...documents].map(([key, value]) => ({ key, value })) } };
+      const additions = new Map(), result = work(read, { document(key, owner, value) {
+        assert.equal(owner, 'application'); additions.set(key, structuredClone(value));
+      } });
+      for (const [key, value] of additions) documents.set(key, value);
+      return result;
+    },
+  };
+  const receipt = row => {
+    const command = JSON.parse(row.commandJson), result = {
+      schema: 'service.result.v2', operation: command.operation, request_id: command.request_id,
+      authority: { subject: 'operator', mode: 'verified_call' }, store,
+      case: { id: selector.caseId, state: 'open', version: 2, service_request_id: requestRef.canonical_id,
+        current_plan_revision_id: null },
+      source_request: { id: requestRef.canonical_id, version: 4 }, case_ref: caseRef, source_request_ref: requestRef,
+      artifact_ref: row.kind === 'manifest' ? manifestRef : proposalRef,
+      release: null, replacement_intent: null, plan_ref: null, review_ref: null, decision_ref: null, supersession_ref: null,
+    };
+    if (badResult) result.release = { release_id: 'unexpected' };
+    return result;
+  };
+  const port = {
+    async inspect() { return { state: 'available' }; },
+    async listManifests(selection, cursor) { return { selection, rows: [], nextCursor: cursor }; },
+    async prepare(selection, { kind, requestId, manifestRef: chosen }) {
+      prepared.push(kind);
+      const payload = { expected_activation_id: store.activation_id, request_version: 4,
+        procedure_origin: { procedure_id: 'synthetic', source_ref: { revisionId: 'source:review:v1' }, pin: { process_version: 'v1' } } };
+      if (kind === 'manifest') Object.assign(payload, { case_ref: caseRef, request_ref: requestRef });
+      else Object.assign(payload, { content: { case_ref: caseRef, request_ref: requestRef,
+        handling_graph: { nodes: [{ id: 'authored-review' }], edges: [] }, runtime: { manifest_ref: chosen } },
+        runtime_support: [{ node_id: 'authored-review', step_id: 'execute-review' }] });
+      const commandJson = stableJSON({ schema: 'service.command.v2', request_id: requestId, operation: reviewedPlanning[kind],
+        expected_store: { store_id: store.store_id, dataset_epoch: store.dataset_epoch },
+        resource: { kind: 'Case', id: selection.caseId }, expected_version: 2, payload });
+      return { commandJson, commandDigest: planningCommandDigest(commandJson),
+        activationId: store.activation_id, bindingDigest: 'a'.repeat(64), subject: 'operator', expiresAt: clock + 300000 };
+    },
+    async admit(selection, row, purpose) {
+      if (!allow && purpose !== 'view' && purpose !== 'recover') throw Error('write grant denied');
+      assert.equal(selection.scope.authorityEpoch, generation);
+      assert.equal(row.subject, 'operator');
+    },
+    async execute(selection, row, phase) {
+      effects.push({ row: structuredClone(row), phase });
+      if (lose) throw Error('dispatched but lost response');
+      committed = true;
+      return receipt(row);
+    },
+    async recover(selection, row) {
+      queries.push(row.commandJson);
+      return committed ? { status: 'committed', commandDigest: row.commandDigest, result: receipt(row) } : { status: 'absent' };
+    },
+  };
+  const newController = () => createCasePlanningController({ repo, port,
+    readScope: async () => ({ scope: { ...scope, authorityEpoch: generation } }), clock: () => clock });
+  return { newController, effects, queries, prepared, setGeneration: value => { generation = value; },
+    setClock: value => { clock = value; }, setLose: value => { lose = value; }, setCommitted: value => { committed = value; },
+    setBadResult: value => { badResult = value; }, setAllow: value => { allow = value; } };
+}
+
+test('keeps separately reviewed manifest and proposal inert through committed receipts', async () => {
+  const f = fixture(), controller = f.newController();
+  const manifest = await controller({ ...selector, operation: 'prepare-manifest' });
+  assert.equal(manifest.state, 'prepared');
+  assert.equal(await controller({ ...selector, operation: 'inspect' }).then(value => value.review.reviewId), manifest.reviewId);
+  assert.equal(f.effects.length, 0);
+  const [first, second] = await Promise.all([0, 1].map(() =>
+    controller({ ...selector, operation: 'apply', reviewId: manifest.reviewId })));
+  assert.deepEqual(first.artifactRef, manifestRef);
+  assert.ok(['applying', 'complete'].includes(second.state));
+  assert.equal(f.effects.length, 1);
+  const proposal = await controller({ ...selector, operation: 'prepare-proposal', manifestRef });
+  assert.equal(proposal.kind, 'proposal');
+  assert.deepEqual(proposal.runtimeSupport, [{ node_id: 'authored-review', step_id: 'execute-review' }]);
+  const applied = await controller({ ...selector, operation: 'apply', reviewId: proposal.reviewId });
+  assert.deepEqual(applied.artifactRef, proposalRef);
+  assert.deepEqual(f.prepared, ['manifest', 'proposal']);
+  assert.equal(f.effects.length, 2);
+});
+
+test('restarts, recovers by query only and rejects a competing pending write', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  f.setLose(true);
+  const unknown = await controller({ ...selector, operation: 'apply', reviewId: review.reviewId });
+  assert.equal(unknown.state, 'unknown');
+  const restarted = f.newController();
+  await assert.rejects(restarted({ ...selector, operation: 'prepare-proposal', manifestRef }), /case_planning_recovery_required/);
+  f.setAllow(false);
+  f.setClock(400000);
+  f.setCommitted(true);
+  const recovered = await restarted({ ...selector, operation: 'recover', reviewId: review.reviewId });
+  assert.equal(recovered.state, 'complete');
+  assert.deepEqual(recovered.original, review.original);
+  assert.equal(f.effects.length, 1);
+  assert.equal(f.queries.length, 1);
+});
+
+test('distinguishes authenticated absence and separately retries the original exact bytes', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  f.setLose(true);
+  await controller({ ...selector, operation: 'apply', reviewId: review.reviewId });
+  const absent = await controller({ ...selector, operation: 'recover', reviewId: review.reviewId });
+  assert.equal(absent.state, 'absent');
+  assert.equal(f.effects.length, 1);
+  f.setLose(false);
+  f.setClock(400000);
+  const result = await controller({ ...selector, operation: 'retry', reviewId: review.reviewId });
+  assert.equal(result.state, 'complete');
+  assert.equal(f.effects[1].phase, 'retry');
+  assert.equal(f.effects[1].row.commandJson, f.effects[0].row.commandJson);
+  assert.deepEqual(result.original, review.original);
+});
+
+test('never projects a receipt with effects or leaks a review across an authority epoch', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  f.setBadResult(true);
+  const unknown = await controller({ ...selector, operation: 'apply', reviewId: review.reviewId });
+  assert.equal(unknown.state, 'unknown');
+  assert.equal(Object.hasOwn(unknown, 'artifactRef'), false);
+  f.setGeneration('successor');
+  assert.equal((await controller({ ...selector, operation: 'inspect' })).review, null);
+  await assert.rejects(controller({ ...selector, operation: 'recover', reviewId: review.reviewId }), /case_planning_review_changed/);
+});
+
+test('puts original canonical bytes inside the native recovery query without rounding numbers', () => {
+  const original = '{"expected_store":{"dataset_epoch":"y","store_id":"x"},"payload":{"literal":1.0},"resource":{"id":"c","kind":"Case"}}';
+  const recovery = planningRecoveryJson(original, 'recover-1');
+  assert.ok(recovery.includes('"command":' + original));
+  assert.ok(recovery.includes('"literal":1.0'));
+  assert.equal(JSON.parse(recovery).operation, 'command.result.get');
+});
+
+test('planning access permits scoped recovery without a write or preparation profile', async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'hub-case-planning-port-')));
+  t.after(() => rm(root, { recursive: true }));
+  const dir = path.join(root, 'case-readers');
+  await mkdir(dir, { mode: 0o700 });
+  const pinned = async (name, raw, mode) => {
+    const file = path.join(dir, name);
+    await writeFile(file, raw, { mode });
+    return { file, sha256: createHash('sha256').update(raw).digest('hex') };
+  };
+  const issuer = await pinned('wallet-executable', '#!/bin/sh\nexit 89\n', 0o700);
+  const resource = 'cases/' + selector.caseId;
+  const profile = {
+    schema: 'castalia.wallet-service-command.service-case-planning.v2',
+    application: 'service', store_binding: { application: 'service', subject_id: 'operator' },
+    service_v2: { expected_store: store, grants: [{ resource, operation: 'service.command.result.get.v2' }],
+      case_planning_recovery: [{ resource, operation: 'service.' + reviewedPlanning.manifest + '.v2' }] },
+  };
+  const wallet = await pinned('writer.json', stableJSON(profile), 0o600);
+  const bridgeSha256 = createHash('sha256').update(await readFile('profiles/cases/reviewed_case_planning.py')).digest('hex');
+  const binding = { scope, caseId: selector.caseId, subject: 'operator', activationId: store.activation_id, expiresAt: 5000,
+    endpoint: 'http://127.0.0.1:5010', bridgeSha256, preparation: { path: path.join(dir, 'unavailable.json'), sha256: 'a'.repeat(64) },
+    issuer: { executable: issuer.file, executableSha256: issuer.sha256, configuration: wallet.file, configurationSha256: wallet.sha256 } };
+  await pinned('case-planning-bindings.json', stableJSON({ schema: 'zenith.hub-case-planning-bindings.v1', bindings: [binding] }), 0o600);
+  const calls = [], selection = { scope, caseId: selector.caseId };
+  const port = createCasePlanningAccess({
+    root, resolveSdk: async () => ({ python: '/not-launched', softwareWitness: { files: [] } }),
+    checkScope: async actual => assert.deepEqual(actual, scope),
+    readHandling: async () => assert.fail('Historic result lookup should not read current Case facts'),
+    clock: () => 1000,
+    async run(file, args, options) {
+      calls.push(file === issuer.file ? args[0] : 'sdk');
+      if (file === issuer.file) {
+        const body = JSON.parse(options.input);
+        assert.equal(body.operation, 'command.result.get');
+        assert.equal(body.payload.command.operation, reviewedPlanning.manifest);
+        return { stdout: '{"schema":"service.secs-envelope.v1","packet_hex":"00","signed_context_hex":"00"}' };
+      }
+      assert.equal(JSON.parse(options.input).mode, 'query');
+      return { stdout: '{"result":{"status":"absent"}}' };
+    },
+  });
+  const row = { kind: 'manifest', subject: 'operator', activationId: store.activation_id,
+    commandJson: stableJSON({ schema: 'service.command.v2', request_id: randomUUID(), operation: reviewedPlanning.manifest,
+      expected_store: { store_id: store.store_id, dataset_epoch: store.dataset_epoch },
+      resource: { kind: 'Case', id: selector.caseId }, payload: { expected_activation_id: store.activation_id } }) };
+  await assert.rejects(port.execute(selection, row, 'apply'), /case_planning_not_qualified/);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await port.recover(selection, row), { status: 'absent' });
+  assert.deepEqual(calls, ['query', 'sdk']);
+});
