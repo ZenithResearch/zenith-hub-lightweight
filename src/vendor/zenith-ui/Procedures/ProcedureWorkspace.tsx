@@ -4,7 +4,7 @@ import type {
   ProcedureAttachmentDraft, ProcedureAuthor, ProcedureFileRef, ProcedurePublication, ProcedureReceipt,
   ProcedureReview, ProcedureSource, ProcedureSourceSummary, ProcedureStore,
 } from "./ProcedureTypes.ts";
-import { emptySopContent } from "./SopContent.ts";
+import { emptySopContent, hasSopSchemaIssues } from "./SopContent.ts";
 import { SopContentEditor } from "./SopContentEditor.tsx";
 import "./ProcedureWorkspace.css";
 
@@ -228,7 +228,7 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
 
   return <main className="procedure-workspace">
     <header className="procedure-title-row procedure-heading">
-      <div><h1>Procedures</h1><p>Author Procedures and preserve original SOPs before publishing a Runtime version.</p></div>
+      <div><h1>SOPs</h1><p>Author and review SOPs, with exact source and original-file history.</p></div>
       <div className="procedure-actions"><a href="/workspace">Process workspace</a><button type="button" disabled={busy} onClick={onRefresh}>Refresh status</button></div>
     </header>
     <p className="procedure-status" role="status" aria-live="polite">{message}</p>
@@ -255,7 +255,15 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
             <button type="button" disabled={locked} onClick={() => begin("create")}>New Procedure</button>
             <button type="button" disabled={locked} onClick={() => begin("import")}>Import SOP</button>
           </div>
-          {draft && <form className="procedure-panel" onSubmit={e => { e.preventDefault(); if (!locked && !editTargetChanged) onAuthor(draft); }}>
+          {draft && <form className="procedure-panel" onSubmit={event => {
+            event.preventDefault();
+            if (locked || editTargetChanged) return;
+            if (hasSopSchemaIssues(draft.content)) {
+              event.currentTarget.querySelector<HTMLElement>("[data-invalid-sop-schema]")?.focus();
+              return;
+            }
+            onAuthor(draft);
+          }}>
             <h2>{draft.mode === "revise" ? "Edit source revision" : draft.mode === "import" ? "Import SOP" : "New Procedure"}</h2>
             <fieldset className="procedure-form-frame" disabled={locked}>
               <label>Procedure ID<input required readOnly={draft.mode === "revise"} maxLength={64} pattern={"[a-z][a-z0-9._\\-]{0,63}"} value={draft.procedureId} onChange={e => patchDraft({ procedureId: e.target.value })}/></label>

@@ -862,11 +862,6 @@
     "commit": "3649673fa00e9886ce74ccdb80e26d13061789b9",
     "files": [
       {
-        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
-        "upstream_path": "src/MainHub/HubSidebar.tsx",
-        "sha256": "1ce6d64b5604dadf7e2759723d92e5e754dcc7c7bc5b321ad9e68723b25f2575"
-      },
-      {
         "path": "src/vendor/zenith-ui/Procedures/ProcedureTypes.ts",
         "upstream_path": "src/Procedures/ProcedureTypes.ts",
         "sha256": "38b16594f84285b07edd8f1205e4dbd9772b68e27b4a6e8d73d591c2891bccbe"
@@ -875,27 +870,37 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "ce00bc15e4b0cfa32b1d164046dc6b89d5050d32",
+    "commit": "2977ecf908001c09a0c0effc86be15124d1a0949",
     "files": [
       {
-        "path": "src/vendor/zenith-ui/Procedures/ProcedureWorkspace.tsx",
-        "upstream_path": "src/Procedures/ProcedureWorkspace.tsx",
-        "sha256": "c7c7e93e859feb2eb2da98e192f66a460503e7966a711e90b133dcabc809fba3"
+        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
+        "upstream_path": "src/MainHub/HubSidebar.tsx",
+        "sha256": "47819a9e0f383caf34a6de1cfb8924c5a627e577ecdf3ebe182e47043944c249"
       },
       {
         "path": "src/vendor/zenith-ui/Procedures/ProcedureWorkspace.css",
         "upstream_path": "src/Procedures/ProcedureWorkspace.css",
-        "sha256": "11cbe3d139fbb15419a330564c4ce5b24217bdbb1e4d1e6a7f01cbd5f7024067"
+        "sha256": "4067b5eb5f9d33695ebb9aaab84a414e64a7e4c0c8ed7b6e2073dcd5c873775f"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Procedures/ProcedureWorkspace.tsx",
+        "upstream_path": "src/Procedures/ProcedureWorkspace.tsx",
+        "sha256": "5cda2a97a1fb956274233b5ee899e934da89094ed1852487715a1afb75f702b0"
       },
       {
         "path": "src/vendor/zenith-ui/Procedures/SopContent.ts",
         "upstream_path": "src/Procedures/SopContent.ts",
-        "sha256": "04ec409285870ab8c346b331a852a8a0c68aa380b947865f90258e2595942800"
+        "sha256": "01f01b1561810650555a45c089bf17080f48fe4d1bad3e902e26ab6f4c2b8752"
       },
       {
         "path": "src/vendor/zenith-ui/Procedures/SopContentEditor.tsx",
         "upstream_path": "src/Procedures/SopContentEditor.tsx",
-        "sha256": "f4addbdd59fb7610e15453c68a437efef17ec3646d5c1b8eb8ba96cfd3c4b645"
+        "sha256": "de474107774974e17817643bf123fc69fe502e4bb316b90d71124323338de31f"
+      },
+      {
+        "path": "src/vendor/zenith-ui/Procedures/SopSchemaEditor.tsx",
+        "upstream_path": "src/Procedures/SopSchemaEditor.tsx",
+        "sha256": "081e2ce213888372a72092fb82d5b16971c3881bda8da0fe441b9ebc9bdf8ea3"
       }
     ]
   }

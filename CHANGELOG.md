@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Edit common SOP input and outcome schema fields directly — keep full schema editing available in Advanced JSON.
 - Add the reviewed Procedures workspace, exact revision history and original-file download — author or import SOP source and carry the retained publication selection into existing Case proposal review.
 
 ### Changed
