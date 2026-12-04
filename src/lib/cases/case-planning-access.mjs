@@ -189,7 +189,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
   }
 
   return {
-    async inspect(selection) {
+    async inspect(selection, caseVersion) {
       const selected = await resolve(selection);
       if (!selected) return { state: 'unavailable', reason: 'case_planning_not_configured' };
       try {
@@ -197,6 +197,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
         if (!sdk) fail();
         const { config } = await preparation(selected);
         const current = await readHandling(selection);
+        if (current.case?.version !== caseVersion) fail('case_planning_selection_changed');
         if (!equal(current.case_ref, config.case_ref)
           || !equal(current.owner_observation, matchesStore(selection.scope, selected.binding.activationId))
           || current.case?.state !== 'open' || current.case?.current_plan_revision_id !== null
@@ -207,17 +208,18 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
           canVerify: selected.grants.has(reviewedPlanning.manifest) && selected.grants.canRecover(reviewedPlanning.manifest),
           canPrepareProposal: config.proposal !== null && selected.grants.has(reviewedPlanning.proposal)
             && selected.grants.canRecover(reviewedPlanning.proposal) };
-      } catch {
+      } catch (error) {
         await checkScope(selection.scope);
+        if (error?.code === 'case_planning_selection_changed') throw error;
         return { state: 'unavailable', reason: 'case_planning_not_qualified' };
       }
     },
-    async listManifests(selection, cursor) {
+    async listManifests(selection, cursor, caseVersion) {
       const selected = await resolve(selection);
       if (!selected?.grants.has(query)) fail();
       const { config, witness } = await preparation(selected);
       const current = await readHandling(selection);
-      if (!equal(current.case_ref, config.case_ref)
+      if (current.case?.version !== caseVersion || !equal(current.case_ref, config.case_ref)
         || !equal(current.owner_observation, matchesStore(selection.scope, selected.binding.activationId))) {
         fail('case_planning_selection_changed');
       }

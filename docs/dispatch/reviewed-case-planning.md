@@ -6,7 +6,9 @@ selection and exposes no endpoint, authority material or raw executable data
 to the browser. SOP browsing, Requests and the existing release and
 replacement connections remain independent.
 
-The browser uses POST /api/cases/planning with a Case source key and Case ID.
+The browser uses POST /api/cases/planning with the admitted Case scope, Case ID and displayed version.
+The server compares the current scope before any planning operation and verifies the version for fresh review and dispatch.
+Same-scope recovery can query an original command after the Case advances.
 Inspection and manifest discovery are reads. **Verify executable evidence**
 prepares a review. Explicit Apply retains the Case-scoped manifest observation
 in Service. The proposal review uses an exact observation and an owner-authored
@@ -56,3 +58,5 @@ same-ID Retry action that rechecks current Case evidence and write authority.
 A returned receipt with a different Case or a release, replacement, review,
 decision or plan commitment is rejected. A successful proposal leaves the
 Case open.
+
+Retained evidence choices are historical observations. Selecting a row and requesting proposal review checks it against current Runtime eligibility. When an original is confirmed absent, the session can retry only the exact original bytes. An original that no longer satisfies Case or policy preconditions stays fenced pending a terminal owner decision.

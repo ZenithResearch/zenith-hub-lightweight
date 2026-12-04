@@ -116,7 +116,15 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     if (typeof action.source !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(action.source) || !id(action.caseId)) {
       fail('invalid_case_planning', 400);
     }
-    return { scope: (await readScope(action.source)).scope, caseId: action.caseId };
+    let expectedScope;
+    try { expectedScope = caseViewScope(action.scope); }
+    catch { fail('invalid_case_planning', 400); }
+    if (action.scope.sourceKey !== action.source || !Number.isSafeInteger(action.caseVersion) || action.caseVersion < 1) {
+      fail('invalid_case_planning', 400);
+    }
+    const { scope } = await readScope(action.source);
+    if (caseViewScope(scope) !== expectedScope) fail('case_planning_scope_changed');
+    return { scope, caseId: action.caseId };
   }
 
   function getRow(read, key, selection, reviewId) {
@@ -165,6 +173,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     if (previous && pending(previous.state)) fail('case_planning_recovery_required');
     if (previous?.state === 'prepared' && previous.expiresAt > clock()) {
       if (previous.kind !== kind || !equal(previous.manifestRef, manifestRef)) fail('case_planning_review_pending');
+      if (commandAt(previous, selection).expected_version !== action.caseVersion) fail('case_planning_selection_changed');
       await port.admit(selection, previous, 'prepare');
       return project(previous, selection);
     }
@@ -175,6 +184,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       subject: sealed.subject, bindingDigest: sealed.bindingDigest, expiresAt: Math.min(sealed.expiresAt, clock() + 300_000),
       runtimeGraph: runtimeGraph(sealed.runtimeGraph) };
     const command = commandAt(row, selection);
+    if (command.expected_version !== action.caseVersion) fail('case_planning_selection_changed');
     if (command.request_id !== requestId || !Number.isSafeInteger(row.expiresAt) || row.expiresAt <= clock()
       || kind === 'proposal' && !equal(command.payload.content?.runtime?.manifest_ref, manifestRef)) {
       fail('case_planning_review_changed');
@@ -208,6 +218,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       if (response.status !== 'committed' || response.commandDigest !== saved.commandDigest) fail('case_planning_result_unavailable');
       return record(key, saved, response.result);
     }
+    if (commandAt(saved, selection).expected_version !== action.caseVersion) fail('case_planning_selection_changed');
     const expectedState = action.operation === 'retry' ? 'absent' : 'prepared';
     if (saved.state !== expectedState) {
       await port.admit(selection, saved, 'view');
@@ -235,11 +246,11 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     const op = action?.operation;
     const fields = { inspect: [], 'list-manifests': ['cursor'], 'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
       apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'] };
-    if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'caseId', ...fields[op]])
+    if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'scope', 'caseId', 'caseVersion', ...fields[op]])
       || fields[op].includes('reviewId') && !uuid(action.reviewId)) fail('invalid_case_planning', 400);
     const selection = await select(action), key = keyFor(selection);
     if (op === 'inspect') {
-      const readiness = await port.inspect(selection);
+      const readiness = await port.inspect(selection, action.caseVersion);
       const read = await repo.read(), current = document(read, key);
       const review = current ? getRow(read, key, selection, current.reviewId) : null;
       if (review) {
@@ -252,7 +263,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       if (action.cursor !== null && (typeof action.cursor !== 'string' || !action.cursor.length || action.cursor.length > 8192)) {
         fail('invalid_case_planning', 400);
       }
-      return port.listManifests(selection, action.cursor);
+      return port.listManifests(selection, action.cursor, action.caseVersion);
     }
     if (op === 'prepare-manifest' || op === 'prepare-proposal') return prepare(selection, action, key);
     return write(selection, action, key);

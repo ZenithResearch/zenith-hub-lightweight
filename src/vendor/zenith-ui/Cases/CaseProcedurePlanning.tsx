@@ -100,6 +100,10 @@ export function CaseProcedurePlanning({procedure, manifests, selectedManifest, r
       <details><summary>Original command evidence</summary><dl>
         {review.caseRef && <><dt>Case</dt><dd>{review.caseRef.canonical_id} · Revision {review.caseRef.object_revision}</dd></>}
         {review.requestRef && <><dt>Source Request</dt><dd>{review.requestRef.canonical_id} · Revision {review.requestRef.object_revision}</dd></>}
+        <dt>Reviewed SOP</dt><dd>{review.procedure.procedureId} · {review.procedure.sourceRef.revisionId}</dd>
+        <dt>Reviewed source digest</dt><dd>{review.procedure.sourceRef.sha256}</dd>
+        <dt>Reviewed executable</dt><dd>{review.procedure.pin.process_id} · {review.procedure.pin.process_version}</dd>
+        <dt>Reviewed compilation digest</dt><dd>{review.procedure.pin.compilation_hash}</dd>
         <dt>Command ID</dt><dd>{review.original.requestId}</dd>
         <dt>Command digest</dt><dd>{review.original.commandDigest}</dd></dl></details>
       {review.state === "prepared" && <div className="zn-cases__toolbar">

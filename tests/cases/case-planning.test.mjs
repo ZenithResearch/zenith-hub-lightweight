@@ -13,7 +13,7 @@ const store = { store_id: '10000000-0000-4000-8000-000000000001', dataset_epoch:
   activation_id: '10000000-0000-4000-8000-000000000003' };
 const scope = { workspaceId: 'workspace', sourceKey: 'runtime-source', storeId: store.store_id,
   datasetEpoch: store.dataset_epoch, viewerId: 'operator', authorityEpoch: 'source-session' };
-const selector = { source: scope.sourceKey, caseId: 'case-one' };
+const selector = { source: scope.sourceKey, scope, caseId: 'case-one', caseVersion: 2 };
 const caseRef = { canonical_id: selector.caseId, canonical_version: 2, sha256: '1'.repeat(64) };
 const requestRef = { canonical_id: 'request-one', canonical_version: 4, sha256: '2'.repeat(64) };
 const manifestRef = { schema_id: 'urn:service-management:source-evidence:v1', canonical_id: 'manifest-first',
@@ -151,8 +151,28 @@ test('never projects a receipt with effects or leaks a review across an authorit
   assert.equal(unknown.state, 'unknown');
   assert.equal(Object.hasOwn(unknown, 'artifactRef'), false);
   f.setGeneration('successor');
-  assert.equal((await controller({ ...selector, operation: 'inspect' })).review, null);
-  await assert.rejects(controller({ ...selector, operation: 'recover', reviewId: review.reviewId }), /case_planning_review_changed/);
+  await assert.rejects(controller({ ...selector, operation: 'inspect' }), /case_planning_scope_changed/);
+  await assert.rejects(controller({ ...selector, operation: 'recover', reviewId: review.reviewId }), /case_planning_scope_changed/);
+  const successor = { ...selector, scope: { ...scope, authorityEpoch: 'successor' } };
+  assert.equal((await controller({ ...successor, operation: 'inspect' })).review, null);
+  await assert.rejects(controller({ ...successor, operation: 'recover', reviewId: review.reviewId }), /case_planning_review_changed/);
+});
+
+test('fresh review and dispatch require the displayed version while same-scope recovery can read history', async () => {
+  const f = fixture(), controller = f.newController();
+  const stale = { ...selector, caseVersion: 1 };
+  await assert.rejects(controller({ ...stale, operation: 'prepare-manifest' }), /case_planning_selection_changed/);
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  await assert.rejects(controller({ ...stale, operation: 'apply', reviewId: review.reviewId }), /case_planning_selection_changed/);
+  assert.equal(f.effects.length, 0);
+  f.setLose(true);
+  await controller({ ...selector, operation: 'apply', reviewId: review.reviewId });
+  f.setCommitted(true);
+  const later = { ...selector, caseVersion: 3 };
+  const recovered = await controller({ ...later, operation: 'recover', reviewId: review.reviewId });
+  assert.deepEqual(recovered.original, review.original);
+  assert.equal(recovered.state, 'complete');
+  assert.equal(f.effects.length, 1);
 });
 
 test('puts original canonical bytes inside the native recovery query without rounding numbers', () => {

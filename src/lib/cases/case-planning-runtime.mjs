@@ -34,6 +34,10 @@ export async function casePlanningForEnv(env = process.env) {
   });
   const repo = { read: () => app.repository.applicationState({ scope: 'application' }), update: operation => sources.update(operation) };
   const controller = createCasePlanningController({ repo, readScope: source => reader.scope(source), port });
-  owners.set(key, controller);
-  return controller;
+  const route = async action => {
+    const result = await controller(action);
+    return { scope: action.scope, caseId: action.caseId, caseVersion: action.caseVersion, result };
+  };
+  owners.set(key, route);
+  return route;
 }
