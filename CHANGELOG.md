@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Pin the corrected Shared UI manifest for replacement controls — keep the vendored Case review source independently verifiable.
 - Resolve packaged Case profiles from the Hub source root — allow the normal launcher and standalone build to load the reviewed schemas and helpers.
 - Scope private Matrix evidence to the selected Case — keep other Cases’ replies private when they share the same room.
 
