@@ -200,9 +200,10 @@ export function CasesPage({sourceKey='',caseId='',proposalRef=''}:{sourceKey?:st
  }
  const maps=graph?.mapSelection?[...graph.mapSelection.mapRefs,...(graph.mapSelection.selectedMapRef?[graph.mapSelection.selectedMapRef]:[])].filter((r,i,a)=>a.findIndex(v=>mappingId(v)===mappingId(r))===i):[];
  return <CasesWorkbench model={model} view={view} busy={listBusy||detailBusy} error={error} onViewChange={change} onRefresh={()=>{setCursor(null);setRefresh(v=>v+1);}} onLoadMore={()=>setCursor(model?.page?.nextCursor||null)} onLoadMoreActivity={()=>setActivityCursor(model?.detail?.activity?.nextCursor||null)} renderPlanProposals={({detail,scope})=><>
-    {detail.case.state==='open'&&!detail.case.currentPlanRevisionId&&<CasePlanningPanel key={JSON.stringify([caseViewScope(scope),detail.case.id,detail.case.version])}
+    <CasePlanningPanel key={JSON.stringify([caseViewScope(scope),detail.case.id,detail.case.version])}
       scope={scope} caseId={detail.case.id} caseVersion={detail.case.version} onRecorded={()=>setRefresh(value=>value+1)}
-      proposalHref={ref=>caseHref(scope.sourceKey,detail.case.id)+'?proposal='+mappingId(ref)}/>}
+      recoveryOnly={detail.case.state!=='open'||Boolean(detail.case.currentPlanRevisionId)}
+      proposalHref={ref=>caseHref(scope.sourceKey,detail.case.id)+'?proposal='+mappingId(ref)}/>
     <GeneratedProposalsPanel key={JSON.stringify([caseViewScope(scope),detail.case.id])} scope={scope} caseId={detail.case.id} refresh={refresh} read={read}
       proposalHref={ref=>caseHref(scope.sourceKey,detail.case.id)+'?proposal='+mappingId(ref)} toReference={graphRef} selectedSha256={retainedProposal?.model.proposal.reference.sha256}/>
     {detail.case.currentPlanRevisionId&&<CaseReplacementStatus scope={scope} caseId={detail.case.id} refresh={refresh}

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Retire an absent original after the exact Service Case version advances — recheck the original result and preserve its journal without replay.
 - Show prospective SOP ID access before review — distinguish an exact create or import profile from an ID that needs owner approval.
 - Display the full executable dependency graph and exact evidence choices — let Case reviewers distinguish retained observations and see coverage.
 - Review SOP executable evidence and save an inert Case proposal — keep proof preparation, proposal recording and release separate.

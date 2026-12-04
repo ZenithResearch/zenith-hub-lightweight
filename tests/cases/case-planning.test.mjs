@@ -23,7 +23,8 @@ const proposalRef = { ...manifestRef, schema_id: 'urn:service-management:case-ha
 
 function fixture() {
   const documents = new Map(), effects = [], prepared = [], queries = [];
-  let generation = scope.authorityEpoch, clock = 1000, lose = false, committed = false, badResult = false, allow = true;
+  let generation = scope.authorityEpoch, clock = 1000, caseVersion = 2;
+  let lose = false, committed = false, badResult = false, allow = true;
   const repo = {
     async read() { return { state: { documents: [...documents].map(([key, value]) => ({ key, value: structuredClone(value) })) } }; },
     async update(work) {
@@ -39,7 +40,7 @@ function fixture() {
     const command = JSON.parse(row.commandJson), result = {
       schema: 'service.result.v2', operation: command.operation, request_id: command.request_id,
       authority: { subject: 'operator', mode: 'verified_call' }, store,
-      case: { id: selector.caseId, state: 'open', version: 2, service_request_id: requestRef.canonical_id,
+      case: { id: selector.caseId, state: 'open', version: command.expected_version, service_request_id: requestRef.canonical_id,
         current_plan_revision_id: null },
       source_request: { id: requestRef.canonical_id, version: 4 }, case_ref: caseRef, source_request_ref: requestRef,
       artifact_ref: row.kind === 'manifest' ? manifestRef : proposalRef,
@@ -61,7 +62,7 @@ function fixture() {
         runtime_support: [{ node_id: 'authored-review', step_id: 'execute-review' }] });
       const commandJson = stableJSON({ schema: 'service.command.v2', request_id: requestId, operation: reviewedPlanning[kind],
         expected_store: { store_id: store.store_id, dataset_epoch: store.dataset_epoch },
-        resource: { kind: 'Case', id: selection.caseId }, expected_version: 2, payload });
+        resource: { kind: 'Case', id: selection.caseId }, expected_version: caseVersion, payload });
       return { commandJson, commandDigest: planningCommandDigest(commandJson),
         activationId: store.activation_id, bindingDigest: 'a'.repeat(64), subject: 'operator', expiresAt: clock + 300000 };
     },
@@ -80,10 +81,15 @@ function fixture() {
       queries.push(row.commandJson);
       return committed ? { status: 'committed', commandDigest: row.commandDigest, result: receipt(row) } : { status: 'absent' };
     },
+    async retireAbsent(selection, row, expectedCurrent) {
+      if (caseVersion !== expectedCurrent) throw Error('case_planning_original_still_admissible');
+      return this.recover(selection, row);
+    },
   };
   const newController = () => createCasePlanningController({ repo, port,
     readScope: async () => ({ scope: { ...scope, authorityEpoch: generation } }), clock: () => clock });
   return { newController, effects, queries, prepared, setGeneration: value => { generation = value; },
+    setCaseVersion: value => { caseVersion = value; },
     setClock: value => { clock = value; }, setLose: value => { lose = value; }, setCommitted: value => { committed = value; },
     setBadResult: value => { badResult = value; }, setAllow: value => { allow = value; } };
 }
@@ -175,6 +181,55 @@ test('fresh review and dispatch require the displayed version while same-scope r
   assert.equal(f.effects.length, 1);
 });
 
+test('retires only a stale original confirmed absent and keeps its exact command evidence', async () => {
+  const f = fixture(), controller = f.newController();
+  assert.deepEqual(await controller({ ...selector, operation: 'inspect-recovery' }), { readiness: null, review: null });
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  assert.deepEqual(await controller({ ...selector, operation: 'inspect-recovery' }), { readiness: null, review: null });
+  f.setLose(true);
+  const original = { ...selector, reviewId: review.reviewId };
+  await controller({ ...original, operation: 'apply' });
+  await assert.rejects(controller({ ...original, caseVersion: 3, operation: 'retire-absent' }), /case_planning_recovery_required/);
+  await controller({ ...original, operation: 'recover' });
+  await assert.rejects(controller({ ...original, operation: 'retire-absent' }), /case_planning_original_still_admissible/);
+  const latest = { ...original, caseVersion: 3 };
+  await assert.rejects(controller({ ...latest, operation: 'retire-absent' }), /case_planning_original_still_admissible/);
+  assert.equal(f.queries.length, 1);
+
+  f.setCaseVersion(3);
+  const recovery = await controller({ ...selector, caseVersion: 3, operation: 'inspect-recovery' });
+  assert.equal(recovery.readiness, null);
+  assert.equal(recovery.review.state, 'absent');
+  assert.equal(recovery.review.original.caseVersion, 2);
+  const retired = await controller({ ...latest, operation: 'retire-absent' });
+  assert.equal(retired.state, 'retired');
+  assert.equal(retired.retiredAtCaseVersion, 3);
+  assert.deepEqual(retired.original, review.original);
+  assert.deepEqual(await controller({ ...latest, operation: 'retire-absent' }), retired);
+  assert.equal(f.queries.length, 2);
+  assert.equal(f.effects.length, 1);
+  const next = await controller({ ...selector, caseVersion: 3, operation: 'prepare-manifest' });
+  assert.equal(next.state, 'prepared');
+  assert.equal(next.original.caseVersion, 3);
+  assert.notEqual(next.original.requestId, review.original.requestId);
+});
+
+test('recovers a committed original discovered after the Case advances', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  f.setLose(true);
+  const original = { ...selector, reviewId: review.reviewId };
+  await controller({ ...original, operation: 'apply' });
+  await controller({ ...original, operation: 'recover' });
+  f.setCaseVersion(3);
+  f.setCommitted(true);
+  const recovered = await controller({ ...original, caseVersion: 3, operation: 'retire-absent' });
+  assert.equal(recovered.state, 'complete');
+  assert.deepEqual(recovered.original, review.original);
+  assert.deepEqual(recovered.artifactRef, manifestRef);
+  assert.equal(f.effects.length, 1);
+});
+
 test('puts original canonical bytes inside the native recovery query without rounding numbers', () => {
   const original = '{"expected_store":{"dataset_epoch":"y","store_id":"x"},"payload":{"literal":1.0},"resource":{"id":"c","kind":"Case"}}';
   const recovery = planningRecoveryJson(original, 'recover-1');
@@ -208,6 +263,7 @@ test('planning access permits scoped recovery without a write or preparation pro
     issuer: { executable: issuer.file, executableSha256: issuer.sha256, configuration: wallet.file, configurationSha256: wallet.sha256 } };
   await pinned('case-planning-bindings.json', stableJSON({ schema: 'zenith.hub-case-planning-bindings.v1', bindings: [binding] }), 0o600);
   const calls = [], selection = { scope, caseId: selector.caseId };
+  let receiverVersion = 2;
   const port = createCasePlanningAccess({
     root, resolveSdk: async () => ({ python: '/not-launched', softwareWitness: { files: [] } }),
     checkScope: async actual => assert.deepEqual(actual, scope),
@@ -221,16 +277,41 @@ test('planning access permits scoped recovery without a write or preparation pro
         assert.equal(body.payload.command.operation, reviewedPlanning.manifest);
         return { stdout: '{"schema":"service.secs-envelope.v1","packet_hex":"00","signed_context_hex":"00"}' };
       }
-      assert.equal(JSON.parse(options.input).mode, 'query');
+      const request = JSON.parse(options.input);
+      if (request.mode === 'current-case') {
+        calls[calls.length - 1] = 'current-case';
+        assert.deepEqual(request.serviceStore, store);
+        assert.equal(request.endpoint, binding.endpoint);
+        return { stdout: JSON.stringify({ result: { case_id: selector.caseId, case_version: receiverVersion,
+          lane: 'guarded_v2', owner_observation: store } }) };
+      }
+      assert.equal(request.mode, 'query');
       return { stdout: '{"result":{"status":"absent"}}' };
     },
   });
   const row = { kind: 'manifest', subject: 'operator', activationId: store.activation_id,
     commandJson: stableJSON({ schema: 'service.command.v2', request_id: randomUUID(), operation: reviewedPlanning.manifest,
       expected_store: { store_id: store.store_id, dataset_epoch: store.dataset_epoch },
-      resource: { kind: 'Case', id: selector.caseId }, payload: { expected_activation_id: store.activation_id } }) };
+      resource: { kind: 'Case', id: selector.caseId }, expected_version: 2,
+      payload: { expected_activation_id: store.activation_id } }) };
   await assert.rejects(port.execute(selection, row, 'apply'), /case_planning_not_qualified/);
   assert.deepEqual(calls, []);
   assert.deepEqual(await port.recover(selection, row), { status: 'absent' });
   assert.deepEqual(calls, ['query', 'sdk']);
+
+  const preparation = await pinned('reviewed-preparation.json', stableJSON({
+    schema: 'zenith.hub-reviewed-case-plan-preparation.v1',
+    case_ref: { canonical_id: selector.caseId, store_id: store.store_id, dataset_epoch: store.dataset_epoch },
+    procedure_origin: {}, runtime_endpoint: 'http://127.0.0.1:5011', service_reader: {},
+    publication_reader: {}, planning_reader: {}, proposal: null,
+  }), 0o600);
+  await pinned('case-planning-bindings.json', stableJSON({ schema: 'zenith.hub-case-planning-bindings.v1',
+    bindings: [{ ...binding, preparation: { path: preparation.file, sha256: preparation.sha256 } }] }), 0o600);
+  calls.length = 0;
+  await assert.rejects(port.retireAbsent(selection, row, 3), /case_planning_original_still_admissible/);
+  assert.deepEqual(calls, ['current-case']);
+  calls.length = 0;
+  receiverVersion = 3;
+  assert.deepEqual(await port.retireAbsent(selection, row, 3), { status: 'absent' });
+  assert.deepEqual(calls, ['current-case', 'query', 'sdk']);
 });

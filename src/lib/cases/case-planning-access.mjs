@@ -188,6 +188,10 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     return selected;
   }
 
+  function recoverOriginal(selection, selected, row) {
+    return nativeCall(selection, selected, 'query', planningRecoveryJson(row.commandJson, randomUUID()));
+  }
+
   return {
     async inspect(selection, caseVersion) {
       const selected = await resolve(selection);
@@ -256,8 +260,22 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       return nativeCall(selection, await admit(selection, row, phase), 'issue', row.commandJson);
     },
     async recover(selection, row) {
-      return nativeCall(selection, await admit(selection, row, 'recover'), 'query',
-        planningRecoveryJson(row.commandJson, randomUUID()));
+      return recoverOriginal(selection, await admit(selection, row, 'recover'), row);
+    },
+    async retireAbsent(selection, row, caseVersion) {
+      const selected = await admit(selection, row, 'recover');
+      const original = JSON.parse(row.commandJson);
+      const { witness } = await preparation(selected);
+      const { binding } = selected;
+      const serviceStore = matchesStore(selection.scope, row.activationId);
+      const current = await sdk(selection, { ...selected, witness }, {
+        mode: 'current-case', endpoint: binding.endpoint, serviceStore, subject: binding.subject,
+        caseId: selection.caseId, preparation: binding.preparation,
+      });
+      if (current?.case_id !== selection.caseId || current.case_version !== caseVersion
+        || current.case_version <= original.expected_version || current.lane !== 'guarded_v2'
+        || !equal(current.owner_observation, serviceStore)) fail('case_planning_original_still_admissible');
+      return recoverOriginal(selection, { ...selected, witness }, row);
     },
   };
 }

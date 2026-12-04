@@ -12,7 +12,7 @@ const manifestSchema = 'urn:service-management:source-evidence:v1';
 const handlingSchema = 'urn:service-management:case-handling-plan:v1';
 const schema = 'zenith.hub-case-planning-review.v1';
 const commandSchema = 'service.command.v2';
-const phases = new Set(['prepared', 'applying', 'unknown', 'absent', 'complete', 'declined']);
+const phases = new Set(['prepared', 'applying', 'unknown', 'absent', 'complete', 'declined', 'retired']);
 const pending = state => ['applying', 'unknown', 'absent'].includes(state);
 const hash = text => createHash('sha256').update(text).digest('hex');
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -47,6 +47,8 @@ function commandAt(row, selection) {
   if (command.schema !== commandSchema || command.operation !== reviewedPlanning[row.kind] || !uuid(command.request_id)
     || !equal(command.expected_store, logicalStore(selection.scope))
     || !equal(command.resource, { kind: 'Case', id: selection.caseId })
+    || !Number.isSafeInteger(command.expected_version) || command.expected_version < 1
+    || row.state === 'retired' && (!Number.isSafeInteger(row.retiredAtCaseVersion) || row.retiredAtCaseVersion <= command.expected_version)
     || command.payload?.expected_activation_id !== row.activationId
     || Buffer.byteLength(planningRecoveryJson(row.commandJson, '00000000-0000-0000-0000-000000000000')) > nativePlanningLimit) {
     fail('case_planning_review_changed');
@@ -94,8 +96,8 @@ function project(row, selection) {
   if (!row) return null;
   const command = commandAt(row, selection), { reviewId, kind, state, expiresAt } = row;
   const { procedure_id, source_ref, pin } = command.payload.procedure_origin;
-  const result = { reviewId, kind, state, expiresAt, original: { requestId: command.request_id, commandDigest: row.commandDigest },
-    procedure: { procedureId: procedure_id, sourceRef: source_ref, pin }, ...references(command, kind) };
+  const result = { reviewId, kind, state, expiresAt, original: { requestId: command.request_id, commandDigest: row.commandDigest,
+    caseVersion: command.expected_version }, procedure: { procedureId: procedure_id, sourceRef: source_ref, pin }, ...references(command, kind) };
   const topology = runtimeGraph(row.runtimeGraph);
   if (topology) result.runtimeGraph = topology;
   if (kind === 'proposal') {
@@ -104,6 +106,7 @@ function project(row, selection) {
     result.manifestRef = command.payload.content.runtime.manifest_ref;
   }
   if (state === 'complete') result.artifactRef = row.receipt.artifactRef;
+  if (state === 'retired') result.retiredAtCaseVersion = row.retiredAtCaseVersion;
   return result;
 }
 
@@ -209,6 +212,32 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
         return project(next, selection);
       });
     }
+    if (action.operation === 'retire-absent') {
+      if (saved.state === 'retired' || saved.state === 'complete') {
+        await port.admit(selection, saved, 'view');
+        return project(saved, selection);
+      }
+      if (saved.state !== 'absent') fail('case_planning_recovery_required');
+      const command = commandAt(saved, selection);
+      if (action.caseVersion <= command.expected_version) fail('case_planning_original_still_admissible');
+      // First observe an irrevocably newer Case version in the same owner,
+      // then query the original. An original that committed earlier is retained.
+      const response = await port.retireAbsent(selection, saved, action.caseVersion);
+      if (response.status === 'committed' && response.commandDigest === saved.commandDigest) {
+        return record(key, saved, response.result);
+      }
+      if (response.status !== 'absent') fail('case_planning_result_unavailable');
+      return repo.update((read, journal) => {
+        const row = getRow(read, key, selection, saved.reviewId);
+        if (row.state === 'complete' || row.state === 'retired') return project(row, selection);
+        if (row.state !== 'absent' || row.attempt !== saved.attempt || row.commandDigest !== saved.commandDigest) {
+          fail('case_planning_review_changed');
+        }
+        const next = { ...row, state: 'retired', retiredAtCaseVersion: action.caseVersion };
+        journal.document(key + ':' + row.reviewId, 'application', next);
+        return project(next, selection);
+      });
+    }
     if (action.operation === 'recover') {
       if (!pending(saved.state) && saved.state !== 'complete') fail('case_planning_recovery_required');
       await port.admit(selection, saved, 'recover');
@@ -244,16 +273,20 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
 
   return async action => {
     const op = action?.operation;
-    const fields = { inspect: [], 'list-manifests': ['cursor'], 'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
-      apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'] };
+    const fields = { inspect: [], 'inspect-recovery': [], 'list-manifests': ['cursor'], 'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
+      apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'], 'retire-absent': ['reviewId'] };
     if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'scope', 'caseId', 'caseVersion', ...fields[op]])
       || fields[op].includes('reviewId') && !uuid(action.reviewId)) fail('invalid_case_planning', 400);
     const selection = await select(action), key = keyFor(selection);
-    if (op === 'inspect') {
-      const readiness = await port.inspect(selection, action.caseVersion);
+    if (op === 'inspect' || op === 'inspect-recovery') {
+      const recoveryOnly = op === 'inspect-recovery';
+      const readiness = recoveryOnly ? null : await port.inspect(selection, action.caseVersion);
       const read = await repo.read(), current = document(read, key);
       const review = current ? getRow(read, key, selection, current.reviewId) : null;
       if (review) {
+        if (recoveryOnly && !['applying', 'unknown', 'absent', 'complete', 'retired'].includes(review.state)) {
+          return { readiness, review: null };
+        }
         try { await port.admit(selection, review, 'view'); }
         catch { return { readiness, review: null }; }
       }

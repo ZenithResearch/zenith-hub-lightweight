@@ -16,6 +16,7 @@ MANIFEST = "case.plan.manifest.prepare-reviewed"
 PROPOSAL = "case.plan.generated-proposal.publish-reviewed"
 MANIFEST_LIST = "case.plan.manifest.list"
 RECOVER = "command.result.get"
+ABSENT_RESULT = "case_planning_original_absent"
 WRITES = {MANIFEST, PROPOSAL}
 
 
@@ -49,7 +50,8 @@ def service_transport(endpoint):
     def call(path, body, evidence):
         require(path in ("/v2/commands", "/v2/queries") and type(evidence) is bytes
                 and 0 < len(evidence) <= MAX_AUTHORITY_BYTES)
-        envelope = canonical({"schema": "service.transport.v2", "request": json.loads(body),
+        request = json.loads(body)
+        envelope = canonical({"schema": "service.transport.v2", "request": request,
                               "authority_base64": base64.b64encode(evidence).decode("ascii")}).encode()
         client = HTTPConnection("127.0.0.1", port, timeout=8)
         try:
@@ -58,8 +60,10 @@ def service_transport(endpoint):
             raw = response.read(MAX_RESULT + 1)
             require(len(raw) <= MAX_RESULT, "case_planning_result_unavailable")
             result = json.loads(raw)
-            if response.status == 404 and isinstance(result, dict) and result.get("code") == "not_found":
-                raise ServiceError("not_found")
+            if (response.status == 404 and request.get("operation") == RECOVER and isinstance(result, dict)
+                    and result.get("schema") == "service.error.v1" and result.get("request_id") == request["request_id"]
+                    and isinstance(result.get("error"), dict) and result["error"].get("code") == ABSENT_RESULT):
+                raise ServiceError(ABSENT_RESULT)
             require(response.status == 200, "case_planning_result_unavailable")
             return result
         finally:
@@ -91,7 +95,7 @@ def service_dispatch(value):
     try:
         observed = ReadClient(transport).query(body, evidence)["data"]
     except ServiceError as error:
-        if error.code == "not_found":
+        if error.code == ABSENT_RESULT:
             return {"status": "absent"}
         raise
     return {"status": "committed", "commandDigest": observed["command_digest"], "result": observed["result"]}
@@ -151,6 +155,41 @@ def read_wallet(selection, *, application, store, resource, operations, subject=
         return owner._invoke("query", raw) if service else owner._invoke_runtime("query", raw)
 
     return authorize
+
+
+def service_case_read_port(endpoint, store, subject, case_id, profile):
+    from service_management.read_client import ReadClient
+
+    expected = {key: store[key] for key in ("store_id", "dataset_epoch")}
+    evidence = read_wallet(profile, application="service", store=store, resource=f"cases/{case_id}",
+                           operations={"case.handling.inspect", "case.object.read"}, subject=subject)
+    client = ReadClient(service_transport(endpoint))
+
+    def read(operation, payload):
+        query = {"schema": "service.query.v2", "operation": operation, "request_id": str(uuid4()),
+                 "expected_store": expected, "resource": {"kind": "Case", "id": case_id}, "payload": payload}
+        data = client.query(query, evidence(query))["data"]
+        require(data["case_id"] == case_id and data["owner_observation"] == store, "case_planning_selection_changed")
+        return data
+
+    return read, client, evidence
+
+
+def current_case(value):
+    from service_management.contracts import load_json
+    from service_management.guarded_contracts import ref_shape
+
+    exact(value, "mode", "endpoint", "serviceStore", "subject", "caseId", "preparation")
+    config = exact(load_json(pinned(value["preparation"], maximum=262144)), "schema", "case_ref", "procedure_origin",
+                   "runtime_endpoint", "service_reader", "publication_reader", "planning_reader", "proposal")
+    require(config["schema"] == "zenith.hub-reviewed-case-plan-preparation.v1")
+    case_ref = ref_shape(config["case_ref"])
+    store, case_id = value["serviceStore"], value["caseId"]
+    require(case_ref["canonical_id"] == case_id and all(case_ref[key] == store[key] for key in ("store_id", "dataset_epoch")))
+    read, _, _ = service_case_read_port(value["endpoint"], store, value["subject"], case_id, config["service_reader"])
+    data = read("case.handling.inspect", {})
+    return {"case_id": case_id, "case_version": data["case"]["version"],
+            "lane": data["lane"], "owner_observation": data["owner_observation"]}
 
 
 def _proposal_bits(config, origin, *, read, service_client, service_evidence, planning, eligibility, version,
@@ -227,7 +266,6 @@ def prepare(value):
     from service_management.owner_procedure_reader import load_procedure_origin_reader
     from service_management.owner_reviewed_planning import load_reviewed_planning_reader
     from service_management.procedure_origin import validate_origin, verify_publication
-    from service_management.read_client import ReadClient
 
     exact(value, "mode", "endpoint", "serviceStore", "subject", "caseId", "preparation", "kind", "requestId", "manifestRef")
     config = exact(load_json(pinned(value["preparation"]), maximum=262144), "schema", "case_ref", "procedure_origin",
@@ -238,17 +276,8 @@ def prepare(value):
     case_id, store, subject = value["caseId"], value["serviceStore"], value["subject"]
     expected = {key: store[key] for key in ("store_id", "dataset_epoch")}
     require(case_ref["canonical_id"] == case_id and all(case_ref[key] == expected[key] for key in expected))
-    service_evidence = read_wallet(config["service_reader"], application="service", store=store,
-        resource=f"cases/{case_id}", operations={"case.handling.inspect", "case.object.read"}, subject=subject)
-    client = ReadClient(service_transport(value["endpoint"]))
-
-    def read(operation, payload):
-        query = {"schema": "service.query.v2", "operation": operation, "request_id": str(uuid4()),
-                 "expected_store": expected, "resource": {"kind": "Case", "id": case_id}, "payload": payload}
-        data = client.query(query, service_evidence(query))["data"]
-        require(data["case_id"] == case_id and data["owner_observation"] == store, "case_planning_selection_changed")
-        return data
-
+    read, client, service_evidence = service_case_read_port(
+        value["endpoint"], store, subject, case_id, config["service_reader"])
     current = read("case.handling.inspect", {})
     require(current["case_ref"] == case_ref and current["case"]["state"] == "open"
             and current["case"]["current_plan_revision_id"] is None and current["lane"] == "guarded_v2"
@@ -302,7 +331,13 @@ if __name__ == "__main__":
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
         require(len(raw) <= MAX_INPUT)
         value = json.loads(raw)
-        result = prepare(value) if value.get("mode") == "prepare" else service_dispatch(value)
+        mode = value.get("mode")
+        if mode == "prepare":
+            result = prepare(value)
+        elif mode == "current-case":
+            result = current_case(value)
+        else:
+            result = service_dispatch(value)
         print(json.dumps({"result": result}, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     except PlanningPipeError as error:
         print(json.dumps({"error": str(error)}, separators=(",", ":")))

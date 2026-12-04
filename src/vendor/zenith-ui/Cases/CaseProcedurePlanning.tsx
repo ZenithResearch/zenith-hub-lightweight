@@ -13,10 +13,11 @@ export type PlanningManifest = {key: string; label: string};
 export type PlanningReview = {
   reviewId: string;
   kind: "manifest" | "proposal";
-  state: "prepared" | "applying" | "unknown" | "absent" | "complete" | "declined";
+  state: "prepared" | "applying" | "unknown" | "absent" | "complete" | "declined" | "retired";
   expiresAt: number;
   procedure: PlanningProcedure;
-  original: {requestId: string; commandDigest: string};
+  original: {requestId: string; commandDigest: string; caseVersion?: number};
+  retiredAtCaseVersion?: number;
   caseRef?: {canonical_id: string; object_revision: number};
   requestRef?: {canonical_id: string; object_revision: number};
   manifestLabel?: string;
@@ -35,21 +36,26 @@ type Props = {
   manifests: PlanningManifest[];
   selectedManifest: string;
   review: PlanningReview | null;
+  caseVersion?: number;
   busy: boolean;
   message: string;
   error: string;
   canVerify: boolean;
   canPrepare: boolean;
+  canRetry?: boolean;
   onManifest: (key: string) => void;
   onNextManifests?: () => void;
   onPrepare: (kind: PlanningReview["kind"]) => void;
   onReview: (operation: "apply" | "decline" | "recover" | "retry", id: string) => void;
+  onRetireAbsent?: (id: string) => void;
   sourceLink: ReactNode;
 };
 
-export function CaseProcedurePlanning({procedure, manifests, selectedManifest, review, busy, message, error,
-  canVerify, canPrepare, onManifest, onNextManifests, onPrepare, onReview, sourceLink}: Props) {
+export function CaseProcedurePlanning({procedure, manifests, selectedManifest, review, caseVersion, busy, message, error,
+  canVerify, canPrepare, canRetry = true, onManifest, onNextManifests, onPrepare, onReview, onRetireAbsent, sourceLink}: Props) {
   const pending = review && ["prepared", "applying", "unknown", "absent"].includes(review.state);
+  const staleOriginal = caseVersion !== undefined && review?.original.caseVersion !== undefined
+    && caseVersion > review.original.caseVersion;
   return <section className="zn-cases__panel" aria-label="Plan from an SOP" aria-busy={busy}>
     <div className="zn-cases__heading"><h3>Plan from an SOP</h3>{sourceLink}</div>
     {message && <p role="status">{message}</p>}
@@ -117,8 +123,12 @@ export function CaseProcedurePlanning({procedure, manifests, selectedManifest, r
       {review.state === "absent" && <p role="status">The owner confirmed there is no retained result for this command.</p>}
       {(review.state === "unknown" || review.state === "applying" || review.state === "absent") && <div className="zn-cases__toolbar">
         <button type="button" disabled={busy} onClick={() => onReview("recover", review.reviewId)}>Check original result</button>
-        {review.state === "absent" && <button type="button" disabled={busy} onClick={() => onReview("retry", review.reviewId)}>Continue same command</button>}
+        {review.state === "absent" && staleOriginal && onRetireAbsent &&
+          <button type="button" disabled={busy} onClick={() => onRetireAbsent(review.reviewId)}>Retire stale original</button>}
+        {review.state === "absent" && !staleOriginal && canRetry &&
+          <button type="button" disabled={busy} onClick={() => onReview("retry", review.reviewId)}>Continue same command</button>}
       </div>}
+      {review.state === "retired" && <p role="status">Original command retired after the owner confirmed Case version {review.retiredAtCaseVersion} and an absent result.</p>}
       {review.state === "complete" && (review.resultHref ? <a href={review.resultHref}>Open recorded proposal</a>
         : <p role="status">{review.kind === "manifest" ? "Executable evidence recorded." : "Case proposal recorded."}</p>)}
     </div>}

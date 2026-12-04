@@ -16,6 +16,7 @@ pytest.importorskip("test_reviewed_case_proposal")
 from frank_executor import procedure_manifest, reviewed_case_proposal
 from frank_executor.model import canonical
 from service_management import Service
+from service_management.errors import ServiceError
 from service_management.guarded_client import GuardedClient
 from service_management.queries_v2 import ReadScope, ScopedReadVerifier
 from service_management.reviewed_planning import PREPARE_MANIFEST, PUBLISH_PROPOSAL
@@ -105,6 +106,9 @@ def test_hub_pipe_prepares_and_recovers_actual_frank_reviewed_proposal(selected,
     common = {"mode": "prepare", "endpoint": "http://127.0.0.1:5001", "serviceStore": owner["owner"],
               "subject": subject, "caseId": "case-1", "preparation": pointer("review")}
     before = owner["store"].transact(lambda tx: tx.handoff_counts())
+    assert bridge.current_case({**common, "mode": "current-case"}) == {
+        "case_id": "case-1", "case_version": 1, "lane": "guarded_v2", "owner_observation": owner["owner"],
+    }
     manifest = bridge.prepare({**common, "kind": "manifest", "requestId": "hub-review-manifest", "manifestRef": None})
     manifest_command = json.loads(manifest["commandJson"])
     manifest_result = send("issue", manifest_command)
@@ -125,6 +129,16 @@ def test_hub_pipe_prepares_and_recovers_actual_frank_reviewed_proposal(selected,
     recovery = {"schema": "service.query.v2", "request_id": "read-hub-proposal", "operation": "command.result.get",
                 "expected_store": command["expected_store"], "resource": command["resource"], "payload": {"command": command}}
     assert send("query", recovery) == {"status": "absent"}
+
+    def hidden_case(*args):
+        raise ServiceError("not_found")
+
+    with monkeypatch.context() as hidden:
+        hidden.setattr(bridge, "service_transport", lambda endpoint: hidden_case)
+        with pytest.raises(ServiceError) as error:
+            send("query", recovery)
+        assert error.value.code == "not_found"
+
     result = send("issue", command)
     assert send("query", recovery) == {"status": "committed", "commandDigest": proposal["commandDigest"], "result": result}
     assert result["case"]["current_plan_revision_id"] is None and result["release"] is None and result["plan_ref"] is None
