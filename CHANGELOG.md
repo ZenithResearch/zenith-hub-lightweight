@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Resolve uncertain Case planning retirement after the Case advances — the exact owner can confirm both stale commands are absent or return the disposition it already recorded.
+
 ### Added
 - Retire an original Case planning command through the admitted Service at the same Case version — a fresh query can recover its exact outcome after an interrupted response.
 

@@ -16,7 +16,8 @@ const schema = 'zenith.hub-case-planning-review.v1';
 const commandSchema = 'service.command.v2';
 const retiring = state => ['retiring', 'retirement-unknown'].includes(state);
 const phases = new Set(['prepared', 'applying', 'unknown', 'absent', 'complete', 'declined', 'retired', 'retiring', 'retirement-unknown']);
-const pending = state => ['applying', 'unknown', 'absent'].includes(state) || retiring(state);
+const originalPending = state => ['applying', 'unknown', 'absent'].includes(state);
+const pending = state => originalPending(state) || retiring(state);
 const hash = text => createHash('sha256').update(text).digest('hex');
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/.test(value);
@@ -196,7 +197,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     return repo.update((read, write) => {
       const old = getRow(read, key, row.selection, row.reviewId);
       if (old.commandDigest !== row.commandDigest) fail('case_planning_review_changed');
-      if (!pending(old.state) || old.attempt !== row.attempt || old.state === state) return project(old, row.selection);
+      if (!originalPending(old.state) || old.attempt !== row.attempt || old.state === state) return project(old, row.selection);
       const next = { ...old, state };
       write.document(key + ':' + row.reviewId, 'application', next);
       return project(next, row.selection);
@@ -241,20 +242,26 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     });
   }
 
-  async function resolveRetirement(key, row, response) {
+  async function resolveRetirement(key, row, response, newerCaseVersion) {
     const command = commandAt(row, row.selection);
     if (response && (response.schema !== 'service.case-planning-disposition.v1' || response.subject !== row.subject
       || !equal(response.store, { ...command.expected_store, activation_id: row.activationId })
       || response.case_id !== row.selection.caseId || response.original_operation !== command.operation
       || response.original_request_id !== command.request_id || response.original_command_digest !== row.commandDigest
+      || !['committed', 'absent', 'retired'].includes(response.status)
       || response.request && !equal(response.request, { request_id: row.retirement.requestId,
-        command_digest: row.retirement.commandDigest }))) fail('case_planning_result_unavailable');
+        command_digest: row.retirement.commandDigest })
+      || response.status === 'absent' && (response.request !== null || response.result !== null)
+      || response.status === 'retired' && (!id(response.retirement_request_id) || response.result !== null))) {
+      fail('case_planning_result_unavailable');
+    }
     if (response?.status === 'committed') return record(key, row, response.result);
-    const terminal = response?.status === 'retired' && response.request;
+    const retiredAtCaseVersion = response?.status === 'retired' ? command.expected_version
+      : response?.status === 'absent' ? newerCaseVersion : undefined;
     return repo.update((read, journal) => {
       const old = getRow(read, key, row.selection, row.reviewId);
       if (!retiring(old.state) || old.retirement.attempt !== row.retirement.attempt) return project(old, row.selection);
-      const next = terminal ? { ...old, state: 'retired', retiredAtCaseVersion: command.expected_version }
+      const next = retiredAtCaseVersion ? { ...old, state: 'retired', retiredAtCaseVersion }
         : { ...old, state: 'retirement-unknown' };
       journal.document(key + ':' + row.reviewId, 'application', next);
       return project(next, row.selection);
@@ -312,12 +319,13 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
         await port.admit(selection, saved, 'view');
         return project(saved, selection);
       }
-      if (saved.state !== 'absent') fail('case_planning_recovery_required');
+      if (saved.state !== 'absent' && !retiring(saved.state)) fail('case_planning_recovery_required');
       const command = commandAt(saved, selection);
       if (action.caseVersion <= command.expected_version) fail('case_planning_original_still_admissible');
       // First observe an irrevocably newer Case version in the same owner,
       // then query the original. An original that committed earlier is retained.
       const response = await port.retireAbsent(selection, saved, action.caseVersion);
+      if (retiring(saved.state)) return resolveRetirement(key, saved, response, action.caseVersion);
       if (response.status === 'committed' && response.commandDigest === saved.commandDigest) {
         return record(key, saved, response.result);
       }

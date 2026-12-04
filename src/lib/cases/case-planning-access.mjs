@@ -285,7 +285,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
         planningDispositionJson(row.commandJson, randomUUID(), row.retirement.requestId));
     },
     async retireAbsent(selection, row, caseVersion) {
-      const selected = await admit(selection, row, 'recover');
+      const selected = await admit(selection, row, row.retirement ? 'recover-retirement' : 'recover');
       const original = JSON.parse(row.commandJson);
       const { witness } = await preparation(selected);
       const { binding } = selected;
@@ -297,6 +297,10 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       if (current?.case_id !== selection.caseId || current.case_version !== caseVersion
         || current.case_version <= original.expected_version || current.lane !== 'guarded_v2'
         || !equal(current.owner_observation, serviceStore)) fail('case_planning_original_still_admissible');
+      if (row.retirement) {
+        return nativeCall(selection, { ...selected, witness }, 'query',
+          planningDispositionJson(row.commandJson, randomUUID(), row.retirement.requestId));
+      }
       return recoverOriginal(selection, { ...selected, witness }, row);
     },
   };

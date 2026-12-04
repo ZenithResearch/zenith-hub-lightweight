@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-planning-retirement-progression-input-updates.v1",
+  "previousLedgerSha256": "df6e1f29d0cfed18eb8449016e55d856a44025ea07798c74b3bdc959c113a2b5",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "aa5c85bb9b3a8f19ada1daa459ec9279ef6fb518a05a10424b7819b5a9531457",
+      "sha256": "c7271a87fc06db651245156f3d9b66030be17ce9d08bbcf41aa4cf0bb43576bd",
+      "reason": "Use shared controls for the disposition of an interrupted retirement after Case progression.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/case-planning.test.mjs"
+      ]
+    }
+  ]
+}

@@ -144,10 +144,14 @@ export function CaseProcedurePlanning({procedure, manifests, selectedManifest, r
           <button type="button" disabled={busy} onClick={() => onReview("recover", review.reviewId)}>Check retirement result</button>
           {review.state === "retirement-unknown" && !staleOriginal && onRetryRetirement &&
             <button type="button" disabled={busy} onClick={() => onRetryRetirement(review.reviewId)}>Retry retirement</button>}
+          {staleOriginal && onRetireAbsent &&
+            <button type="button" disabled={busy} onClick={() => onRetireAbsent(review.reviewId)}>Resolve stale commands</button>}
         </div>
       </>}
-      {review.state === "retired" && <p role="status">{review.retirement
+      {review.state === "retired" && <p role="status">{review.retirement && review.retiredAtCaseVersion === review.original.caseVersion
         ? "The owner confirmed the original command was retired."
+        : review.retirement
+        ? `The owner found no result for either command. Both are stale at Case version ${review.retiredAtCaseVersion}.`
         : `Original command retired after the owner confirmed Case version ${review.retiredAtCaseVersion} and an absent result.`}</p>}
       {review.state === "complete" && (review.resultHref ? <a href={review.resultHref}>Open recorded proposal</a>
         : <p role="status">{review.kind === "manifest" ? "Executable evidence recorded." : "Case proposal recorded."}</p>)}
