@@ -843,17 +843,17 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/service-management",
-    "commit": "c12698ed0b1b7e2839a7362e069702bc1d1a944c",
+    "commit": "8e9ad1cd14c5be0474785bb7a48ca31e2360ddee",
     "files": [
       {
         "path": "profiles/cases/service.query.v2.schema.json",
         "upstream_path": "contracts/service.query.v2.schema.json",
-        "sha256": "152e27e729aaed951a0799d06bb4baa4b00ae9b46d5ff0ad2d272fdbefcc07d2"
+        "sha256": "3c2e2308e7f9c5e45d27b45f3964fbf822378eeb7af31b4e8556b0c6f8e4a340"
       },
       {
         "path": "profiles/cases/service.query-result.v2.schema.json",
         "upstream_path": "contracts/service.query-result.v2.schema.json",
-        "sha256": "a5abbfb8417d51bd79025b31286fc82dabf6d210dfd25e7f4c34907b6a63422b"
+        "sha256": "b1f0a30624964d9dd9ed6d07e6b68cfef9dafe4a0e09fd844f92e3bcfc907e9a"
       }
     ]
   },
@@ -929,6 +929,17 @@
         "path": "src/vendor/zenith-ui/Cases/ResponseSchemaSetup.tsx",
         "upstream_path": "src/Cases/ResponseSchemaSetup.tsx",
         "sha256": "09ff2d56dc18d43df4912996ec8a627bf8b40748d3872e9ebb0f3c7ce8326a26"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "42e7656bbce52072004674b65dbe41e1bff85ffd",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/Cases/CasePlanningEvidencePicker.tsx",
+        "upstream_path": "src/Cases/CasePlanningEvidencePicker.tsx",
+        "sha256": "0e1ca0dcbab9ecc56cb5760509def409511130adf8f763a53fc58bcfdd1e9e85"
       }
     ]
   }

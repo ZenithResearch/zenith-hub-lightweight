@@ -6,10 +6,11 @@ import {CaseProcedurePlanning, type PlanningProcedure, type PlanningReview} from
 import type {CasesScope} from "@/vendor/zenith-ui/Cases/CasesTypes";
 import {caseViewScope} from "@/lib/cases/view-cache.mjs";
 import type {RetainedServiceRef} from "@/lib/cases/handling-graph.mjs";
+import {CasePlanningEvidencePanel, type SelectedCaseEvidence} from "./CasePlanningEvidencePanel";
 
 type Readiness = {state: "unavailable"; reason: string} | {
   state: "available"; procedure: PlanningProcedure; canVerify: boolean; canPrepareProposal: boolean; canListManifests: boolean;
-  canRetireManifest?: boolean; canRetireProposal?: boolean;
+  canRetireManifest?: boolean; canRetireProposal?: boolean; canListEvidence?: boolean;
 };
 type Review = PlanningReview & {artifactRef?: RetainedServiceRef; manifestRef?: RetainedServiceRef;
   runtimeGraph?: {schema: "runtime.execution-graph.v1"; nodes: {step_id: string; depends_on: string[]}[]}};
@@ -17,7 +18,8 @@ type Manifest = {manifestRef: RetainedServiceRef; sourceRevision: number; review
 type ManifestPage = {rows: Manifest[]; nextCursor: string | null};
 type Status = {readiness: Readiness | null; review: Review | null};
 type ReviewAction = "apply" | "decline" | "recover" | "retry" | "retire-absent" | "retire-current" | "retry-retirement";
-type Operation = "inspect" | "inspect-recovery" | "list-manifests" | "prepare-manifest" | "prepare-proposal" | ReviewAction;
+type Operation = "inspect" | "inspect-recovery" | "list-manifests" | "list-evidence" | "prepare-manifest" | "prepare-proposal" | ReviewAction;
+const noEvidence: SelectedCaseEvidence = {directoryRef: null, roleRef: null};
 
 class PlanningFailure extends Error {
   constructor(readonly status: number, readonly code: string) { super(errorMessage(code)); }
@@ -38,6 +40,7 @@ const errorMessage = (code: string) => ({
   case_read_scope_changed: "Case planning access changed. Refresh the Case to use its current owner scope.",
   case_source_identity_mismatch: "The selected Case owner changed. Refresh before opening a review.",
   case_planning_selection_changed: "The Case or selected SOP evidence changed. Refresh before preparing a new review.",
+  case_planning_evidence_differs: "The selected evidence differs from the authored handling plan. Choose that plan’s evidence before review.",
   case_planning_original_absent: "The owner confirmed no result for the original command.",
   case_planning_original_still_admissible: "The owner could not confirm a newer Case version. Keep the original review available.",
   case_planning_retirement_oversized: "This review is too large to retire and recover through the selected Wallet profile.",
@@ -56,6 +59,8 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [selectedEvidence, setSelectedEvidence] = useState(noEvidence);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
 
   async function request<T>(operation: Operation, fields: object, signal: AbortSignal): Promise<T> {
     const response = await fetch("/api/cases/planning", {
@@ -76,6 +81,7 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   function reportFailure(failure: unknown) {
     if (invalidatesSelection(failure)) {
       setReadiness(null); setReview(null); setManifests([]); setSelectedManifest(""); setCursor(null);
+      setSelectedEvidence(noEvidence); setEvidenceBusy(false);
     }
     setError(failure instanceof Error ? failure.message : errorMessage(""));
   }
@@ -89,6 +95,8 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   }
 
   useEffect(() => {
+    setSelectedEvidence(noEvidence);
+    setEvidenceBusy(false);
     const life = new AbortController();
     active.current = life;
     void (async () => {
@@ -110,7 +118,7 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   }, [scopeKey, caseId, caseVersion, inspection]);
 
   function perform(task: (signal: AbortSignal) => Promise<void>) {
-    if (active.current) return;
+    if (active.current || evidenceBusy) return;
     const life = new AbortController();
     active.current = life;
     setBusy(true);
@@ -126,7 +134,8 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     if (kind === "proposal" && !manifest) return;
     perform(async signal => {
       const value = await request<Review>(kind === "manifest" ? "prepare-manifest" : "prepare-proposal",
-        kind === "proposal" ? {manifestRef: manifest!.manifestRef} : {}, signal);
+        kind === "proposal" ? {manifestRef: manifest!.manifestRef,
+          ...(selectedEvidence.directoryRef || selectedEvidence.roleRef ? {evidenceSelection: selectedEvidence} : {})} : {}, signal);
       if (!signal.aborted) setReview(value);
     });
   }
@@ -159,7 +168,7 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     ...(review.manifestRef ? {manifestLabel: `${review.manifestRef.canonical_id} · revision ${review.manifestRef.object_revision}`} : {}),
     ...(review.kind === "proposal" && review.artifactRef ? {resultHref: proposalHref(review.artifactRef)} : {})};
   if (recoveryOnly && !view) return null;
-  return <CaseProcedurePlanning procedure={available?.procedure || null} busy={busy} error={error}
+  return <><CaseProcedurePlanning procedure={available?.procedure || null} busy={busy || evidenceBusy} error={error}
     message={readiness?.state === "unavailable" ? errorMessage(readiness.reason) : readiness ? "" : busy ? "Checking Case planning access…" : ""}
     manifests={manifests.map(row => ({key: id(row.manifestRef), label: `Recorded SOP revision ${row.sourceRevision} · ${row.manifestRef.canonical_id} · evidence revision ${row.manifestRef.object_revision}`}))}
     selectedManifest={selectedManifest} review={view} caseVersion={caseVersion} canVerify={Boolean(available?.canVerify)} canPrepare={Boolean(available?.canPrepareProposal)} canRetry={!recoveryOnly}
@@ -167,5 +176,15 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     onRetireCurrent={canRetire ? reviewId => act("retire-current", reviewId) : undefined}
     onRetryRetirement={canRetire ? reviewId => act("retry-retirement", reviewId) : undefined}
     onNextManifests={cursor ? () => perform(signal => loadManifests(signal, cursor, true)) : undefined}
-    sourceLink={recoveryOnly ? null : <Link href="/workspace/procedures">Browse SOPs</Link>}/>;
+    sourceLink={recoveryOnly ? null : <Link href="/workspace/procedures">Browse SOPs</Link>}/>
+    {!recoveryOnly && available ? <CasePlanningEvidencePanel key={JSON.stringify([scopeKey, caseId, caseVersion])}
+      admitted={Boolean(available.canListEvidence)} disabled={busy} selected={selectedEvidence} onSelect={setSelectedEvidence}
+      onDenial={(kind, failure) => {
+        if (invalidatesSelection(failure)) reportFailure(failure);
+        else if (failure instanceof PlanningFailure && failure.code === "case_planning_evidence_not_admitted") {
+          setSelectedEvidence(current => kind === "role-binding" ? {...current, roleRef: null} : {...current, directoryRef: null});
+        }
+      }}
+      onBusy={setEvidenceBusy} read={(kind, cursor, signal) => request("list-evidence", {kind, cursor}, signal)}/> : null}
+  </>;
 }

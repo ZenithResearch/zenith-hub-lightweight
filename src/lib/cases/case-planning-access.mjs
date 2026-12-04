@@ -12,9 +12,10 @@ import { logicalStore, nativePlanningLimit, planningDisposition, planningDisposi
 
 const bridge = path.resolve('profiles/cases/reviewed_case_planning.py');
 const query = 'case.plan.manifest.list';
+const evidenceQuery = 'case.plan.evidence.list';
 const recover = 'command.result.get';
 const native = operation => `service.${operation}.v2`;
-const operations = [query, recover, planningRetire, planningDisposition, ...Object.values(reviewedPlanning)].map(native);
+const operations = [query, evidenceQuery, recover, planningRetire, planningDisposition, ...Object.values(reviewedPlanning)].map(native);
 const hash = raw => createHash('sha256').update(raw).digest('hex');
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/.test(value);
@@ -135,7 +136,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       });
       const value = JSON.parse(result.stdout);
       if (closed(value, ['error'])) fail(['case_planning_not_qualified', 'case_planning_selection_changed',
-        'case_planning_result_unavailable', 'case_planning_authored_source_required'].includes(value.error)
+        'case_planning_result_unavailable', 'case_planning_authored_source_required', 'case_planning_evidence_not_admitted'].includes(value.error)
         ? value.error : 'case_planning_result_unavailable');
       if (!closed(value, ['result'])) fail('case_planning_result_unavailable');
       return value.result;
@@ -222,6 +223,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
           return { state: 'unavailable', reason: 'case_planning_selection_changed' };
         }
         return { state: 'available', procedure: summary(config), canListManifests: selected.grants.has(query),
+          ...(selected.grants.has(evidenceQuery) ? { canListEvidence: true } : {}),
           canVerify: selected.grants.has(reviewedPlanning.manifest) && selected.grants.canRecover(reviewedPlanning.manifest),
           canRetireManifest: selected.grants.canRetire(reviewedPlanning.manifest),
           canRetireProposal: selected.grants.canRetire(reviewedPlanning.proposal),
@@ -256,6 +258,24 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
         && equal(row.reviewed_observation?.policy_ref, current.policy_ref));
       return { rows: admitted.map(row => ({ manifestRef: row.manifest_ref, sourceRevision: row.source_revision,
         draftSha256: row.draft_sha256, reviewed: true })), nextCursor: result.next_cursor };
+    },
+    async listEvidence(selection, kind, cursor, caseVersion) {
+      const selected = await resolve(selection);
+      if (!selected?.grants.has(evidenceQuery)) fail('case_planning_evidence_not_admitted');
+      const { config, witness } = await preparation(selected);
+      const current = await readHandling(selection);
+      const store = matchesStore(selection.scope, selected.binding.activationId);
+      if (current.case?.version !== caseVersion || !equal(current.case_ref, config.case_ref)
+        || !equal(current.owner_observation, store)) fail('case_planning_selection_changed');
+      const result = await nativeCall(selection, { ...selected, witness }, 'query', stableJSON({
+        schema: 'service.query.v2', request_id: randomUUID(), operation: evidenceQuery,
+        expected_store: logicalStore(selection.scope), resource: { kind: 'Case', id: selection.caseId },
+        payload: { expected_activation_id: selected.binding.activationId, kind, cursor, limit: 25,
+          procedure_origin: kind === 'role-binding' ? config.procedure_origin : null },
+      }));
+      if (result.case_id !== selection.caseId || !equal(result.owner_observation, store) || result.kind !== kind
+        || !Array.isArray(result.rows) || result.rows.length > 25) fail('case_planning_result_unavailable');
+      return { rows: result.rows, nextCursor: result.next_cursor };
     },
     async prepare(selection, action) {
       const selected = await resolve(selection), operation = reviewedPlanning[action.kind];

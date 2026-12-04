@@ -100,6 +100,19 @@ function references(command, kind) {
     : { caseRef: command.payload.content?.case_ref, requestRef: command.payload.content?.request_ref };
 }
 
+function compareAuthoredEvidence(command, selection) {
+  if (selection === undefined) return;
+  if (!closed(selection, ['directoryRef', 'roleRef'])
+    || ![selection.directoryRef, selection.roleRef].every(ref => ref === null || ref && typeof ref === 'object' && !Array.isArray(ref))) {
+    fail('invalid_case_planning', 400);
+  }
+  const instance = command.payload.instance_selections;
+  if (selection.directoryRef && !instance?.recipient_directory_refs?.some(ref => equal(ref, selection.directoryRef))
+    || selection.roleRef && !instance?.role_bindings?.some(row => equal(row.binding_ref, selection.roleRef))) {
+    fail('case_planning_evidence_differs');
+  }
+}
+
 function runtimeGraph(value) {
   if (value === null || value === undefined) return null;
   const identifiers = values => Array.isArray(values) && values.length <= 1000 && values.every(runtimeId);
@@ -215,7 +228,9 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     if (previous && pending(previous.state)) fail('case_planning_recovery_required');
     if (previous?.state === 'prepared' && previous.expiresAt > clock()) {
       if (previous.kind !== kind || !equal(previous.manifestRef, manifestRef)) fail('case_planning_review_pending');
-      if (commandAt(previous, selection).expected_version !== action.caseVersion) fail('case_planning_selection_changed');
+      const command = commandAt(previous, selection);
+      if (command.expected_version !== action.caseVersion) fail('case_planning_selection_changed');
+      compareAuthoredEvidence(command, action.evidenceSelection);
       await port.admit(selection, previous, 'prepare');
       return project(previous, selection);
     }
@@ -227,6 +242,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       runtimeGraph: runtimeGraph(sealed.runtimeGraph) };
     const command = commandAt(row, selection);
     if (command.expected_version !== action.caseVersion) fail('case_planning_selection_changed');
+    compareAuthoredEvidence(command, action.evidenceSelection);
     if (command.request_id !== requestId || !Number.isSafeInteger(row.expiresAt) || row.expiresAt <= clock()
       || kind === 'proposal' && !equal(command.payload.content?.runtime?.manifest_ref, manifestRef)) {
       fail('case_planning_review_changed');
@@ -377,10 +393,12 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
 
   return async action => {
     const op = action?.operation;
-    const fields = { inspect: [], 'inspect-recovery': [], 'list-manifests': ['cursor'], 'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
+    const fields = { inspect: [], 'inspect-recovery': [], 'list-manifests': ['cursor'], 'list-evidence': ['kind', 'cursor'],
+      'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
       apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'], 'retire-absent': ['reviewId'],
       'retire-current': ['reviewId'], 'retry-retirement': ['reviewId'] };
-    if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'scope', 'caseId', 'caseVersion', ...fields[op]])
+    const optional = op === 'prepare-proposal' && Object.hasOwn(action, 'evidenceSelection') ? ['evidenceSelection'] : [];
+    if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'scope', 'caseId', 'caseVersion', ...fields[op], ...optional])
       || fields[op].includes('reviewId') && !uuid(action.reviewId)) fail('invalid_case_planning', 400);
     const selection = await select(action), key = keyFor(selection);
     if (op === 'inspect' || op === 'inspect-recovery') {
@@ -397,11 +415,13 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       }
       return { readiness, review: project(review, selection) };
     }
-    if (op === 'list-manifests') {
+    if (op === 'list-manifests' || op === 'list-evidence') {
       if (action.cursor !== null && (typeof action.cursor !== 'string' || !action.cursor.length || action.cursor.length > 8192)) {
         fail('invalid_case_planning', 400);
       }
-      return port.listManifests(selection, action.cursor, action.caseVersion);
+      if (op === 'list-manifests') return port.listManifests(selection, action.cursor, action.caseVersion);
+      if (!['recipient-directory', 'role-binding'].includes(action.kind)) fail('invalid_case_planning', 400);
+      return port.listEvidence(selection, action.kind, action.cursor, action.caseVersion);
     }
     if (op === 'prepare-manifest' || op === 'prepare-proposal') return prepare(selection, action, key);
     return write(selection, action, key);

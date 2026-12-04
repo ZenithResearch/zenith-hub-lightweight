@@ -20,6 +20,8 @@ const manifestRef = { schema_id: 'urn:service-management:source-evidence:v1', ca
   store_id: store.store_id, dataset_epoch: store.dataset_epoch, sha256: '3'.repeat(64) };
 const proposalRef = { ...manifestRef, schema_id: 'urn:service-management:case-handling-plan:v1',
   canonical_id: 'proposal-first', sha256: '4'.repeat(64) };
+const directoryRef = { ...manifestRef, canonical_id: 'case-directory-one', sha256: '5'.repeat(64) };
+const roleRef = { ...manifestRef, canonical_id: 'owner-role-one', sha256: '6'.repeat(64) };
 
 function fixture() {
   const documents = new Map(), effects = [], prepared = [], queries = [], retirements = [], dispositionReads = [];
@@ -62,6 +64,7 @@ function fixture() {
   const port = {
     async inspect() { return { state: 'available' }; },
     async listManifests(selection, cursor) { return { selection, rows: [], nextCursor: cursor }; },
+    async listEvidence(selection, kind, cursor, caseVersion) { return { selection, kind, nextCursor: cursor, caseVersion }; },
     async prepare(selection, { kind, requestId, manifestRef: chosen }) {
       prepared.push(kind);
       const payload = { expected_activation_id: store.activation_id, request_version: 4,
@@ -69,7 +72,8 @@ function fixture() {
       if (kind === 'manifest') Object.assign(payload, { case_ref: caseRef, request_ref: requestRef });
       else Object.assign(payload, { content: { case_ref: caseRef, request_ref: requestRef,
         handling_graph: { nodes: [{ id: 'authored-review' }], edges: [] }, runtime: { manifest_ref: chosen } },
-        runtime_support: [{ node_id: 'authored-review', step_id: 'execute-review' }] });
+        runtime_support: [{ node_id: 'authored-review', step_id: 'execute-review' }],
+        instance_selections: { recipient_directory_refs: [directoryRef], role_bindings: [{ binding_ref: roleRef }] } });
       const commandJson = stableJSON({ schema: 'service.command.v2', request_id: requestId, operation: reviewedPlanning[kind],
         expected_store: { store_id: store.store_id, dataset_epoch: store.dataset_epoch },
         resource: { kind: 'Case', id: selection.caseId }, expected_version: caseVersion, payload });
@@ -118,6 +122,31 @@ function fixture() {
     setClock: value => { clock = value; }, setLose: value => { lose = value; }, setCommitted: value => { committed = value; },
     setBadResult: value => { badResult = value; }, setAllow: value => { allow = value; } };
 }
+
+test('role and directory discovery reads only the exact guarded Case selection', async () => {
+  const f = fixture(), controller = f.newController();
+  const action = { ...selector, operation: 'list-evidence', kind: 'role-binding', cursor: 'opaque-owner-cursor' };
+  const result = await controller(action);
+  assert.equal(result.selection.caseId, selector.caseId);
+  assert.equal(result.caseVersion, selector.caseVersion);
+  assert.equal(result.nextCursor, action.cursor);
+  await assert.rejects(() => controller({ ...action, kind: 'anything' }), { code: 'invalid_case_planning' });
+  f.setGeneration('another-owner');
+  await assert.rejects(() => controller(action), { code: 'case_planning_scope_changed' });
+  assert.deepEqual(f.effects, []);
+});
+
+test('selected evidence must appear in the authored proposal before a review is retained or reused', async () => {
+  const f = fixture(), controller = f.newController();
+  const prepare = { ...selector, operation: 'prepare-proposal', manifestRef };
+  const wrong = { ...prepare, evidenceSelection: { directoryRef, roleRef: { ...roleRef, sha256: '9'.repeat(64) } } };
+  await assert.rejects(() => controller(wrong), { code: 'case_planning_evidence_differs' });
+  assert.equal((await controller({ ...selector, operation: 'inspect' })).review, null);
+  const accepted = await controller({ ...prepare, evidenceSelection: { directoryRef, roleRef } });
+  assert.equal(accepted.state, 'prepared');
+  await assert.rejects(() => controller(wrong), { code: 'case_planning_evidence_differs' });
+  assert.deepEqual(f.effects, []);
+});
 
 test('same-version retirement survives a lost response and clarifies the exact native request by query', async () => {
   const f = fixture(), controller = f.newController();

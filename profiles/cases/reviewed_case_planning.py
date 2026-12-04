@@ -15,6 +15,7 @@ ZERO_ID = "00000000-0000-0000-0000-000000000000"
 MANIFEST = "case.plan.manifest.prepare-reviewed"
 PROPOSAL = "case.plan.generated-proposal.publish-reviewed"
 MANIFEST_LIST = "case.plan.manifest.list"
+EVIDENCE_LIST = "case.plan.evidence.list"
 RECOVER = "command.result.get"
 ABSENT_RESULT = "case_planning_original_absent"
 WRITES = {MANIFEST, PROPOSAL}
@@ -64,6 +65,10 @@ def service_transport(endpoint):
                     and result.get("schema") == "service.error.v1" and result.get("request_id") == request["request_id"]
                     and isinstance(result.get("error"), dict) and result["error"].get("code") == ABSENT_RESULT):
                 raise ServiceError(ABSENT_RESULT)
+            if (response.status in {401, 403} and request.get("operation") == EVIDENCE_LIST
+                    and isinstance(result, dict) and result.get("schema") == "service.error.v1"
+                    and result.get("request_id") == request["request_id"]):
+                raise PlanningPipeError("case_planning_evidence_not_admitted")
             require(response.status == 200, "case_planning_result_unavailable")
             return result
         finally:
@@ -89,7 +94,7 @@ def service_dispatch(value):
     if value["mode"] == "issue" and operation in {*WRITES, "case.plan.review.retire"}:
         return GuardedClient(transport).execute(body, evidence)
     require(value["mode"] == "query")
-    if operation in (MANIFEST_LIST, "case.plan.review.disposition.get"):
+    if operation in (MANIFEST_LIST, EVIDENCE_LIST, "case.plan.review.disposition.get"):
         return ReadClient(transport).query(body, evidence)["data"]
     require(operation == RECOVER and body.get("payload", {}).get("command", {}).get("operation") in WRITES)
     try:
