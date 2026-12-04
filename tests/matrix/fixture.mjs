@@ -7,8 +7,8 @@ import {saveMatrixSession} from '../../src/lib/setup/matrix-session.mjs';
 import {digest} from '../../src/lib/setup/catalog.mjs';
 import {createConversationController} from '../../src/lib/matrix/conversations.mjs';
 import {operatorCsrf} from '../../src/lib/operator-session.mjs';
-export async function fixture(t,{encrypted=false,engineFactory,requestCards}={}){
- const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-chat-'))),userId='@alice:fixture.invalid',deviceId='HUBCHAT',roomId='!room:fixture.invalid',token='fixture-chat-token';
+export async function fixture(t,{encrypted=false,engineFactory,requestCards,userId='@alice:fixture.invalid',roomId='!room:fixture.invalid'}={}){
+ const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-chat-'))),deviceId='HUBCHAT',token='fixture-chat-token';
  const state={encrypted,member:true,canSend:true,whoUser:userId,deviceId,deny:false,dropAfterCommit:false,sends:[],events:[],deviceKeys:null,syncs:0,uploads:0,queries:0};
  const event=(type,content,state_key='')=>({type,content,state_key,sender:userId,event_id:'$state-'+type,origin_server_ts:1});
  const server=createServer(async(req,res)=>{

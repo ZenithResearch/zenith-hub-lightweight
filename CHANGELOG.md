@@ -15,6 +15,7 @@
 
 ### Added
 - Review and recover exact replacement reauthorizations and abandonments in Cases — keep Service decisions versioned and separate from discarding a local review.
+- Seal one reviewed Frank dispatch through the managed Matrix device — recheck Service pre-send admission through the owner-private socket before returning ciphertext.
 - Serve the exact authenticated Matrix original to the selected Case owner over a private connection — enable reviewed receiver evidence through the normal Hub entrypoint.
 - Pin the current Service Case read contracts — preserve the generated proposal and exact Matrix delivery query shapes used during review.
 - Review, apply and recover conditional Case replacements — retain the exact previous release, run version, disposition and carry-forward selectors.
