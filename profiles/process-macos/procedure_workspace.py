@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
 import subprocess
 import sys
@@ -28,6 +29,7 @@ WALLET = "native/castalia-wallet-service"
 COMMAND_DIR = "data/procedure-workspace-commands"
 KEY = re.compile(r"[a-f0-9]{48}")
 SHA256 = re.compile(r"[a-f0-9]{64}")
+RESULT_LOOKUP = "procedure.command.result.get"
 
 
 class BoundaryError(ValueError):
@@ -133,7 +135,9 @@ def read_retained(path):
         with no_follow_file(path, os.O_RDONLY) as record:
             raw = record.read(MAX_INPUT + 1)
             require(0 < len(raw) <= MAX_INPUT, "procedure_workspace_unavailable")
-            return closed(decode(raw), ("runtime_endpoint", "command", "command_sha256", "phase"))
+            value = decode(raw)
+            fields = ("runtime_endpoint", "command", "command_sha256", "phase")
+            return closed(value, (*fields, "authority_selection") if "authority_selection" in value else fields)
     except FileNotFoundError:
         return None
 
@@ -156,13 +160,13 @@ def retain(path, value):
 
 
 class ProcedureWorkspace:
-    def __init__(self, root, selection, *, client_factory=ProcedureClient, signer=None):
+    def __init__(self, root, selection, *, client_factory=ProcedureClient, v2_client_factory=None, signer=None):
         require(root.is_absolute() and root.resolve(strict=True) == root and SHA256.fullmatch(selection),
                 "procedure_workspace_unavailable")
         check_directory(root)
         config = closed(pinned_configuration(root / CONFIG, selection), (
             "schema", "runtime_endpoint", "namespace", "expected_store", "wallet_sha256", "wallet_config_sha256"))
-        require(config["schema"] == "hub.procedure-workspace-owner.v1"
+        require(config["schema"] in ("hub.procedure-workspace-owner.v1", "hub.procedure-workspace-owner.v2")
                 and all(type(config[field]) is str and SHA256.fullmatch(config[field])
                         for field in ("wallet_sha256", "wallet_config_sha256")), "procedure_workspace_unavailable")
         endpoint = urlsplit(config["runtime_endpoint"])
@@ -170,16 +174,46 @@ class ProcedureWorkspace:
                 and config["runtime_endpoint"] == f"http://127.0.0.1:{endpoint.port}", "procedure_workspace_unavailable")
         self.root, self.config = root, config
         self.client = client_factory(config["runtime_endpoint"], timeout=8)
+        self.transport_v2 = config["schema"] == "hub.procedure-workspace-owner.v2"
+        self.v2_client_factory, self.v2_client = v2_client_factory, None
         self.signer = signer or self.wallet_evidence
+
+    def procedure_client(self, version):
+        require(type(version) is int and version in (1, 2))
+        if version == 1:
+            return self.client
+        require(self.transport_v2, "procedure_v2_unavailable")
+        if self.v2_client is None:
+            factory = self.v2_client_factory
+            if factory is None:
+                try:
+                    from process_runtime_client.procedure_v2 import ProcedureV2Client
+                except ImportError:
+                    raise BoundaryError("procedure_v2_unavailable") from None
+                factory = ProcedureV2Client
+            self.v2_client = factory(self.config["runtime_endpoint"], timeout=8)
+        return self.v2_client
+
+    def authority_selection(self):
+        selected = {key: self.config[key] for key in ("wallet_sha256", "wallet_config_sha256")}
+        binding = pinned_configuration(self.root / WALLET_CONFIG, selected["wallet_config_sha256"]).get("store_binding")
+        identity_fields = ("store_id", "subject_id", "application", "purpose")
+        if (type(binding) is dict and all(type(binding.get(key)) is str and binding[key] for key in identity_fields)
+                and re.fullmatch(r"[a-f0-9]{32}", binding["store_id"])
+                and len(binding["subject_id"]) <= 128 and binding["application"] == "runtime"
+                and binding["purpose"] == "secs-service-holder-proof.v1"):
+            selected["holder"] = {key: binding[key] for key in identity_fields}
+        return selected
 
     def wallet_config(self):
         value = pinned_configuration(self.root / WALLET_CONFIG, self.config["wallet_config_sha256"])
-        require(value.get("schema") == "castalia.wallet-service-command.runtime-procedure.v1"
-                and value.get("application") == "runtime", "procedure_workspace_unavailable")
+        schema = "castalia.wallet-service-command.runtime-procedure.v2" if self.transport_v2 else (
+            "castalia.wallet-service-command.runtime-procedure.v1")
+        require(value.get("schema") == schema and value.get("application") == "runtime", "procedure_workspace_unavailable")
         scope = value.get("runtime_procedure", {})
-        require(scope.get("expected_store") == self.config["expected_store"] and type(scope.get("grants")) is list,
-                "procedure_workspace_unavailable")
-        return scope["grants"]
+        require(scope.get("expected_store") == self.config["expected_store"] and type(scope.get("grants")) is list
+                and type(scope.get("recovery", [])) is list, "procedure_workspace_unavailable")
+        return scope
 
     def wallet_evidence(self, mode, body):
         check_wallet_executable(self.root / WALLET, self.config["wallet_sha256"])
@@ -191,10 +225,11 @@ class ProcedureWorkspace:
         require(result.returncode == 0, "procedure_command_unconfirmed" if mode != "query" else "forbidden")
         return signed_evidence(result.stdout)
 
-    def envelope(self, kind, request_id, operation, payload):
+    def envelope(self, kind, request_id, operation, payload, version=1):
         require(type(request_id) is str and KEY.fullmatch(request_id))
+        client = self.procedure_client(version)
         document = {
-            "schema": f"procedure.{kind}.v1",
+            "schema": f"procedure.{kind}.v{version}",
             "operation": operation,
             "request_id": request_id,
             "namespace": self.config["namespace"],
@@ -202,13 +237,25 @@ class ProcedureWorkspace:
             "payload": payload,
         }
         try:
-            return validate_wire(document, kind)
+            validator = validate_wire if version == 1 else client.validate_wire
+            return validator(document, kind)
         except RuntimeClientError:
             raise BoundaryError("invalid_procedure_request") from None
 
-    def admit(self, command):
-        requested = {"operation": f"runtime.{command['operation']}.v1", "resource": resource_for(command)}
-        require(requested in self.wallet_config(), "forbidden")
+    @staticmethod
+    def version(value, kind):
+        schema = value.get("schema")
+        require(schema in (f"procedure.{kind}.v1", f"procedure.{kind}.v2"), "procedure_review_changed")
+        return int(schema[-1])
+
+    @staticmethod
+    def grant(value, version):
+        # The v2 resource paths extend the v1 convention. Exact source and
+        # catalog resources remain the same for corresponding operations.
+        return {"operation": f"runtime.{value['operation']}.v{version}", "resource": resource_for(value)}
+
+    def admit(self, value, kind):
+        require(self.grant(value, self.version(value, kind)) in self.wallet_config()["grants"], "forbidden")
 
     def preview(self, command):
         payload = dict(command["payload"])
@@ -219,10 +266,17 @@ class ProcedureWorkspace:
                 raise BoundaryError("invalid_procedure_request") from None
         attachments = []
         for kind in ("originals", "instructions"):
-            if kind not in payload:
+            selection = payload.get(kind)
+            if selection is None:
                 continue
+            if type(selection) is dict and selection["choice"] == "keep":
+                continue
+            original_replacement = type(selection) is dict
             rows = []
-            for file in payload[kind]:
+            for file in selection["entries"] if original_replacement else selection:
+                if file.get("action") == "retain":
+                    rows.append(file)
+                    continue
                 encoded = file["content_base64"]
                 raw = base64.b64decode(encoded, validate=True)
                 require(base64.b64encode(raw).decode("ascii") == encoded)
@@ -230,47 +284,64 @@ class ProcedureWorkspace:
                               "byte_length": len(raw), "sha256": digest(raw)}
                 rows.append(attachment)
                 attachments.append({"kind": kind, **attachment})
-            payload[kind] = rows
-        return {"request_id": command["request_id"], "operation": command["operation"], "namespace": command["namespace"],
-                "store": command["expected_store"], "command_sha256": digest(canonical(command)),
-                "payload": payload, "attachments": attachments}
+            payload[kind] = {**selection, "entries": rows} if original_replacement else rows
+        preview = {"request_id": command["request_id"], "operation": command["operation"], "namespace": command["namespace"],
+                   "store": command["expected_store"], "command_sha256": digest(canonical(command)),
+                   "payload": payload, "attachments": attachments}
+        if self.version(command, "command") == 2:
+            preview["wire_version"] = 2
+        return preview
 
-    def apply(self, request_id, *, command=None, command_sha256=None, retry=False):
+    def command_path(self, request_id, *, create=False):
         require(type(request_id) is str and KEY.fullmatch(request_id))
         directory = self.root / COMMAND_DIR
         check_directory(directory.parent)
-        if command is not None:
+        if create:
             directory.mkdir(mode=0o700, exist_ok=True)
             sync_directory(directory.parent)
         try:
             check_directory(directory)
         except FileNotFoundError:
             raise BoundaryError("procedure_review_missing") from None
-        with no_follow_file(directory / ".owner-lock", os.O_RDWR | os.O_CREAT) as lock:
+        return directory / (request_id + ".json")
+
+    def retained_command(self, request_id, retained):
+        require(retained is not None, "procedure_review_missing")
+        saved = retained["command"]
+        version = self.version(saved, "command")
+        require(retained["phase"] in ("prepared", "dispatch_started")
+                and retained["runtime_endpoint"] == self.config["runtime_endpoint"]
+                and retained["command_sha256"] == digest(canonical(saved))
+                and self.envelope("command", request_id, saved["operation"], saved["payload"], version) == saved,
+                "procedure_review_changed")
+        return saved, version
+
+    def apply(self, request_id, *, command=None, command_sha256=None):
+        path = self.command_path(request_id, create=command is not None)
+        with no_follow_file(path.parent / ".owner-lock", os.O_RDWR | os.O_CREAT) as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            path = directory / (request_id + ".json")
             retained = read_retained(path)
             first_apply = False
             if command is not None:
-                self.admit(command)
+                self.admit(command, "command")
                 require(command_sha256 == self.preview(command)["command_sha256"], "procedure_review_changed")
                 selected = {"runtime_endpoint": self.config["runtime_endpoint"], "command": command,
                             "command_sha256": command_sha256}
                 if retained is None:
-                    retained = {**selected, "phase": "prepared"}
+                    retained = {**selected, "phase": "prepared", "authority_selection": self.authority_selection()}
                     retain(path, retained)
                     first_apply = True
                 else:
                     require(selected == {field: retained[field] for field in selected}, "procedure_review_changed")
-            require(retained is not None, "procedure_review_missing")
-            saved = retained["command"]
+            saved, version = self.retained_command(request_id, retained)
             phase = retained["phase"]
-            require(phase in ("prepared", "dispatch_started")
-                    and retained["runtime_endpoint"] == self.config["runtime_endpoint"]
-                    and retained["command_sha256"] == digest(canonical(saved))
-                    and self.envelope("command", request_id, saved["operation"], saved["payload"]) == saved,
-                    "procedure_review_changed")
-            self.admit(saved)
+            issuer = retained.get("authority_selection")
+            current_issuer = self.authority_selection()
+            same_selection = issuer == current_issuer
+            if issuer is not None and not same_selection:
+                require(issuer.get("holder") is not None and issuer["holder"] == current_issuer.get("holder"),
+                        "procedure_original_issuer_changed")
+            self.admit(saved, "command")
             if first_apply:
                 evidence = self.signer("issue", saved)
             else:
@@ -279,13 +350,41 @@ class ProcedureWorkspace:
                 except BoundaryError as error:
                     if phase != "prepared" or str(error) != "procedure_command_unconfirmed":
                         raise
-                    require(command is not None or retry, "procedure_original_issue_unconfirmed")
-                    # An explicit repeat of Apply may try the original exact issue when
-                    # the private journal proves no Runtime call could have started.
+                    # An exact unchanged selection plus the prepared phase proves no
+                    # Runtime dispatch could have started. Legacy or renewed same-holder
+                    # selections use native Resume only.
+                    require(same_selection, "procedure_original_issue_unconfirmed")
                     evidence = self.signer("issue", saved)
             if phase == "prepared":
                 retain(path, {**retained, "phase": "dispatch_started"})
-            return self.client.execute(saved, evidence)
+            return self.procedure_client(version).execute(saved, evidence)
+
+    def recover(self, request_id):
+        # This path performs no Apply, Resume, Issue or journal write. A pure
+        # observation of absence remains inconclusive while Apply may be in flight.
+        retained = read_retained(self.command_path(request_id))
+        saved, version = self.retained_command(request_id, retained)
+        require(self.transport_v2, "procedure_read_only_recovery_unavailable")
+        query = self.envelope("query", secrets.token_hex(24), RESULT_LOOKUP, {
+            "procedure_id": saved["payload"]["procedure_id"],
+            "original_wire_version": version,
+            "original_operation": saved["operation"],
+            "original_request_id": saved["request_id"],
+            "original_request_digest": retained["command_sha256"],
+        }, 2)
+        scope = self.wallet_config()
+        require(self.grant(query, 2) in scope["grants"]
+                and self.grant(saved, version) in scope.get("recovery", []), "forbidden")
+        data = self.procedure_client(2).query(query, self.signer("query", query))["data"]
+        if data["status"] == "absent":
+            raise BoundaryError("procedure_original_result_absent")
+        result = data["original_result"]
+        require(data["status"] == "committed" and data["original_request_digest"] == retained["command_sha256"]
+                and result["schema"] == f"procedure.result.v{version}"
+                and all(result[key] == saved[key] for key in ("request_id", "operation", "namespace"))
+                and result["store"] == saved["expected_store"] and result["duplicate"] is False,
+                "procedure_review_changed")
+        return result
 
     def handle(self, incoming):
         mode = incoming.get("mode")
@@ -294,18 +393,31 @@ class ProcedureWorkspace:
             self.wallet_config()
             check_wallet_executable(self.root / WALLET, self.config["wallet_sha256"])
             self.client.capabilities()
-            return {"namespace": self.config["namespace"], "store": self.config["expected_store"]}
+            status = {"namespace": self.config["namespace"], "store": self.config["expected_store"]}
+            if self.transport_v2:
+                try:
+                    self.procedure_client(2).capabilities()
+                    status["wire_versions"] = [1, 2]
+                except (BoundaryError, RuntimeClientError):
+                    status["wire_versions"] = [1]
+            return status
         if mode in ("recover", "retry"):
             closed(incoming, ("mode", "request_id"))
-            return {"result": self.apply(incoming["request_id"], retry=mode == "retry")}
+            route = self.recover if mode == "recover" else self.apply
+            return {"result": route(incoming["request_id"])}
         require(mode in ("read", "review", "apply"))
         names = ("mode", "request_id", "operation", "payload")
+        if "wire_version" in incoming:
+            names += ("wire_version",)
         closed(incoming, (*names, "command_sha256") if mode == "apply" else names)
-        value = self.envelope("query" if mode == "read" else "command", incoming["request_id"],
-                              incoming["operation"], incoming["payload"])
-        self.admit(value)
+        kind = "query" if mode == "read" else "command"
+        version = incoming.get("wire_version", 1)
+        value = self.envelope(kind, incoming["request_id"], incoming["operation"], incoming["payload"], version)
+        # Original-result readback may only select a locally checkpointed intent.
+        require(value["operation"] != RESULT_LOOKUP)
+        self.admit(value, kind)
         if mode == "read":
-            return {"result": self.client.query(value, self.signer("query", value))}
+            return {"result": self.procedure_client(version).query(value, self.signer("query", value))}
         if mode == "review":
             return {"preview": self.preview(value)}
         return {"result": self.apply(value["request_id"], command=value, command_sha256=incoming["command_sha256"])}

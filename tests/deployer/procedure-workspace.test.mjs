@@ -63,3 +63,32 @@ test("Procedure review expires before any write and an unconfigured Hub starts d
   await assert.rejects(controller.post(req, { mode: "apply", review_id: review.id }), { code: "procedure_review_expired" });
   assert.deepEqual(calls, ["status", "review"]);
 });
+
+test("Procedure v2 selection is sealed in review and original recovery has its own mode", async () => {
+  const calls = [];
+  const controller = createProcedureWorkspace({ ...context, run: async (_file, _args, { input }) => {
+    const value = JSON.parse(input);
+    calls.push(value);
+    const reply = value.mode === "status" ? { namespace: "owned", store, wire_versions: [1, 2] }
+      : value.mode === "review" ? { preview: { request_id: value.request_id, command_sha256: "c".repeat(64), wire_version: value.wire_version } }
+        : value.mode === "recover" ? { error: "procedure_original_result_absent" }
+          : { result: { request_id: value.request_id, schema: "procedure.result.v2" } };
+    return { stdout: JSON.stringify(reply) };
+  } });
+  const status = await controller.get(request());
+  assert.deepEqual(status.wire_versions, [1, 2]);
+  const req = request(status.csrf);
+  const operation = "procedure.source.create";
+  const payload = { procedure_id: "sample", display_metadata: { title: "Sample" } };
+  const selection = { operation, payload, wire_version: 2 };
+  await assert.rejects(controller.post(req, { mode: "review", ...selection, wire_version: "2" }), { code: "invalid_procedure_request" });
+  const { review } = await controller.post(req, { mode: "review", ...selection });
+  await assert.rejects(controller.post(req, { mode: "apply", review_id: review.id, wire_version: 1 }), { code: "invalid_procedure_request" });
+  await controller.post(req, { mode: "apply", review_id: review.id });
+  await assert.rejects(controller.post(req, { mode: "recover", review_id: review.id }), { code: "procedure_original_result_absent", status: 404 });
+  assert.deepEqual(calls, [
+    { mode: "status" }, { mode: "review", request_id: review.id, ...selection },
+    { mode: "apply", request_id: review.id, command_sha256: review.command_sha256, ...selection },
+    { mode: "recover", request_id: review.id },
+  ]);
+});

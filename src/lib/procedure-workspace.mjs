@@ -20,6 +20,14 @@ function fields(value, names) {
   }
 }
 
+function procedureInput(body) {
+  const wire = Object.hasOwn(body, "wire_version");
+  fields(body, ["mode", "operation", "payload", ...(wire ? ["wire_version"] : [])]);
+  if (wire && ![1, 2].includes(body.wire_version)) fail("invalid_procedure_request");
+  const { operation, payload, wire_version } = JSON.parse(canonical(body));
+  return { operation, payload, ...(wire ? { wire_version } : {}) };
+}
+
 export function createProcedureWorkspace({ env = process.env, run = executeOwned, clock = Date.now, platform = process.platform, arch = process.arch } = {}) {
   const origin = env.ZENITH_OPERATOR_ORIGIN || "http://127.0.0.1:4208";
   const url = new URL(origin);
@@ -64,10 +72,12 @@ export function createProcedureWorkspace({ env = process.env, run = executeOwned
         if (typeof reply.error !== "string" || !/^[a-z][a-z0-9_]{0,62}$/.test(reply.error)) {
           fail("procedure_workspace_incompatible", 502);
         }
-        const status = reply.error === "procedure_review_missing" ? 404
-          : ["procedure_workspace_busy", "procedure_review_changed", "procedure_original_issue_unconfirmed", "version_conflict"].includes(reply.error) ? 409
-            : reply.error === "invalid_procedure_request" ? 400
-              : reply.error === "forbidden" || reply.error === "unauthenticated" ? 403 : 503;
+        const status = ["procedure_review_missing", "procedure_original_result_absent"].includes(reply.error) ? 404
+          : ["procedure_v2_unavailable", "procedure_read_only_recovery_unavailable"].includes(reply.error) ? 501
+            : ["procedure_workspace_busy", "procedure_review_changed", "procedure_original_issue_unconfirmed",
+              "procedure_original_issuer_changed", "version_conflict"].includes(reply.error) ? 409
+              : reply.error === "invalid_procedure_request" ? 400
+                : reply.error === "forbidden" || reply.error === "unauthenticated" ? 403 : 503;
         fail(reply.error, status);
       }
       return reply;
@@ -77,7 +87,9 @@ export function createProcedureWorkspace({ env = process.env, run = executeOwned
         cleanupUnresolved = true;
         fail("controller_cleanup_unresolved", 503);
       }
-      fail(["apply", "recover", "retry"].includes(input.mode) ? "procedure_command_unconfirmed" : "procedure_workspace_unavailable", 503);
+      const code = input.mode === "recover" ? "procedure_result_unavailable"
+        : ["apply", "retry"].includes(input.mode) ? "procedure_command_unconfirmed" : "procedure_workspace_unavailable";
+      fail(code, 503);
     } finally {
       busy = false;
     }
@@ -95,29 +107,34 @@ export function createProcedureWorkspace({ env = process.env, run = executeOwned
       const schema = "hub.procedure-workspace.v1";
       if (!enabled) return { schema, mode: "disabled" };
       admit(req);
-      const { namespace, store } = await invoke({ mode: "status" });
-      if (typeof namespace !== "string" || !object(store)) fail("procedure_workspace_incompatible", 502);
-      return { schema, mode: "local", csrf, namespace, store, max_request_bytes: PROCEDURE_REQUEST_LIMIT };
+      const { namespace, store, wire_versions } = await invoke({ mode: "status" });
+      if (typeof namespace !== "string" || !object(store)
+        || (wire_versions !== undefined && (!Array.isArray(wire_versions) || wire_versions[0] !== 1
+          || wire_versions.length > 2 || (wire_versions.length === 2 && wire_versions[1] !== 2)))) {
+        fail("procedure_workspace_incompatible", 502);
+      }
+      return { schema, mode: "local", csrf, namespace, store, max_request_bytes: PROCEDURE_REQUEST_LIMIT,
+        ...(wire_versions ? { wire_versions } : {}) };
     },
     async post(req, body) {
       admit(req, true);
       switch (body?.mode) {
         case "read": {
-          fields(body, ["mode", "operation", "payload"]);
-          return result(await invoke({ ...body, request_id: token() }));
+          const selection = procedureInput(body);
+          return result(await invoke({ mode: "read", ...selection, request_id: token() }));
         }
         case "review": {
-          fields(body, ["mode", "operation", "payload"]);
+          const selection = procedureInput(body);
           const id = token();
-          const { operation, payload } = JSON.parse(canonical(body));
           for (const [older, value] of reviews) if (value.expires <= clock()) reviews.delete(older);
           if (reviews.size >= MAX_REVIEWS) fail("too_many_procedure_reviews", 429);
-          const { preview } = await invoke({ mode: "review", operation, payload, request_id: id });
-          if (!object(preview) || preview.request_id !== id || !digest.test(preview.command_sha256 || "")) {
+          const { preview } = await invoke({ mode: "review", ...selection, request_id: id });
+          if (!object(preview) || preview.request_id !== id || !digest.test(preview.command_sha256 || "")
+            || (preview.wire_version ?? 1) !== (selection.wire_version ?? 1)) {
             fail("procedure_workspace_incompatible", 502);
           }
           const expires = clock() + REVIEW_TTL_MS;
-          reviews.set(id, { payload, operation, digest: preview.command_sha256, expires });
+          reviews.set(id, { selection, digest: preview.command_sha256, expires });
           return { schema: "hub.procedure-review.v1", review: { ...preview, id, expires_at_ms: expires } };
         }
         case "apply": {
@@ -128,8 +145,8 @@ export function createProcedureWorkspace({ env = process.env, run = executeOwned
             reviews.delete(body.review_id);
             fail("procedure_review_expired", 409);
           }
-          const reply = await invoke({ mode: "apply", request_id: body.review_id, operation: plan.operation,
-            payload: plan.payload, command_sha256: plan.digest });
+          const reply = await invoke({ mode: "apply", request_id: body.review_id, ...plan.selection,
+            command_sha256: plan.digest });
           reviews.delete(body.review_id);
           return result(reply);
         }
