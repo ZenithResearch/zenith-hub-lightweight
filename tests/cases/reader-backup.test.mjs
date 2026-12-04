@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
@@ -24,11 +25,11 @@ import {stableJSON} from '../../src/lib/objects/bundle.mjs';
 import {metadataWitness} from '../../src/lib/objects/file-witness.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex'),id='a'.repeat(20),at='2026-12-03T00:00:00.000Z';
-const env={...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'};
+const env={...process.env,ZENITH_SETUP_PYTHON:process.env.ZENITH_SETUP_PYTHON||'python3.12'};
 async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});await fs.writeFile(file,typeof value==='string'?value:stableJSON(value)+'\n',{mode:0o600});}
 async function fixture(t,{count=2,enabled=false,missingStore=false}={}){
  if(missingStore)assert.equal(count,0);
- const root=await fs.realpath(await fs.mkdtemp('/private/tmp/hub-case-backup-')),app=await HubApplication.open({setupRoot:root,dataDir:path.join(root,'objects')});await app.initialize({setup:emptySetup(),resources:emptyResources()});
+ const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-case-backup-'))),app=await HubApplication.open({setupRoot:root,dataDir:path.join(root,'objects')});await app.initialize({setup:emptySetup(),resources:emptyResources()});
  let service; t.after(async()=>{service?.close();await app.close();await fs.rm(root,{recursive:true,force:true});});
  const repo=new InboxRepository(app),intake=path.join(root,'request-intake'),software=path.join(root,'old-installed-software'),database=path.join(intake,'service.sqlite'),destination=path.join(root,'reviewed-backup'),inboxId='urn:test:backup-inbox';
  await write(path.join(intake,'receiver.key'),'1'.repeat(64));await write(path.join(intake,'receiver-operations.lock'),'');await write(path.join(software,'installed.json'),{schema:'explicit-synthetic-old-receipt',root:software,preserve:true});await fs.chmod(path.join(software,'installed.json'),0o644);
@@ -216,7 +217,8 @@ test('reviewed backup and receiver cutover verify SQLite snapshots above the rec
 test('immutable source receipt and independently revoked current policy survive backup; omission fails closed',async t=>{
  const f=await fixture(t,{count:0}),sources=new CaseSourceRepository(f.app),workspaceId=(await sources.read()).workspaceId,packageRoot=path.join(f.root,'synthetic-transition-owner'),ownerFile=path.join(packageRoot,'owner.py');await write(ownerFile,'# explicit test-only owner inspection port\n');
  await write(path.join(f.root,'case-readers/reader.key'),'f'.repeat(64));
- const python=await fs.realpath('/usr/bin/true'),bridge=path.resolve('profiles/cases/bridge.py'),verifySoftware=async()=>({software:{python},provenance:{kind:'synthetic-transition-owner-port'},files:await Promise.all([python,bridge,ownerFile].map(async p=>({path:p,sha256:sha(await fs.readFile(p))}))),packageRoots:[packageRoot],links:[]}),software=await captureCaseReaderSoftware({},verifySoftware);
+ const python=path.join(f.root,'fixture-transition-python');await fs.writeFile(python,'#!/bin/sh\nexit 127\n',{mode:0o700});
+ const bridge=path.resolve('profiles/cases/bridge.py'),verifySoftware=async()=>({software:{python},provenance:{kind:'synthetic-transition-owner-port'},files:await Promise.all([python,bridge,ownerFile].map(async p=>({path:p,sha256:sha(await fs.readFile(p))}))),packageRoots:[packageRoot],links:[]}),software=await captureCaseReaderSoftware({},verifySoftware);
  const uuid=n=>n.repeat(8)+'-'+n.repeat(4)+'-'+n.repeat(4)+'-'+n.repeat(4)+'-'+n.repeat(12),before={schema:'owner.store-metadata.v1',service:'service-management',store_id:uuid('1'),dataset_epoch:uuid('2'),activation_id:uuid('3'),created_at:at,iri_namespace:'urn:test:backup-source:'},after={...before,activation_id:uuid('4')},oldDatabase=path.join(f.root,'original-store.sqlite'),planFile=path.join(f.root,'synthetic-transition-plan.json');
  const plan={schema:'owner.identity-transition-plan.v1',plan_id:uuid('6'),operation:'move',database:f.database,device:1,inode:2,source_sha256:'a'.repeat(64),backup:planFile+'.backup.sqlite',backup_sha256:'b'.repeat(64),before,metadata:after,prior_activation:{database:oldDatabase,activation_id:before.activation_id}};await write(planFile,plan);
  for(const suffix of ['.activation.json','.identity-journal.json'])await write(f.database+suffix,'synthetic transition evidence '+suffix);

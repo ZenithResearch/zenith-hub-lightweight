@@ -27,8 +27,10 @@ async function fixture(t,{operation='move',reader=true,expired=false}={}){
  t.after(async()=>{await app.close();await fs.rm(root,{recursive:true,force:true});});
  const sources=()=>new CaseSourceRepository(app),workspaceId=(await sources().read()).workspaceId;
  const packageRoot=path.join(root,'owner-package'),ownerFile=path.join(packageRoot,'owner.py');await write(ownerFile,'# deterministic fake owner port\n');
- const python=await fs.realpath(process.execPath),bridge=path.resolve('profiles/cases/bridge.py');
- const verifySoftware=async selected=>{const admittedPython=selected.upgrade?await fs.realpath('/usr/bin/true'):python;return {software:{python:admittedPython},provenance:{kind:'synthetic-owner-port'},files:await Promise.all([admittedPython,bridge,ownerFile].map(async file=>({path:file,sha256:sha(await fs.readFile(file))}))),packageRoots:[packageRoot],links:[]};};
+ const python=path.join(root,'fixture-python'),upgradedPython=path.join(root,'fixture-upgraded-python'),bridge=path.resolve('profiles/cases/bridge.py');
+ await fs.writeFile(python,'#!/bin/sh\n# original fixture owner\nexit 127\n',{mode:0o700});
+ await fs.writeFile(upgradedPython,'#!/bin/sh\n# upgraded fixture owner\nexit 127\n',{mode:0o700});
+ const verifySoftware=async selected=>{const admittedPython=selected.upgrade?upgradedPython:python;return {software:{python:admittedPython},provenance:{kind:'synthetic-owner-port'},files:await Promise.all([admittedPython,bridge,ownerFile].map(async file=>({path:file,sha256:sha(await fs.readFile(file))}))),packageRoots:[packageRoot],links:[]};};
  const software=await captureCaseReaderSoftware({},verifySoftware),before={schema:'owner.store-metadata.v1',service:'service-management',store_id:uuid('1'),dataset_epoch:uuid('2'),activation_id:uuid('3'),created_at:'2026-12-02T12:00:00.000Z',iri_namespace:'urn:test:source:'},after={...before,activation_id:uuid('4'),dataset_epoch:operation==='restore'?uuid('5'):before.dataset_epoch};
  const database=path.join(root,'moved.sqlite'),oldDatabase=path.join(root,'original.sqlite');
  const plan={schema:'owner.identity-transition-plan.v1',plan_id:uuid('6'),operation,database,device:1,inode:2,source_sha256:'a'.repeat(64),backup:path.join(root,'owner-plan.json.backup.sqlite'),backup_sha256:'b'.repeat(64),before,metadata:after,prior_activation:{database:oldDatabase,activation_id:before.activation_id}};

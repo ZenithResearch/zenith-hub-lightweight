@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync,backup} from 'node:sqlite';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
+import {testPythonExecutable} from './fixtures/test-python.mjs';
 import {run} from '../../src/lib/requests/service.mjs';
 import {HubApplication} from '../../src/lib/application/database.mjs';
 import {closeApplication} from '../../src/lib/application/owner.mjs';
@@ -34,11 +36,11 @@ const r5WheelDir=process.env.ZENITH_CASE_READER_TEST_R5_WHEELS;
 const namespace='f'.repeat(20);
 async function write(file,value){await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});await fs.writeFile(file,value,{mode:0o600});}
 async function softwareFixture(t,selectedWheelDir=wheelDir){
- const parent=process.env.ZENITH_CASE_READER_TEST_ROOT||'/private/tmp';assert.equal(await fs.realpath(parent),parent);const parentStat=await fs.lstat(parent);if(process.env.ZENITH_CASE_READER_TEST_ROOT){assert.equal(parentStat.mode&0o022,0);assert.equal(parentStat.uid,process.getuid());}
+ const parent=process.env.ZENITH_CASE_READER_TEST_ROOT||await fs.realpath(os.tmpdir());assert.equal(await fs.realpath(parent),parent);const parentStat=await fs.lstat(parent);if(process.env.ZENITH_CASE_READER_TEST_ROOT){assert.equal(parentStat.mode&0o022,0);assert.equal(parentStat.uid,process.getuid());}
  const root=await fs.realpath(await fs.mkdtemp(path.join(parent,'hub-native-reader-')));t.after(()=>fs.rm(root,{recursive:true,force:true}));await fs.chmod(root,0o700);
  const ports=createCaseReaderNativePorts(),wheels=[];
  for(const name of (await fs.readdir(selectedWheelDir)).filter(n=>n.endsWith('.whl')).sort()){const file=path.join(selectedWheelDir,name);wheels.push({path:file,sha256:sha(await fs.readFile(file))});}
- const input={destination:path.join(root,'installed'),python:'/opt/homebrew/bin/python3.12',wheels,source:{kind:'unknown'}};
+ const input={destination:path.join(root,'installed'),python:testPythonExecutable(),wheels,source:{kind:'unknown'}};
  await assert.rejects(ports.packagePlan({...input,source:{repository:'test://unverified-label',commit:'a'.repeat(40)}}),{code:'case_reader_source_evidence_invalid'});
  const plan=await ports.packagePlan(input);assert.deepEqual(plan.source,{kind:'unknown'});
  assert.deepEqual(await fs.readdir(root),[]);

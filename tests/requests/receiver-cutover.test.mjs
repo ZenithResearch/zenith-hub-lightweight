@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {HubApplication} from '../../src/lib/application/database.mjs';
@@ -16,13 +17,14 @@ import {createServiceReceiver,run} from '../../src/lib/requests/service.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {withIntakeLock} from '../../src/lib/requests/operation-lock.mjs';
 import {stableJSON} from '../../src/lib/objects/bundle.mjs';
+import {testPythonExecutable} from '../cases/fixtures/test-python.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const wheelDir=process.env.ZENITH_CASE_READER_TEST_WHEELS,real={skip:!wheelDir},id='a'.repeat(20);
 async function write(f,v){await fs.mkdir(path.dirname(f),{mode:0o700,recursive:true});await fs.writeFile(f,typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v),{mode:0o600});}
 async function fixture(t,{semantic=false}={}){
- const root=await fs.realpath(await fs.mkdtemp('/private/tmp/hub-receiver-cutover-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-receiver-cutover-')));t.after(()=>fs.rm(root,{recursive:true,force:true}));
  await write(path.join(root,'.native-test-root.json'),{schema:'zenith.hub-native-test-root.v1',root});
- const env={...process.env,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'},ports=createCaseReaderNativePorts({env}),wheels=[];
+ const env={...process.env,ZENITH_SETUP_PYTHON:testPythonExecutable()},ports=createCaseReaderNativePorts({env}),wheels=[];
  for(const name of (await fs.readdir(wheelDir)).filter(n=>n.endsWith('.whl')).sort()){const file=path.join(wheelDir,name);wheels.push({path:file,sha256:sha(await fs.readFile(file))});}
  const pkg=await ports.packagePlan({destination:path.join(root,'new-software'),python:env.ZENITH_SETUP_PYTHON,wheels,source:{kind:'unknown'}}),selection=await ports.packageApply(pkg,pkg.reviewId),verified=await ports.verifySoftware(selection),python=verified.software.python;
  const app=await HubApplication.open({setupRoot:root,dataDir:path.join(root,'objects')});await app.initialize({setup:emptySetup(),resources:emptyResources()});t.after(()=>app.close());

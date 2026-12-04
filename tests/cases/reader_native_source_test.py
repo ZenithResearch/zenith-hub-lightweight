@@ -16,7 +16,7 @@ SPEC.loader.exec_module(setup)
 
 class SourceEvidenceTests(unittest.TestCase):
     def fixture(self, *, dirty=False, changed=False):
-        temporary = tempfile.TemporaryDirectory(prefix="reader-source-proof-", dir="/private/tmp")
+        temporary = tempfile.TemporaryDirectory(prefix="reader-source-proof-", dir=Path(tempfile.gettempdir()).resolve())
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         package = root / "src/service_management"

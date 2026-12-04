@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mkdir,mkdtemp,rm,unlink,writeFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,realpath,rm,unlink,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
+import os from 'node:os';
 import path from 'node:path';
 import {createCaseExecutionOverlayReader} from '../../src/lib/cases/execution-overlay.mjs';
 import {createCasesRuntime} from '../../src/lib/cases/runtime.mjs';
@@ -216,7 +217,7 @@ test('Cases HTTP composition validates Runtime identity and classifies observati
 
 const installedPython=process.env.HUB_RUNTIME_OBSERVATION_TEST_PYTHON;
 test('Cases route reads only the provisioned local Runtime binding and fences a late response after revocation',{skip:!installedPython,timeout:90000},async t=>{
- const root=await mkdtemp('/private/tmp/hub-case-runtime-binding-');
+ const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'hub-case-runtime-binding-')));
  t.after(()=>rm(root,{recursive:true,force:true}));
  const directory=path.join(root,'case-readers');await mkdir(directory,{mode:0o700});
  const config=path.join(directory,'runtime-observation-bindings.json');
@@ -256,7 +257,7 @@ test('Cases route reads only the provisioned local Runtime binding and fences a 
   issuer:{executable,executableSha256:digest(mockProofSource),configuration:authorityConfiguration,configurationSha256:digest(authorityBytes)},
  }]}),{mode:0o600});
  const {read}=port(f),origin='http://127.0.0.1:4318';
- const env={...process.env,ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin,ZENITH_SETUP_PYTHON:'/opt/homebrew/bin/python3.12'};
+ const env={...process.env,ZENITH_LOCAL_OPERATOR:'1',ZENITH_GUIDED_SETUP:'1',ZENITH_OPERATOR_ORIGIN:origin,ZENITH_SETUP_PYTHON:process.env.ZENITH_SETUP_PYTHON||'python3.12'};
  const sdk={python:installedPython,softwareWitness:{files:[await metadataWitness(installedPython)]}};
  const cases=createCasesRuntime({reader:{read,scope:async()=>({scope:f.scope}),runtimeSdk:async scope=>{assert.deepEqual(scope,f.scope);return sdk;}},root,env,clock:()=>1000});
  const request=new Request(origin+'/api/cases?source='+f.scope.sourceKey+'&operation=graph&id=case-1',{headers:{host:new URL(origin).host}});
