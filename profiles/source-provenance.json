@@ -942,5 +942,16 @@
         "sha256": "0e1ca0dcbab9ecc56cb5760509def409511130adf8f763a53fc58bcfdd1e9e85"
       }
     ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "4dc9c35b1d8c6beb8c4ba4d7769f4681d88d2e48",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/Cases/CaseRecipientDirectoryReview.tsx",
+        "upstream_path": "src/Cases/CaseRecipientDirectoryReview.tsx",
+        "sha256": "7160f903262657349c4510c37cea6f58c1bdb05fbccb4648059646b2d06ec18b"
+      }
+    ]
   }
 ]

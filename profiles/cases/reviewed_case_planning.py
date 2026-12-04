@@ -17,8 +17,9 @@ PROPOSAL = "case.plan.generated-proposal.publish-reviewed"
 MANIFEST_LIST = "case.plan.manifest.list"
 EVIDENCE_LIST = "case.plan.evidence.list"
 RECOVER = "command.result.get"
+DIRECTORY = "case.recipient-directory.publish-reviewed"
 ABSENT_RESULT = "case_planning_original_absent"
-WRITES = {MANIFEST, PROPOSAL}
+WRITES = {MANIFEST, PROPOSAL, DIRECTORY}
 
 
 class PlanningPipeError(Exception):
@@ -64,7 +65,7 @@ def service_transport(endpoint):
             if (response.status == 404 and request.get("operation") == RECOVER and isinstance(result, dict)
                     and result.get("schema") == "service.error.v1" and result.get("request_id") == request["request_id"]
                     and isinstance(result.get("error"), dict) and result["error"].get("code") == ABSENT_RESULT):
-                raise ServiceError(ABSENT_RESULT)
+                raise ServiceError(ABSENT_RESULT, details=result["error"].get("details"))
             if (response.status in {401, 403} and request.get("operation") == EVIDENCE_LIST
                     and isinstance(result, dict) and result.get("schema") == "service.error.v1"
                     and result.get("request_id") == request["request_id"]):
@@ -101,9 +102,38 @@ def service_dispatch(value):
         observed = ReadClient(transport).query(body, evidence)["data"]
     except ServiceError as error:
         if error.code == ABSENT_RESULT:
+            original = body["payload"]["command"]
+            if original["operation"] == DIRECTORY and error.details:
+                from service_management.guarded_contracts import GuardedCommand
+
+                exact(error.details, "fence", "original_command_digest")
+                digest = GuardedCommand.parse(canonical(original).encode()).digest
+                require(error.details["fence"] in {"retained_directory_identity", "advanced_case_version"}
+                        and error.details["original_command_digest"] == digest, "case_planning_result_unavailable")
+                return {"status": "fenced", "fence": error.details["fence"], "commandDigest": digest}
             return {"status": "absent"}
         raise
     return {"status": "committed", "commandDigest": observed["command_digest"], "result": observed["result"]}
+
+
+def prepare_directory(value):
+    from service_management.contracts import canonical
+    from service_management.guarded_contracts import GuardedCommand
+    from service_management.handling_content import validate_directory
+
+    exact(value, "mode", "command")
+    command = value["command"]
+    require(command.get("operation") == DIRECTORY and command["payload"]["previous_ref"] is None)
+    content = exact(command["payload"]["content"], "directory_id", "entities", "roles", "routes", "source_refs")
+    require(content["routes"] == [] and content["source_refs"] == [] and type(content["entities"]) is list
+            and 0 < len(content["entities"]) <= 24, "case_planning_invalid_directory")
+    try:
+        validate_directory(content, None)
+        raw = canonical(command).encode()
+        prepared = GuardedCommand.parse(raw)
+    except (TypeError, ValueError):
+        raise PlanningPipeError("case_planning_invalid_directory") from None
+    return {"commandJson": raw.decode(), "commandDigest": prepared.digest}
 
 
 def pinned(descriptor, maximum=262144):
@@ -377,6 +407,8 @@ if __name__ == "__main__":
         mode = value.get("mode")
         if mode == "prepare":
             result = prepare(value)
+        elif mode == "prepare-directory":
+            result = prepare_directory(value)
         elif mode == "current-case":
             result = current_case(value)
         else:

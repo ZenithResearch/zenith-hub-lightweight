@@ -8,7 +8,7 @@ import { bytes, safeDirectory } from '../requests/cutover-backup.mjs';
 import { stableJSON } from '../objects/bundle.mjs';
 import { caseViewScope } from './view-cache.mjs';
 import { logicalStore, nativePlanningLimit, planningDisposition, planningDispositionJson,
-  planningRecoveryJson, planningRetire, planningRetirementJson, reviewedPlanning } from './case-planning-controller.mjs';
+  planningRecoveryJson, planningRetire, planningRetirementJson, reviewedDirectory, reviewedPlanning } from './case-planning-controller.mjs';
 
 const bridge = path.resolve('profiles/cases/reviewed_case_planning.py');
 const query = 'case.plan.manifest.list';
@@ -27,17 +27,25 @@ const fail = (code = 'case_planning_not_qualified') => { throw Object.assign(Err
 const matchesStore = (scope, activationId) => ({ ...logicalStore(scope), activation_id: activationId });
 const rowKey = (scope, caseId) => stableJSON([caseViewScope(scope), caseId]);
 
+function issuerPin(issuer) {
+  return closed(issuer, ['executable', 'executableSha256', 'configuration', 'configurationSha256'])
+    && absolute(issuer.executable) && absolute(issuer.configuration)
+    && digest(issuer.executableSha256) && digest(issuer.configurationSha256);
+}
+
+function endpointMatches(value) {
+  try { const url = new URL(value); return url.origin === value && url.protocol === 'http:'
+    && url.hostname === '127.0.0.1' && Boolean(url.port); }
+  catch { return false; }
+}
+
 function checkBinding(binding) {
   if (!closed(binding, ['scope', 'caseId', 'subject', 'activationId', 'expiresAt', 'endpoint', 'issuer', 'preparation', 'bridgeSha256'])
     || !id(binding.caseId) || !id(binding.subject) || !uuid(binding.activationId)
     || !uuid(binding.scope?.storeId) || !uuid(binding.scope?.datasetEpoch) || !Number.isSafeInteger(binding.expiresAt)
     || !digest(binding.bridgeSha256) || !closed(binding.preparation, ['path', 'sha256'])
     || !absolute(binding.preparation.path) || !digest(binding.preparation.sha256)
-    || !closed(binding.issuer, ['executable', 'executableSha256', 'configuration', 'configurationSha256'])
-    || !absolute(binding.issuer.executable) || !absolute(binding.issuer.configuration)
-    || !digest(binding.issuer.executableSha256) || !digest(binding.issuer.configurationSha256)) fail();
-  const endpoint = new URL(binding.endpoint);
-  if (endpoint.origin !== binding.endpoint || endpoint.protocol !== 'http:' || endpoint.hostname !== '127.0.0.1' || !endpoint.port) fail();
+    || !issuerPin(binding.issuer) || !endpointMatches(binding.endpoint)) fail();
   return rowKey(binding.scope, binding.caseId);
 }
 
@@ -73,14 +81,15 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
   run = executeOwned }) {
   const directory = path.join(root, 'case-readers');
   const bindingPath = path.join(directory, 'case-planning-bindings.json');
+  const directoryPath = path.join(directory, 'case-recipient-directory-bindings.json');
 
-  async function resolve(selection) {
+  async function readBindings(selection, filename, schema, check) {
     await checkScope(selection.scope);
     let configured;
     try {
       await safeDirectory(directory);
-      const files = [await metadataWitness(directory, { directory: true }), await metadataWitness(bindingPath)];
-      const raw = await bytes(bindingPath, { limit: 65536 });
+      const files = [await metadataWitness(directory, { directory: true }), await metadataWitness(filename)];
+      const raw = await bytes(filename, { limit: 65536 });
       await checkWitness({ files });
       configured = { files, raw };
     } catch (error) {
@@ -88,19 +97,68 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       fail();
     }
     const values = JSON.parse(configured.raw);
-    if (!closed(values, ['schema', 'bindings']) || values.schema !== 'zenith.hub-case-planning-bindings.v1'
+    if (!closed(values, ['schema', 'bindings']) || values.schema !== schema
       || !Array.isArray(values.bindings) || values.bindings.length > 32) fail();
-    const choices = new Map(values.bindings.map(binding => [checkBinding(binding), binding]));
+    const choices = new Map(values.bindings.map(binding => [check(binding), binding]));
     if (choices.size !== values.bindings.length) fail();
     const binding = choices.get(rowKey(selection.scope, selection.caseId));
     if (!binding || binding.expiresAt <= clock()) return null;
-    const { issuer } = binding;
+    return { binding, files: configured.files };
+  }
+
+  async function readIssuer(issuer) {
     const file = await metadataWitness(issuer.configuration);
     const raw = await bytes(issuer.configuration, { limit: 65536 });
     if (hash(raw) !== issuer.configurationSha256) fail();
-    const witness = { files: [...configured.files, file] };
+    return { file, profile: JSON.parse(raw) };
+  }
+
+  async function resolve(selection) {
+    const selected = await readBindings(selection, bindingPath, 'zenith.hub-case-planning-bindings.v1', checkBinding);
+    if (!selected) return null;
+    const { binding, files } = selected;
+    const { file, profile } = await readIssuer(binding.issuer);
+    const witness = { files: [...files, file] };
     await checkWitness(witness);
-    return { binding, witness, grants: grants(JSON.parse(raw), binding), bindingDigest: hash(stableJSON(binding)) };
+    return { binding, witness, grants: grants(profile, binding), bindingDigest: hash(stableJSON(binding)) };
+  }
+
+  async function resolveDirectory(selection, purpose) {
+    const selected = await readBindings(selection, directoryPath, 'zenith.hub-case-recipient-directory-bindings.v1', binding => {
+      if (!closed(binding, ['scope', 'caseId', 'subject', 'activationId', 'expiresAt', 'endpoint', 'bridgeSha256', 'issue', 'recover'])
+        || !id(binding.caseId) || !id(binding.subject) || !uuid(binding.activationId)
+        || !uuid(binding.scope?.storeId) || !uuid(binding.scope?.datasetEpoch) || !Number.isSafeInteger(binding.expiresAt)
+        || !digest(binding.bridgeSha256) || !endpointMatches(binding.endpoint) || !issuerPin(binding.recover)
+        || binding.issue !== null && !issuerPin(binding.issue)) fail();
+      return rowKey(binding.scope, binding.caseId);
+    });
+    if (!selected) return null;
+    const { binding, files } = selected;
+    const resource = 'cases/' + binding.caseId;
+    let issuer;
+    for (const mode of purpose === 'issue' ? ['recover', 'issue'] : ['recover']) {
+      issuer = binding[mode];
+      if (!issuer) fail('case_planning_directory_not_admitted');
+      const { file, profile } = await readIssuer(issuer);
+      const writing = mode === 'issue';
+      if (profile.schema !== 'castalia.wallet-service-command.service-recipient-directory.v2'
+        || profile.application !== 'service' || profile.store_binding?.application !== 'service'
+        || profile.store_binding?.subject_id !== binding.subject
+        || !equal(profile.service_v2?.expected_store, matchesStore(binding.scope, binding.activationId))
+        || !equal(profile.service_v2.grants, [{ operation: native(writing ? reviewedDirectory : recover), resource }])
+        || !equal(profile.service_v2.case_planning_recovery ?? [], writing ? [] : [{ operation: native(reviewedDirectory), resource }])) {
+        fail('case_planning_directory_not_admitted');
+      }
+      files.push(file);
+    }
+    const witness = { files };
+    if (purpose === 'issue') {
+      const executable = await metadataWitness(issuer.executable);
+      if (hash(await bytes(issuer.executable, {privateFile: false})) !== issuer.executableSha256) fail();
+      witness.files.push(executable);
+    }
+    await checkWitness(witness);
+    return { binding: {...binding, issuer}, witness, bindingDigest: hash(stableJSON(binding)) };
   }
 
   async function preparation(selected) {
@@ -136,7 +194,8 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       });
       const value = JSON.parse(result.stdout);
       if (closed(value, ['error'])) fail(['case_planning_not_qualified', 'case_planning_selection_changed',
-        'case_planning_result_unavailable', 'case_planning_authored_source_required', 'case_planning_evidence_not_admitted'].includes(value.error)
+        'case_planning_result_unavailable', 'case_planning_authored_source_required', 'case_planning_evidence_not_admitted',
+        'case_planning_invalid_directory'].includes(value.error)
         ? value.error : 'case_planning_result_unavailable');
       if (!closed(value, ['result'])) fail('case_planning_result_unavailable');
       return value.result;
@@ -173,6 +232,19 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
   }
 
   async function admit(selection, row, purpose) {
+    if (row.kind === 'directory') {
+      const readOnly = purpose === 'recover' || purpose === 'view';
+      const selected = await resolveDirectory(selection, readOnly ? 'recover' : 'issue');
+      if (!selected || row.subject !== selected.binding.subject || row.activationId !== selected.binding.activationId) fail();
+      if (!readOnly) {
+        const command = JSON.parse(row.commandJson), payload = command.payload;
+        const current = await directoryCase(selection, selected);
+        if (selected.bindingDigest !== row.bindingDigest || current.case.version !== command.expected_version
+          || !equal(current.case_ref, payload.case_ref) || !equal(current.source_request_ref, payload.request_ref)
+          || !equal(current.policy_ref, payload.policy_ref)) fail('case_planning_selection_changed');
+      }
+      return selected;
+    }
     const selected = await resolve(selection);
     const operation = reviewedPlanning[row.kind];
     if (!selected || row.subject !== selected.binding.subject || row.activationId !== selected.binding.activationId) fail();
@@ -206,7 +278,22 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     return nativeCall(selection, selected, 'query', planningRecoveryJson(row.commandJson, randomUUID()));
   }
 
+  async function directoryCase(selection, selected) {
+    const current = await readHandling(selection);
+    if (current?.lane !== 'guarded_v2' || current.case?.state !== 'open' || current.case?.current_plan_revision_id !== null
+      || !equal(current.owner_observation, matchesStore(selection.scope, selected.binding.activationId))
+      || !current.case_ref || !current.source_request_ref || !current.policy_ref) fail('case_planning_selection_changed');
+    return current;
+  }
+
   return {
+    async inspectDirectory(selection, caseVersion) {
+      try {
+        const selected = await resolveDirectory(selection, 'issue');
+        return Boolean(selected && await resolveSdk(selection.scope)
+          && (await directoryCase(selection, selected)).case.version === caseVersion);
+      } catch { return false; }
+    },
     async inspect(selection, caseVersion) {
       const selected = await resolve(selection);
       if (!selected) return { state: 'unavailable', reason: 'case_planning_not_configured' };
@@ -278,6 +365,27 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       return { rows: result.rows, nextCursor: result.next_cursor };
     },
     async prepare(selection, action) {
+      if (action.kind === 'directory') {
+        const selected = await resolveDirectory(selection, 'issue');
+        if (!selected) fail('case_planning_directory_not_admitted');
+        const current = await directoryCase(selection, selected), {binding} = selected;
+        const command = {schema: 'service.command.v2', request_id: action.requestId, operation: reviewedDirectory,
+          expected_store: logicalStore(selection.scope), resource: {kind: 'Case', id: selection.caseId}, expected_version: current.case.version,
+          payload: {expected_activation_id: binding.activationId, case_ref: current.case_ref, request_ref: current.source_request_ref,
+            request_version: current.source_request_ref.canonical_version, policy_ref: current.policy_ref, previous_ref: null,
+            content: action.content}};
+        const value = await sdk(selection, selected, {mode: 'prepare-directory', command});
+        const recovery = await resolveDirectory(selection, 'recover');
+        if (!recovery || recovery.bindingDigest !== selected.bindingDigest
+          || Buffer.byteLength(planningRecoveryJson(value.commandJson, randomUUID())) > nativePlanningLimit) fail();
+        const original = await recoverOriginal(selection, recovery, value);
+        if (original.status === 'fenced' && original.commandDigest === value.commandDigest) {
+          fail(original.fence === 'retained_directory_identity' ? 'case_planning_directory_id_used' : 'case_planning_selection_changed');
+        }
+        if (original.status !== 'absent') fail('case_planning_result_unavailable');
+        return {...value, activationId: binding.activationId, subject: binding.subject,
+          expiresAt: binding.expiresAt, bindingDigest: selected.bindingDigest, canRetire: false};
+      }
       const selected = await resolve(selection), operation = reviewedPlanning[action.kind];
       if (!selected?.grants.has(operation) || !selected.grants.canRecover(operation)) fail();
       const { config, witness } = await preparation(selected);

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createCasePlanningController, planningCommandDigest, planningRecoveryJson,
-  reviewedPlanning } from '../../src/lib/cases/case-planning-controller.mjs';
+  reviewedDirectory, reviewedPlanning } from '../../src/lib/cases/case-planning-controller.mjs';
 import { createCasePlanningAccess } from '../../src/lib/cases/case-planning-access.mjs';
 import { stableJSON } from '../../src/lib/objects/bundle.mjs';
 
@@ -22,6 +22,7 @@ const proposalRef = { ...manifestRef, schema_id: 'urn:service-management:case-ha
   canonical_id: 'proposal-first', sha256: '4'.repeat(64) };
 const directoryRef = { ...manifestRef, canonical_id: 'case-directory-one', sha256: '5'.repeat(64) };
 const roleRef = { ...manifestRef, canonical_id: 'owner-role-one', sha256: '6'.repeat(64) };
+const retainedDirectoryRef = { ...directoryRef, schema_id: 'urn:service-management:recipient-directory:v1' };
 
 function fixture() {
   const documents = new Map(), effects = [], prepared = [], queries = [], retirements = [], dispositionReads = [];
@@ -29,6 +30,7 @@ function fixture() {
   let lose = false, committed = false, badResult = false, allow = true;
   let originalReadGate = null;
   let retirementMode = 'confirm';
+  let directoryFence = null;
   const repo = {
     async read() { return { state: { documents: [...documents].map(([key, value]) => ({ key, value: structuredClone(value) })) } }; },
     async update(work) {
@@ -47,7 +49,7 @@ function fixture() {
       case: { id: selector.caseId, state: 'open', version: command.expected_version, service_request_id: requestRef.canonical_id,
         current_plan_revision_id: null },
       source_request: { id: requestRef.canonical_id, version: 4 }, case_ref: caseRef, source_request_ref: requestRef,
-      artifact_ref: row.kind === 'manifest' ? manifestRef : proposalRef,
+      artifact_ref: {manifest: manifestRef, proposal: proposalRef, directory: retainedDirectoryRef}[row.kind],
       release: null, replacement_intent: null, plan_ref: null, review_ref: null, decision_ref: null, supersession_ref: null,
     };
     if (badResult) result.release = { release_id: 'unexpected' };
@@ -63,18 +65,21 @@ function fixture() {
   };
   const port = {
     async inspect() { return { state: 'available' }; },
+    async inspectDirectory() { return true; },
     async listManifests(selection, cursor) { return { selection, rows: [], nextCursor: cursor }; },
     async listEvidence(selection, kind, cursor, caseVersion) { return { selection, kind, nextCursor: cursor, caseVersion }; },
-    async prepare(selection, { kind, requestId, manifestRef: chosen }) {
+    async prepare(selection, { kind, requestId, manifestRef: chosen, content }) {
       prepared.push(kind);
       const payload = { expected_activation_id: store.activation_id, request_version: 4,
         procedure_origin: { procedure_id: 'synthetic', source_ref: { revisionId: 'source:review:v1' }, pin: { process_version: 'v1' } } };
-      if (kind === 'manifest') Object.assign(payload, { case_ref: caseRef, request_ref: requestRef });
-      else Object.assign(payload, { content: { case_ref: caseRef, request_ref: requestRef,
+      if (kind === 'manifest' || kind === 'directory') Object.assign(payload, { case_ref: caseRef, request_ref: requestRef });
+      if (kind === 'directory') Object.assign(payload, { content, previous_ref: null });
+      if (kind === 'proposal') Object.assign(payload, { content: { case_ref: caseRef, request_ref: requestRef,
         handling_graph: { nodes: [{ id: 'authored-review' }], edges: [] }, runtime: { manifest_ref: chosen } },
         runtime_support: [{ node_id: 'authored-review', step_id: 'execute-review' }],
         instance_selections: { recipient_directory_refs: [directoryRef], role_bindings: [{ binding_ref: roleRef }] } });
-      const commandJson = stableJSON({ schema: 'service.command.v2', request_id: requestId, operation: reviewedPlanning[kind],
+      const commandJson = stableJSON({ schema: 'service.command.v2', request_id: requestId,
+        operation: kind === 'directory' ? reviewedDirectory : reviewedPlanning[kind],
         expected_store: { store_id: store.store_id, dataset_epoch: store.dataset_epoch },
         resource: { kind: 'Case', id: selection.caseId }, expected_version: caseVersion, payload });
       return { commandJson, commandDigest: planningCommandDigest(commandJson),
@@ -96,6 +101,9 @@ function fixture() {
       const gate = originalReadGate;
       originalReadGate = null;
       if (gate) await gate();
+      if (!committed && row.kind === 'directory' && directoryFence) {
+        return {status: 'fenced', commandDigest: row.commandDigest, fence: directoryFence};
+      }
       return committed ? { status: 'committed', commandDigest: row.commandDigest, result: receipt(row) } : { status: 'absent' };
     },
     async retireAbsent(selection, row, expectedCurrent) {
@@ -116,12 +124,53 @@ function fixture() {
   const newController = () => createCasePlanningController({ repo, port,
     readScope: async () => ({ scope: { ...scope, authorityEpoch: generation } }), clock: () => clock });
   return { newController, effects, queries, prepared, retirements, dispositionReads,
+    setDirectoryFence: fence => { directoryFence = fence; },
     setOriginalReadGate: gate => { originalReadGate = gate; },
     setRetirementMode: value => { retirementMode = value; }, setGeneration: value => { generation = value; },
     setCaseVersion: value => { caseVersion = value; },
     setClock: value => { clock = value; }, setLose: value => { lose = value; }, setCommitted: value => { committed = value; },
     setBadResult: value => { badResult = value; }, setAllow: value => { allow = value; } };
 }
+
+test('reviewed directory recovery keeps the original write and rejects planning retirement', async () => {
+  const f = fixture(), controller = f.newController();
+  const content = {directory_id: 'case-contacts', entities: [{iri:'urn:test:person', type:'zn:Person'}], roles: [], routes: [], source_refs: []};
+  const prepared = await controller({...selector, operation: 'prepare-directory', content});
+  assert.deepEqual(prepared.content, content);
+  assert.equal(f.effects.length, 0);
+  await assert.rejects(controller({...selector, operation: 'prepare-directory', content: {...content, directory_id: 'other'}}),
+    {code: 'case_planning_review_pending'});
+  const original = {...selector, reviewId: prepared.reviewId};
+  f.setLose(true);
+  assert.equal((await controller({...original, operation: 'apply-directory'})).state, 'unknown');
+  await assert.rejects(controller({...original, operation: 'retire-current'}), {code: 'case_planning_review_changed'});
+  assert.equal((await controller({...selector, operation: 'prepare-manifest'})).state, 'prepared');
+  f.setAllow(false);
+  f.setCommitted(true);
+  const result = await f.newController()({...original, operation: 'recover-directory'});
+  assert.equal(result.state, 'complete');
+  assert.deepEqual(result.artifactRef, retainedDirectoryRef);
+  assert.equal(f.effects.length, 1);
+  assert.deepEqual(f.queries, [f.effects[0].row.commandJson]);
+  assert.deepEqual(f.retirements, []);
+});
+
+test('a permanent directory fence permits a new draft while plain absence keeps the exact original', async () => {
+  const f = fixture(), controller = f.newController();
+  const prepare = {...selector, operation: 'prepare-directory', content: {directory_id:'used'}};
+  const draft = await controller(prepare);
+  const original = {...selector, reviewId:draft.reviewId};
+  f.setLose(true);
+  await controller({...original, operation: 'apply-directory'});
+  assert.equal((await controller({...original, operation: 'recover-directory'})).state, 'absent');
+  await assert.rejects(controller(prepare), {code: 'case_planning_recovery_required'});
+  f.setDirectoryFence('retained_directory_identity');
+  const terminal = await controller({...original, operation: 'recover-directory'});
+  assert.equal(terminal.state, 'retired');
+  assert.equal(terminal.directoryFence, 'retained_directory_identity');
+  assert.equal((await controller({...prepare, content:{directory_id:'available'}})).state, 'prepared');
+  assert.equal(f.effects.length, 1);
+});
 
 test('role and directory discovery reads only the exact guarded Case selection', async () => {
   const f = fixture(), controller = f.newController();
