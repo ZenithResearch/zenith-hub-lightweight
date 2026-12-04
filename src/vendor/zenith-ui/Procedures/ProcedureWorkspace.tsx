@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type {
   ProcedureAttachmentDraft, ProcedureAuthor, ProcedureFileRef, ProcedurePublication, ProcedureReceipt,
-  ProcedureReview, ProcedureSource, ProcedureSourceSummary, ProcedureStore,
+  ProcedurePendingCommand, ProcedureReview, ProcedureSource, ProcedureSourceSummary, ProcedureStore,
 } from "./ProcedureTypes.ts";
 import { emptySopContent, hasSopSchemaIssues } from "./SopContent.ts";
 import { SopContentEditor } from "./SopContentEditor.tsx";
@@ -30,6 +30,8 @@ type ProcedureWorkspaceProps = {
   namespace?: string;
   store?: ProcedureStore;
   maxRequestBytes?: number;
+  supportsV2?: boolean;
+  pending?: ProcedurePendingCommand[];
   busy: boolean;
   message: string;
   catalog: ProcedureSourceSummary[] | null;
@@ -120,10 +122,11 @@ function Uploads({ kind, entries, onChange }: {
   </section>;
 }
 
-function StoredSource({ source, writable, locked, onEdit, onReconcile, onPublication, onDownload }: {
+function StoredSource({ source, writable, locked, mutationPending, onEdit, onReconcile, onPublication, onDownload }: {
   source: ProcedureSource;
   writable: boolean;
   locked: boolean;
+  mutationPending: boolean;
   onEdit: () => void;
   onReconcile: (source: ProcedureSource, coverage: string) => void;
   onPublication: (source: ProcedureSource, selectors: string, publish: boolean) => void;
@@ -133,13 +136,17 @@ function StoredSource({ source, writable, locked, onEdit, onReconcile, onPublica
   const [selectors, setSelectors] = useState(publicationTemplate);
   return <section className="procedure-panel" aria-label="Selected source">
     <div className="procedure-title-row">
-      <div><h2>{source.procedure_id}</h2><p className="procedure-muted">Revision {source.source_version} · {stateLabels[source.reconciliation]}</p></div>
-      {writable && <button type="button" disabled={locked} onClick={onEdit}>Edit source</button>}
+      <div><h2>{source.displayMetadata?.title ?? source.procedure_id}</h2>
+        <p className="procedure-muted">Revision {source.source_version} · {stateLabels[source.reconciliation]}</p>
+        {source.displayMetadata?.summary && <p>{source.displayMetadata.summary}</p>}
+      </div>
+      {writable && <button type="button" disabled={locked || mutationPending} onClick={onEdit}>Edit source</button>}
     </div>
     {!writable && <p className="procedure-muted">Read-only revision. Open the current source in the catalog to create a revision.</p>}
     <details><summary>Source reference and provenance</summary>
       <ExactReference reference={source.source_ref}/>
       <dl className="procedure-meta">
+        <dt>Procedure ID</dt><dd>{source.procedure_id}</dd>
         <dt>Authenticated submitter</dt><dd>{source.authenticatedSubmitter}</dd>
         {source.originalAuthor && <><dt>Asserted original author</dt><dd>{source.originalAuthor}</dd></>}
       </dl>
@@ -163,21 +170,21 @@ function StoredSource({ source, writable, locked, onEdit, onReconcile, onPublica
       </details>)}
     </details>}
     {writable && source.reconciliation === "unreconciled" && <form onSubmit={e => { e.preventDefault(); onReconcile(source, coverage); }}>
-      <fieldset disabled={locked}><legend>Reconcile this revision</legend>
+      <fieldset disabled={locked || mutationPending}><legend>Reconcile this revision</legend>
         <label>Coverage evidence<textarea required rows={4} maxLength={8192} value={coverage} onChange={e => setCoverage(e.target.value)}/></label>
         <p className="procedure-muted">Describe how the normalized SOP and instructions cover the retained originals.</p>
         <button type="submit" disabled={!coverage.trim()}>Review reconciliation</button>
       </fieldset>
     </form>}
     {source.reconciliation !== "unreconciled" && <details><summary>{writable ? "Publish or read a publication" : "Read a publication"}</summary>
-      <form onSubmit={e => { e.preventDefault(); if (writable) onPublication(source, selectors, true); }}>
+      <form onSubmit={e => { e.preventDefault(); if (writable && !mutationPending) onPublication(source, selectors, true); }}>
         <fieldset disabled={locked}><legend>Exact publication inputs</legend>
           <label>Runtime draft and retained manifest JSON<textarea rows={10} spellCheck={false} value={selectors} onChange={e => setSelectors(e.target.value)}/></label>
           <p className="procedure-muted">{writable
             ? "Use the reviewed Runtime draft, compiled pin, and retained Frank manifest. Reading a publication uses only the pin and this source revision."
             : "Enter the exact compiled pin to read a publication for this source revision."}</p>
           <div className="procedure-actions">
-            {writable && <button type="submit">Review publication</button>}
+            {writable && <button type="submit" disabled={mutationPending}>Review publication</button>}
             <button type="button" onClick={() => onPublication(source, selectors, false)}>Read publication</button>
             <a href="/workspace">Open Runtime workspace</a>
           </div>
@@ -205,7 +212,7 @@ function DisplayPublication({ publication, onCopy }: {
 
 export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
   const {
-    status, namespace, store, maxRequestBytes, busy, message, catalog, hasMore, source, sourceWritable, history, review, receipt,
+    status, namespace, store, maxRequestBytes, supportsV2 = false, pending = [], busy, message, catalog, hasMore, source, sourceWritable, history, review, receipt,
     lookupPublication, recoveryId, onRefresh, onCatalog, onSelect, onHistory, onDownload, onAuthor, onReconcile, onPublication,
     onApply, onDiscardReview, onRecoveryId, onRecover, onRetry, onCopyPublication,
   } = props;
@@ -213,13 +220,18 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
   const locked = status !== "local" || busy || review !== null;
   const visibleHistory = history?.procedureId === source?.procedure_id ? history : null;
   const editTargetChanged = draft?.mode === "revise" && (!sourceWritable || draft.retainedSource?.source_ref.sha256 !== source?.source_ref.sha256);
+  const targetPending = (procedureId: unknown, reviewingId?: string) =>
+    pending.some(command => command.procedureId === procedureId && command.id !== reviewingId);
+  const replacementMissing = draft?.originalReplacement !== undefined
+    && draft.originalReplacement.length + draft.originals.length === 0;
 
   function begin(mode: ProcedureAuthor["mode"]) {
     const retainedSource = mode === "revise" ? source || undefined : undefined;
     setDraft({
       mode, procedureId: retainedSource?.procedure_id || "",
       content: retainedSource ? JSON.stringify(retainedSource.semanticContent, null, 2) : emptySopContent,
-      assertedAuthor: "", originals: [], instructions: [], keepInstructions: true, retainedSource,
+      assertedAuthor: retainedSource?.originalAuthor ?? "", originals: [], instructions: [], keepInstructions: true, retainedSource,
+      ...(supportsV2 && { displayMetadata: retainedSource?.displayMetadata ?? { title: "" } }),
     });
   }
   function patchDraft(fields: Partial<ProcedureAuthor>) {
@@ -245,19 +257,31 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
             {catalog.map(row => <li key={row.procedure_id}><button type="button" disabled={locked}
               aria-current={source?.source_ref.sha256 === row.source_ref.sha256 ? "true" : undefined}
               onClick={() => onSelect(row, "catalog")}>
-              <strong>{row.procedure_id}</strong><span>Revision {row.source_version} · {stateLabels[row.reconciliation]}</span>
+              <strong>{row.displayMetadata?.title ?? row.procedure_id}</strong><span>Revision {row.source_version} · {stateLabels[row.reconciliation]}</span>
             </button></li>)}
           </ul>}
           {hasMore && <button type="button" disabled={locked} onClick={() => onCatalog(true)}>Load more</button>}
         </section>
         <div className="procedure-main">
+          {pending.length > 0 && <section className="procedure-panel" aria-label="Pending SOP actions">
+            <h2>Pending SOP actions</h2>
+            {pending.map(command => <div key={command.id} className="procedure-title-row">
+              <p>{command.procedureId} · awaiting confirmation</p>
+              <div className="procedure-actions">
+                <button type="button" disabled={busy || !supportsV2} onClick={() => onRecover(command.id)}>Check result</button>
+                <button type="button" disabled={busy || review !== null} onClick={() => onRetry(command.id)}>Continue original Apply</button>
+              </div>
+            </div>)}
+            {!supportsV2 && <p className="procedure-muted">Read-only result lookup requires Procedure v2.</p>}
+            <p className="procedure-muted">Continuing may complete the original reviewed action.</p>
+          </section>}
           <div className="procedure-actions">
             <button type="button" disabled={locked} onClick={() => begin("create")}>New Procedure</button>
             <button type="button" disabled={locked} onClick={() => begin("import")}>Import SOP</button>
           </div>
           {draft && <form className="procedure-panel" onSubmit={event => {
             event.preventDefault();
-            if (locked || editTargetChanged) return;
+            if (locked || editTargetChanged || replacementMissing || targetPending(draft.procedureId)) return;
             if (hasSopSchemaIssues(draft.content)) {
               event.currentTarget.querySelector<HTMLElement>("[data-invalid-sop-schema]")?.focus();
               return;
@@ -267,10 +291,41 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
             <h2>{draft.mode === "revise" ? "Edit source revision" : draft.mode === "import" ? "Import SOP" : "New Procedure"}</h2>
             <fieldset className="procedure-form-frame" disabled={locked}>
               <label>Procedure ID<input required readOnly={draft.mode === "revise"} maxLength={64} pattern={"[a-z][a-z0-9._\\-]{0,63}"} value={draft.procedureId} onChange={e => patchDraft({ procedureId: e.target.value })}/></label>
+              {draft.displayMetadata && <div className="procedure-fields">
+                <label>Title<input required={draft.mode !== "revise" || Boolean(draft.retainedSource?.displayMetadata || draft.displayMetadata.summary)} maxLength={120}
+                  value={draft.displayMetadata.title} onChange={event => patchDraft({ displayMetadata: {
+                    ...draft.displayMetadata, title: event.target.value,
+                  } })}/></label>
+                <label>Summary<textarea rows={2} maxLength={1000} value={draft.displayMetadata.summary ?? ""}
+                  onChange={event => patchDraft({ displayMetadata: {
+                    title: draft.displayMetadata?.title ?? "", summary: event.target.value,
+                  } })}/></label>
+              </div>}
               {draft.retainedSource && <p className="procedure-muted">Based on revision {draft.retainedSource.source_version} · <code>{draft.retainedSource.source_ref.sha256}</code></p>}
               <SopContentEditor content={draft.content} lockedId={draft.mode === "revise"} onChange={content => patchDraft({ content })}/>
-              {draft.mode === "import" && <>
-                <p className="procedure-muted">Supply the normalized SOP and the original files. Imported source is stored as unreconciled.</p>
+              {draft.retainedSource?.source_mode === "imported" && (supportsV2 ? <fieldset>
+                <legend>Original files for this revision</legend>
+                <label className="procedure-check">
+                  <input type="checkbox" checked={draft.originalReplacement !== undefined} onChange={event => patchDraft({
+                    originalReplacement: event.target.checked ? draft.retainedSource?.originals.map(entry => entry.name) ?? [] : undefined,
+                    originals: [],
+                  })}/>
+                  Replace or amend the original files
+                </label>
+                {draft.originalReplacement !== undefined && <>
+                  <p className="procedure-muted">Select original files to retain in the new revision. Earlier revisions keep their original files.</p>
+                  {draft.retainedSource.originals.map(entry => <label key={entry.name} className="procedure-check">
+                    <input type="checkbox" checked={draft.originalReplacement?.includes(entry.name) ?? false}
+                      onChange={event => patchDraft({ originalReplacement: event.target.checked
+                        ? [...(draft.originalReplacement ?? []), entry.name]
+                        : draft.originalReplacement?.filter(name => name !== entry.name) ?? [],
+                      })}/>
+                    Keep {entry.name}
+                  </label>)}
+                </>}
+              </fieldset> : <p className="procedure-muted">Replacing originals requires Procedure v2. You can still revise the SOP content and instructions.</p>)}
+              {(draft.mode === "import" || draft.originalReplacement !== undefined) && <>
+                <p className="procedure-muted">Review the normalized SOP against the submitted original files. The imported source will require reconciliation.</p>
                 <label>Asserted original author URI <span className="procedure-muted">(optional)</span>
                   <input maxLength={384} value={draft.assertedAuthor} onChange={e => patchDraft({ assertedAuthor: e.target.value })}/>
                 </label>
@@ -283,8 +338,10 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
               <Uploads kind="instructions" entries={draft.instructions} onChange={instructions => patchDraft({ instructions })}/>
               {maxRequestBytes && <p className="procedure-muted">The reviewed request is limited to {(maxRequestBytes / 1024).toLocaleString()} KiB, including encoded files.</p>}
               {editTargetChanged && <p className="procedure-muted">Open this draft’s current source in the catalog before preparing a revision.</p>}
+              {targetPending(draft.procedureId) && <p className="procedure-muted">Check the pending action for this SOP before reviewing another change.</p>}
+              {replacementMissing && <p className="procedure-muted">Keep or upload at least one original file for this revision.</p>}
               <div className="procedure-actions">
-                <button type="submit" disabled={editTargetChanged || draft.mode === "import" && draft.originals.length === 0}>
+                <button type="submit" disabled={editTargetChanged || replacementMissing || targetPending(draft.procedureId) || draft.mode === "import" && draft.originals.length === 0}>
                   {draft.mode === "revise" ? "Review source revision" : draft.mode === "import" ? "Review import" : "Review save"}
                 </button>
                 <button type="button" onClick={() => setDraft(null)}>Close editor</button>
@@ -292,7 +349,7 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
             </fieldset>
           </form>}
           {source && <>
-            <StoredSource key={source.source_ref.sha256} source={source} writable={sourceWritable} locked={locked} onEdit={() => begin("revise")}
+            <StoredSource key={source.source_ref.sha256} source={source} writable={sourceWritable} locked={locked} mutationPending={targetPending(source.procedure_id)} onEdit={() => begin("revise")}
               onReconcile={onReconcile} onPublication={onPublication} onDownload={onDownload}/>
             <section className="procedure-panel" aria-label="Source revision history">
               <h2>Revision history</h2>
@@ -316,19 +373,22 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
               <dt>Namespace</dt><dd>{review.namespace}</dd><dt>Activation</dt><dd>{review.store.activation_id}</dd>
               <dt>Review expires</dt><dd><time dateTime={new Date(review.expires_at_ms).toISOString()}>{new Date(review.expires_at_ms).toLocaleString()}</time></dd>
             </dl>
+            {typeof review.payload.display_metadata === "object" && review.payload.display_metadata !== null
+              && "title" in review.payload.display_metadata && typeof review.payload.display_metadata.title === "string"
+              && <p><strong>Title</strong> {review.payload.display_metadata.title}</p>}
             {review.attachments.length > 0 && <ul className="procedure-attachments">{review.attachments.map(file => <li key={file.kind + ":" + file.name}>
               <strong>{file.name}</strong> · {file.kind} · {file.media_type} · {file.byte_length.toLocaleString()} bytes
               <code>{file.sha256}</code>
             </li>)}</ul>}
             <details><summary>Reviewed values and exact references</summary><pre>{JSON.stringify(review.payload, null, 2)}</pre></details>
             <div className="procedure-actions">
-              <button type="button" disabled={busy} onClick={() => onApply(review.id)}>Apply reviewed action</button>
+              <button type="button" disabled={busy || targetPending(review.payload.procedure_id, review.id)} onClick={() => onApply(review.id)}>Apply reviewed action</button>
               <button type="button" disabled={busy} onClick={onDiscardReview}>Discard review</button>
             </div>
           </section>}
           {receipt && <section className="procedure-panel" aria-label="Procedure receipt">
             <h2>{receipt.publication ? "Publication receipt" : "Source receipt"}</h2>
-            <p className="procedure-muted">{receipt.recovered ? "Recovered command" : "Command"} <code>{receipt.requestId}</code></p>
+            <p className="procedure-muted">{receipt.continued ? "Continued command" : receipt.recovered ? "Recovered command" : "Command"} <code>{receipt.requestId}</code></p>
             {receipt.source && <><p>Revision {receipt.source.source_version} · {stateLabels[receipt.source.reconciliation]}</p>
               <ExactReference reference={receipt.source.source_ref}/>
               <button type="button" disabled={locked} onClick={() => receipt.source && onSelect(receipt.source, "receipt")}>Open stored revision</button>
@@ -343,10 +403,11 @@ export function ProcedureWorkspace(props: ProcedureWorkspaceProps) {
             <form onSubmit={e => { e.preventDefault(); onRecover(recoveryId); }}>
               <label>Retained review ID<input required disabled={busy} maxLength={48} value={recoveryId} onChange={e => onRecoveryId(e.target.value)}/></label>
               <div className="procedure-actions">
-                <button type="submit" disabled={busy || !/^[a-f0-9]{48}$/.test(recoveryId)}>Recover exact result</button>
-                <button type="button" disabled={busy || !/^[a-f0-9]{48}$/.test(recoveryId)} onClick={() => onRetry(recoveryId)}>Retry original Apply</button>
+                <button type="submit" disabled={busy || !supportsV2 || !/^[a-f0-9]{48}$/.test(recoveryId)}>Check exact result</button>
+                <button type="button" disabled={busy || review !== null || !/^[a-f0-9]{48}$/.test(recoveryId)} onClick={() => onRetry(recoveryId)}>Continue original Apply</button>
               </div>
-              <p className="procedure-muted">Recover checks the original result. Retry asks the owner to continue the original Apply if it can verify a safe retry.</p>
+              {!supportsV2 && <p className="procedure-muted">Read-only result lookup requires a configured Procedure v2 owner.</p>}
+              <p className="procedure-muted">Checking the result only reads the owner’s receipt. Continuing may complete the original reviewed action.</p>
             </form>
           </details>
         </div>

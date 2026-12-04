@@ -137,6 +137,10 @@ async function publicationPins(name,before){
  assert.equal(procedureAuthoring.schema,'zenith.hub-procedure-authoring-input-updates.v1');
  assert.equal(procedureAuthoring.previousLedgerSha256,digest(await fs.readFile(path.join(root,'procedure-package-inputs.json'))));
  await applyUpdates(procedureAuthoring.shared);
+ const procedureBrowserAdoption=await read('procedure-browser-adoption-inputs.json');
+ assert.equal(procedureBrowserAdoption.schema,'zenith.hub-procedure-browser-adoption-input-updates.v1');
+ assert.equal(procedureBrowserAdoption.previousLedgerSha256,digest(await fs.readFile(path.join(root,'procedure-authoring-inputs.json'))));
+ await applyUpdates(procedureBrowserAdoption.shared);
  for(const [file,sha] of qualified)assert.equal(digest(await fs.readFile(file)),sha,file);
  return qualified;
 

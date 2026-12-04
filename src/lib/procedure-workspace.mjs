@@ -107,14 +107,15 @@ export function createProcedureWorkspace({ env = process.env, run = executeOwned
       const schema = "hub.procedure-workspace.v1";
       if (!enabled) return { schema, mode: "disabled" };
       admit(req);
-      const { namespace, store, wire_versions } = await invoke({ mode: "status" });
+      const { namespace, store, wire_versions, recovery_scope } = await invoke({ mode: "status" });
       if (typeof namespace !== "string" || !object(store)
         || (wire_versions !== undefined && (!Array.isArray(wire_versions) || wire_versions[0] !== 1
-          || wire_versions.length > 2 || (wire_versions.length === 2 && wire_versions[1] !== 2)))) {
+          || wire_versions.length > 2 || (wire_versions.length === 2 && wire_versions[1] !== 2)))
+        || (recovery_scope !== undefined && (!wire_versions?.includes(2) || !digest.test(recovery_scope)))) {
         fail("procedure_workspace_incompatible", 502);
       }
       return { schema, mode: "local", csrf, namespace, store, max_request_bytes: PROCEDURE_REQUEST_LIMIT,
-        ...(wire_versions ? { wire_versions } : {}) };
+        ...(wire_versions ? { wire_versions } : {}), ...(recovery_scope ? { recovery_scope } : {}) };
     },
     async post(req, body) {
       admit(req, true);

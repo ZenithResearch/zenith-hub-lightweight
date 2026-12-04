@@ -14,12 +14,18 @@ export type ProcedureFileRef = {
   mediaType: string;
 };
 
+export type ProcedureDisplayMetadata = { title: string; summary?: string };
+
+export type ProcedurePendingCommand = { id: string; procedureId: string };
+
 export type ProcedureSourceSummary = {
   procedure_id: string;
   source_version: number;
   source_mode: "native" | "imported";
   source_ref: ProcedureFileRef;
   reconciliation: "native" | "unreconciled" | "reconciled";
+  displayMetadata?: ProcedureDisplayMetadata | null;
+  recordedAtMs?: number;
 };
 
 export type ProcedureOrigin = { repository: string; revision: string; path: string };
@@ -58,6 +64,8 @@ export type ProcedureAuthor = {
   originals: ProcedureAttachmentDraft[];
   instructions: ProcedureAttachmentDraft[];
   retainedSource?: ProcedureSource;
+  displayMetadata?: ProcedureDisplayMetadata;
+  originalReplacement?: string[];
   keepInstructions: boolean;
 };
 
@@ -72,6 +80,7 @@ export type ProcedureReview = {
   namespace: string;
   store: ProcedureStore;
   command_sha256: string;
+  wire_version?: 1 | 2;
   expires_at_ms: number;
   payload: ProcedureJSON;
   attachments: { kind: string; name: string; media_type: string; byte_length: number; sha256: string }[];
@@ -88,6 +97,7 @@ export type ProcedureReceipt = {
   requestId: string;
   operation: ProcedureWriteOperation;
   recovered: boolean;
+  continued?: boolean;
   source: ProcedureSourceSummary | null;
   publication: ProcedurePublication | null;
 };

@@ -2,14 +2,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ProcedureWorkspace } from "@/vendor/zenith-ui/Procedures/ProcedureWorkspace";
 import type {
-  ProcedureAuthor, ProcedureFileRef, ProcedureJSON, ProcedurePublication, ProcedureReceipt, ProcedureReview,
+  ProcedureAuthor, ProcedureFileRef, ProcedureJSON, ProcedurePendingCommand, ProcedurePublication, ProcedureReceipt, ProcedureReview,
   ProcedureSource, ProcedureSourceSummary,
 } from "@/vendor/zenith-ui/Procedures/ProcedureTypes";
 import {
   authorInputs, finishProcedure, matchesRef, parseCatalog, parsePublication, parseSource, procedureScope, publicationInputs,
-  ProcedureOwnerChanged, ProcedureRetryAvailable, readProcedure, readProcedureAccess, readRetainedFile, readSourceHistory,
-  reviewProcedure, type ProcedureAccess,
+  PROCEDURE_PENDING_STORAGE_KEY, ProcedureOwnerChanged, ProcedureReviewExpired, readPendingProcedureCommands, readProcedure, readProcedureAccess, readRetainedFile, readSourceHistory,
+  reviewProcedure, storePendingProcedureCommands, supportsProcedureV2, type ProcedureAccess,
 } from "./procedure-client";
+
+function savedPending(owner: ProcedureAccess | null, clearMismatch = false) {
+  try { return readPendingProcedureCommands(window.localStorage, owner, clearMismatch); }
+  catch { return []; }
+}
+
+function writePending(owner: ProcedureAccess | null, commands: ProcedurePendingCommand[]) {
+  if (!owner?.recoveryScope) return;
+  try { storePendingProcedureCommands(window.localStorage, owner, commands); }
+  catch { /* The owner journal still persists the exact request. */ }
+}
 
 export function ProcedurePage() {
   const [access, setAccess] = useState<ProcedureAccess | null | undefined>(undefined);
@@ -24,8 +35,9 @@ export function ProcedurePage() {
   const [receipt, setReceipt] = useState<ProcedureReceipt | null>(null);
   const [publication, setPublication] = useState<ProcedurePublication | null>(null);
   const [recoveryId, setRecoveryId] = useState("");
+  const [pending, setPending] = useState<ProcedurePendingCommand[]>([]);
   const active = useRef<AbortController | null>(null);
-  const scope = useRef<string | null>(null);
+  const admittedAccess = useRef<ProcedureAccess | null>(null);
 
   const clearOwnerData = useCallback(() => {
     setCatalog(null);
@@ -36,9 +48,15 @@ export function ProcedurePage() {
     setPublication(null);
     setReview(null);
     setReceipt(null);
+    setPending([]);
+    setRecoveryId("");
   }, []);
 
-  const run = useCallback(async (operation: (signal: AbortSignal) => Promise<void>, pendingReviewId?: string) => {
+  function currentPending(owner: ProcedureAccess) {
+    return [...new Map([...pending, ...savedPending(owner)].map(command => [command.id, command])).values()];
+  }
+
+  const run = useCallback(async (operation: (signal: AbortSignal) => Promise<void>) => {
     if (active.current) return;
     const controller = new AbortController();
     active.current = controller;
@@ -48,12 +66,12 @@ export function ProcedurePage() {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof ProcedureOwnerChanged) {
+        writePending(admittedAccess.current, []);
+        admittedAccess.current = null;
         clearOwnerData();
         setAccess(null);
       }
-      const detail = error instanceof Error ? error.message : "The Procedure action could not be confirmed.";
-      setMessage(pendingReviewId && !(error instanceof ProcedureRetryAvailable)
-        ? detail + " Use the retained review ID to recover the original result." : detail);
+      setMessage(error instanceof Error ? error.message : "The Procedure action could not be confirmed.");
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -65,17 +83,20 @@ export function ProcedurePage() {
   const refresh = useCallback(() => void run(async signal => {
     try {
       const next = await readProcedureAccess(signal);
+      const prior = admittedAccess.current;
+      const priorScope = prior ? procedureScope(prior) : null;
       const nextScope = next ? procedureScope(next) : null;
-      if (nextScope !== scope.current) {
+      if (!next || nextScope !== priorScope || next.recoveryScope !== prior?.recoveryScope) {
         clearOwnerData();
-        setRecoveryId("");
-        scope.current = nextScope;
+        setPending(savedPending(next, true));
       }
+      admittedAccess.current = next;
       setAccess(next);
       setMessage(next ? "Procedure owner configured. Load the catalog to verify access." : "This workspace has no reviewed Procedure owner configured.");
     } catch (error) {
       if (!signal.aborted) {
         clearOwnerData();
+        admittedAccess.current = null;
         setAccess(null);
       }
       throw error;
@@ -90,14 +111,29 @@ export function ProcedurePage() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    if (!access?.recoveryScope) return;
+    function syncPending(event: StorageEvent) {
+      if (event.key === PROCEDURE_PENDING_STORAGE_KEY || event.key === null) setPending(savedPending(access ?? null));
+    }
+    window.addEventListener("storage", syncPending);
+    return () => window.removeEventListener("storage", syncPending);
+  }, [access]);
+
   function loadCatalog(next: boolean) {
     if (!access) return;
     void run(async signal => {
-      const page = parseCatalog(await readProcedure(access, "procedure.source.catalog", { limit: 20, cursor: next ? cursor : null }, signal));
+      const wire = supportsProcedureV2(access) ? 2 : 1;
+      const page = parseCatalog(await readProcedure(access, "procedure.source.catalog", {
+        limit: 20, cursor: next ? cursor : null,
+      }, signal, wire), wire);
       setCatalog(current => next && current
         ? [...new Map([...current, ...page.rows].map(row => [row.procedure_id, row])).values()] : page.rows);
       const refreshed = page.rows.find(row => row.procedure_id === source?.procedure_id);
-      if (refreshed && source && !matchesRef(refreshed.source_ref, source.source_ref)) setSourceWritable(false);
+      if (refreshed && source) {
+        if (!matchesRef(refreshed.source_ref, source.source_ref)) setSourceWritable(false);
+        else setSource({ ...source, displayMetadata: refreshed.displayMetadata, recordedAtMs: refreshed.recordedAtMs });
+      }
       setCursor(page.nextCursor);
       setMessage("Procedure catalog loaded.");
     });
@@ -115,7 +151,7 @@ export function ProcedurePage() {
       }, signal);
       setSource(parseSource(result, selected, access));
       const head = from === "catalog" ? catalog?.find(row => row.procedure_id === selected.procedure_id)
-        : from === "receipt" && !receipt?.recovered ? receipt?.source : null;
+        : from === "receipt" && !receipt?.recovered && !receipt?.continued ? receipt?.source : null;
       setSourceWritable(Boolean(head && matchesRef(head.source_ref, selected.source_ref)));
       setMessage("Stored Procedure revision loaded.");
     });
@@ -153,8 +189,12 @@ export function ProcedurePage() {
     });
   }
 
-  async function prepare(access: ProcedureAccess, operation: ProcedureReview["operation"], payload: ProcedureJSON, signal: AbortSignal) {
-    setReview(await reviewProcedure(access, operation, payload, signal));
+  async function prepare(access: ProcedureAccess, operation: ProcedureReview["operation"], payload: ProcedureJSON,
+    signal: AbortSignal, wireVersion: 1 | 2 = 1) {
+    if (currentPending(access).some(command => command.procedureId === payload.procedure_id)) {
+      throw Error("Check the pending action for this SOP before reviewing another change.");
+    }
+    setReview(await reviewProcedure(access, operation, payload, signal, wireVersion));
     setMessage("Review the exact command and attachment digests before applying.");
   }
 
@@ -167,7 +207,7 @@ export function ProcedurePage() {
     }
     void run(async signal => {
       const value = await authorInputs(access, draft, signal);
-      await prepare(access, value.operation, value.payload, signal);
+      await prepare(access, value.operation, value.payload, signal, value.wireVersion);
     });
   }
 
@@ -197,26 +237,49 @@ export function ProcedurePage() {
   }
 
   function complete(mode: "apply" | "recover" | "retry", id: string) {
-    if (!access || (mode === "apply" && review?.id !== id)) return;
+    if (!access || (mode === "apply" && review?.id !== id) || (mode === "retry" && review)) return;
     void run(async signal => {
-      setRecoveryId(id);
-      setReview(null);
+      const ongoing = currentPending(access);
+      if (mode === "apply") {
+        const target = review?.payload.procedure_id;
+        if (typeof target !== "string" || ongoing.some(command => command.procedureId === target && command.id !== id)) {
+          throw Error("Check the pending action for this SOP before applying another change.");
+        }
+        const next = [...ongoing.filter(command => command.id !== id), { id, procedureId: target }];
+        setPending(next);
+        writePending(access, next);
+        setReview(null);
+      }
+      if (mode !== "apply" && !ongoing.some(command => command.id === id)) setRecoveryId(id);
       setReceipt(null);
-      const result = await finishProcedure(access, mode, id, mode === "apply" ? review : null, signal);
+      const settle = () => {
+        const next = currentPending(access).filter(command => command.id !== id);
+        setPending(next);
+        writePending(access, next);
+      };
+      let result: ProcedureReceipt;
+      try {
+        result = await finishProcedure(access, mode, id, mode === "apply" ? review : null, signal);
+      } catch (error) {
+        if (mode === "apply" && error instanceof ProcedureReviewExpired) settle();
+        throw error;
+      }
+      settle();
       setReceipt(result);
       setRecoveryId("");
-      if (result.source) {
+      if (result.source && mode !== "recover") {
         setCatalog(null);
         setCursor(null);
         setSource(null);
         setSourceWritable(false);
         setHistory(null);
         setPublication(null);
-      } else {
+      } else if (mode !== "recover") {
         setPublication(null);
       }
-      setMessage(result.publication ? "Procedure publication confirmed." : "Procedure source recorded.");
-    }, id);
+      setMessage(result.recovered ? "The owner confirmed the original result."
+        : result.publication ? "Procedure publication confirmed." : "Procedure source recorded.");
+    });
   }
 
   function copySelection(selection: ProcedureJSON) {
@@ -229,9 +292,10 @@ export function ProcedurePage() {
       .catch(() => setMessage("Clipboard unavailable. Select and copy the exact publication JSON."));
   }
 
-  return <ProcedureWorkspace key={access ? procedureScope(access) : "unavailable"}
+  return <ProcedureWorkspace key={access ? JSON.stringify([procedureScope(access), access.recoveryScope]) : "unavailable"}
     status={access === undefined ? "loading" : access === null ? "disabled" : "local"}
     namespace={access?.namespace} store={access?.store} maxRequestBytes={access?.maxBytes}
+    supportsV2={Boolean(access && supportsProcedureV2(access))} pending={pending}
     busy={busy} message={message} catalog={catalog} hasMore={cursor !== null} source={source} sourceWritable={sourceWritable}
     history={history && { procedureId: history.procedureId, rows: history.rows, hasMore: history.nextCursor !== null }}
     review={review} receipt={receipt} lookupPublication={publication} recoveryId={recoveryId}

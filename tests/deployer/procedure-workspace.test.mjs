@@ -69,7 +69,7 @@ test("Procedure v2 selection is sealed in review and original recovery has its o
   const controller = createProcedureWorkspace({ ...context, run: async (_file, _args, { input }) => {
     const value = JSON.parse(input);
     calls.push(value);
-    const reply = value.mode === "status" ? { namespace: "owned", store, wire_versions: [1, 2] }
+    const reply = value.mode === "status" ? { namespace: "owned", store, wire_versions: [1, 2], recovery_scope: "d".repeat(64) }
       : value.mode === "review" ? { preview: { request_id: value.request_id, command_sha256: "c".repeat(64), wire_version: value.wire_version } }
         : value.mode === "recover" ? { error: "procedure_original_result_absent" }
           : { result: { request_id: value.request_id, schema: "procedure.result.v2" } };
@@ -77,6 +77,7 @@ test("Procedure v2 selection is sealed in review and original recovery has its o
   } });
   const status = await controller.get(request());
   assert.deepEqual(status.wire_versions, [1, 2]);
+  assert.equal(status.recovery_scope, "d".repeat(64));
   const req = request(status.csrf);
   const operation = "procedure.source.create";
   const payload = { procedure_id: "sample", display_metadata: { title: "Sample" } };

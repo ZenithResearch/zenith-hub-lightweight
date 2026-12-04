@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  authorInputs, finishProcedure, parsePublication, publicationInputs, readProcedure, readRetainedFile, readSourceHistory, reviewProcedure,
+  authorInputs, finishProcedure, parseCatalog, parsePublication, publicationInputs, readPendingProcedureCommands,
+  readProcedure, readProcedureAccess, readRetainedFile, readSourceHistory, reviewProcedure, storePendingProcedureCommands,
 } from "../../src/components/hub/procedures/procedure-client.ts";
 import { editableSop, emptySopContent, updateSopFields } from "../../src/vendor/zenith-ui/Procedures/SopContent.ts";
 
@@ -143,20 +144,22 @@ test("sealed review, apply, recovery and explicit retry keep exact IDs and rejec
     if (issueUnconfirmed) return Response.json({ error: "procedure_original_issue_unconfirmed" }, { status: 409 });
     return Response.json({ schema: "hub.procedure-workspace-result.v1", result: { schema: "procedure.result.v1",
       operation: wrongOperation ? "procedure.source.revise" : operation, namespace: access.namespace, store,
-      request_id: reviewId, duplicate: body.mode === "recover", result: { ...row, source_mode: "native", reconciliation: "native" },
+      request_id: reviewId, duplicate: body.mode === "retry", result: { ...row, source_mode: "native", reconciliation: "native" },
     } });
   });
   const review = await reviewProcedure(access, operation, payload);
   assert.deepEqual(calls, [{ mode: "review", operation, payload }]);
   assert.equal((await finishProcedure(access, "apply", reviewId, review)).source.source_version, 1);
   assert.equal((await finishProcedure(access, "recover", reviewId, null)).recovered, true);
-  assert.equal((await finishProcedure(access, "retry", reviewId, null)).recovered, true);
+  const continued = await finishProcedure(access, "retry", reviewId, null);
+  assert.equal(continued.recovered, false);
+  assert.equal(continued.continued, true);
   assert.deepEqual(calls.slice(1), ["apply", "recover", "retry"].map(mode => ({ mode, review_id: reviewId })));
   wrongOperation = true;
   await assert.rejects(finishProcedure(access, "apply", reviewId, review), /Unexpected/);
   await assert.rejects(finishProcedure(access, "recover", "f".repeat(64), null), /exact retained review ID/);
   issueUnconfirmed = true;
-  await assert.rejects(finishProcedure(access, "recover", reviewId, null), /Retry original Apply using this same review ID/);
+  await assert.rejects(finishProcedure(access, "recover", reviewId, null), /continue the original Apply/);
   assert.deepEqual(calls.at(-1), { mode: "recover", review_id: reviewId });
 });
 
@@ -178,4 +181,116 @@ test("a publication uses the selected source ref and yields the existing Frank o
     source_ref: sourceRef, publication_ref: published.binding_ref, pin,
     manifest: selectors.manifest, manifest_input: selectors.manifest_input, manifest_schema_ref: published.binding.manifest_schema_ref });
   assert.throws(() => parsePublication(lookup, access, { ...exact, source_ref: { ...sourceRef, sha256: "9".repeat(64) } }), /Unexpected/);
+});
+
+const nextAccess = { ...access, wireVersions: [1, 2], recoveryScope: "d".repeat(64) };
+
+function uploaded(name = "new-original") {
+  return { file: new File(["Revised original"], `${name}.txt`), name, mediaType: "text/plain",
+    origin: { repository: "", revision: "", path: "" } };
+}
+
+const title = { title: "Review SOP", summary: "Use retained input." };
+
+const retainedSource = { ...row, semanticContent: { id: "urn:test:normative-source" },
+  displayMetadata: title, originalAuthor: "urn:test:author", instructions: [], originals: [
+    { name: "retain-me", artifact: instructionRef, origin: null },
+    { name: "retire-me", artifact: { ...instructionRef, sha256: "e".repeat(64) }, origin: null },
+  ] };
+
+const revise = (extra = {}) => put({ mode: "revise", retainedSource, displayMetadata: title,
+  originalReplacement: ["retain-me"], originals: [uploaded()], ...extra });
+
+test("v2 author, import and revise retain owner metadata and exact original refs", async () => {
+  const created = await authorInputs(nextAccess, put({ mode: "create", displayMetadata: title }));
+  assert.equal(created.wireVersion, 2);
+  assert.deepEqual(created.payload.display_metadata, title);
+  const imported = await authorInputs(nextAccess, put({ displayMetadata: title, originals: [uploaded()] }));
+  assert.equal(imported.wireVersion, 2);
+  assert.equal(imported.payload.originals[0].name, "new-original");
+  assert.deepEqual(imported.payload.display_metadata, title);
+  const revised = await authorInputs(nextAccess, revise({ displayMetadata: { title: "Updated SOP" } }));
+  assert.equal(revised.wireVersion, 2);
+  assert.deepEqual(revised.payload.display_metadata, { title: "Updated SOP" });
+  assert.deepEqual(revised.payload.source_ref, sourceRef);
+  assert.deepEqual(revised.payload.originals, { choice: "replace", asserted_original_author: "urn:test:original-author", entries: [
+    { action: "retain", name: "retain-me", artifact: instructionRef },
+    { action: "upload", name: "new-original", media_type: "text/plain", content_base64: "UmV2aXNlZCBvcmlnaW5hbA==" },
+  ] });
+  const kept = await authorInputs(nextAccess, revise({ originalReplacement: undefined, originals: [] }));
+  assert.equal(kept.payload.display_metadata, null);
+  assert.deepEqual(kept.payload.originals, { choice: "keep" });
+});
+
+test("v2 authoring rejects wrong original scope, unsupported revision paths and missing titles", async () => {
+  await assert.rejects(authorInputs(access, revise()), /Procedure v2/);
+  await assert.rejects(authorInputs(nextAccess, revise({ originalReplacement: ["unrelated"] })), /exact retained revision/);
+  await assert.rejects(authorInputs(nextAccess, revise({ originals: [uploaded("retain-me")] })), /distinct names/);
+  await assert.rejects(authorInputs(nextAccess, revise({ retainedSource: { ...retainedSource, source_mode: "native" } })), /Only imported/);
+  await assert.rejects(authorInputs(nextAccess, put({ mode: "create", displayMetadata: { title: "  " } })), /Enter a title/);
+});
+
+test("v2 catalog and sealed review refuse downgrade, while pure lookup reads a legacy or newer receipt", async t => {
+  const modeData = { schema: "hub.procedure-workspace.v1", mode: "local", csrf: access.csrf,
+    namespace: access.namespace, store, wire_versions: [1, 2], recovery_scope: nextAccess.recoveryScope };
+  const catalog = { rows: [{ ...row, display_metadata: title, recorded_at_ms: 100 }], next_cursor: null };
+  const payload = { procedure_id: row.procedure_id };
+  let reviewWire = 2;
+  let resultWire = 2;
+  let duplicate = false;
+  let absent = false;
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    if (!options.method) return Response.json(modeData);
+    const body = JSON.parse(options.body);
+    if (body.mode === "read") {
+      assert.equal(body.wire_version, 2);
+      return Response.json({ schema: "hub.procedure-workspace-result.v1", result: {
+        schema: "procedure.query-result.v2", namespace: access.namespace, store, request_id: reviewId,
+        operation: body.operation, data: catalog,
+      } });
+    }
+    if (body.mode === "review") {
+      assert.equal(body.wire_version, 2);
+      return Response.json({ schema: "hub.procedure-review.v1", review: {
+        id: reviewId, request_id: reviewId, operation: body.operation, namespace: access.namespace, store,
+        wire_version: reviewWire, command_sha256: "a".repeat(64), expires_at_ms: 2000, payload, attachments: [],
+      } });
+    }
+    assert.deepEqual(Object.keys(body).sort(), ["mode", "review_id"]);
+    if (absent) return Response.json({ error: "procedure_original_result_absent" }, { status: 404 });
+    return Response.json({ schema: "hub.procedure-workspace-result.v1", result: {
+      schema: `procedure.result.v${resultWire}`, operation: "procedure.source.revise", namespace: access.namespace,
+      store, request_id: reviewId, duplicate, result: resultWire === 2 ? catalog.rows[0] : row,
+    } });
+  });
+  const owner = await readProcedureAccess();
+  assert.equal(owner.recoveryScope, nextAccess.recoveryScope);
+  const list = await readProcedure(owner, "procedure.source.catalog", { limit: 20, cursor: null }, undefined, 2);
+  assert.deepEqual(parseCatalog(list, 2).rows[0].displayMetadata, title);
+  assert.throws(() => parseCatalog({ ...catalog, rows: [row] }, 2), /Unexpected/);
+  const review = await reviewProcedure(owner, "procedure.source.revise", payload, undefined, 2);
+  assert.equal(review.wire_version, 2);
+  assert.equal((await finishProcedure(owner, "apply", reviewId, review)).source.displayMetadata.title, title.title);
+  resultWire = 1;
+  await assert.rejects(finishProcedure(owner, "apply", reviewId, review), /Unexpected/);
+  assert.equal((await finishProcedure(owner, "recover", reviewId, null)).recovered, true);
+  duplicate = true;
+  await assert.rejects(finishProcedure(owner, "recover", reviewId, null), /Unexpected/);
+  absent = true;
+  await assert.rejects(finishProcedure(owner, "recover", reviewId, null), /no committed result visible/);
+  reviewWire = 1;
+  await assert.rejects(reviewProcedure(owner, "procedure.source.revise", payload, undefined, 2), /Unexpected/);
+});
+
+test("only scoped opaque pending command selectors persist, surviving a fresh CSRF token", () => {
+  const disk = new Map();
+  const browser = { getItem: k => disk.get(k), setItem: (k, v) => disk.set(k, v), removeItem: k => disk.delete(k) };
+  const pending = [{ id: reviewId, procedureId: "test-sop", proof: "never-save-this" }];
+  storePendingProcedureCommands(browser, nextAccess, pending);
+  assert.doesNotMatch([...disk.values()][0], /never-save-this|fixture-csrf/);
+  assert.deepEqual(readPendingProcedureCommands(browser, { ...nextAccess, csrf: "fresh-session-token" }), [
+    { id: reviewId, procedureId: "test-sop" },
+  ]);
+  assert.deepEqual(readPendingProcedureCommands(browser, { ...nextAccess, recoveryScope: "e".repeat(64) }, true), []);
+  assert.equal(disk.size, 0);
 });

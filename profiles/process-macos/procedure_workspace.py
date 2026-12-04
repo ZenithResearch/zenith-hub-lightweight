@@ -398,6 +398,10 @@ class ProcedureWorkspace:
                 try:
                     self.procedure_client(2).capabilities()
                     status["wire_versions"] = [1, 2]
+                    status["recovery_scope"] = digest(canonical({
+                        "owner": self.config["expected_store"], "namespace": self.config["namespace"],
+                        "wallet_selection_sha256": self.config["wallet_config_sha256"],
+                    }))
                 except (BoundaryError, RuntimeClientError):
                     status["wire_versions"] = [1]
             return status

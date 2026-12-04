@@ -1,5 +1,6 @@
 import type {
-  ProcedureAttachmentDraft, ProcedureAuthor, ProcedureFileRef, ProcedureInstruction, ProcedureJSON,
+  ProcedureAttachmentDraft, ProcedureAuthor, ProcedureDisplayMetadata, ProcedureFileRef, ProcedureInstruction, ProcedureJSON,
+  ProcedurePendingCommand,
   ProcedureOrigin, ProcedurePublication, ProcedureReceipt, ProcedureReview, ProcedureSource,
   ProcedureSourceSummary, ProcedureStore, ProcedureWriteOperation,
 } from "@/vendor/zenith-ui/Procedures/ProcedureTypes";
@@ -25,9 +26,14 @@ const hasPattern = (value: unknown, pattern: RegExp): value is string =>
 type ReadOperation = "procedure.source.catalog" | "procedure.source.get" | "procedure.source.history"
   | "procedure.file.get" | "procedure.publication.get";
 type Operation = ReadOperation | ProcedureWriteOperation;
-export type ProcedureAccess = { csrf: string; namespace: string; store: ProcedureStore; maxBytes: number };
+type WireVersion = 1 | 2;
+export type ProcedureAccess = { csrf: string; namespace: string; store: ProcedureStore; maxBytes: number;
+  wireVersions?: WireVersion[]; recoveryScope?: string };
+export const PROCEDURE_PENDING_STORAGE_KEY = "zenith.sop.pending.v1";
+const MAX_PENDING_BYTES = 24 * 1024;
 export class ProcedureOwnerChanged extends Error {}
 export class ProcedureRetryAvailable extends Error {}
+export class ProcedureReviewExpired extends Error {}
 
 function object(value: unknown): ProcedureJSON {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw Error("Unexpected Procedure response.");
@@ -51,6 +57,44 @@ function store(value: unknown): ProcedureStore {
 
 export function procedureScope(access: ProcedureAccess) {
   return JSON.stringify([access.namespace, access.store.store_id, access.store.dataset_epoch, access.store.activation_id]);
+}
+
+export function supportsProcedureV2(access: ProcedureAccess) {
+  return access.wireVersions?.includes(2) ?? false;
+}
+
+export function readPendingProcedureCommands(storage: Storage, access: ProcedureAccess | null, clearMismatch = false): ProcedurePendingCommand[] {
+  try {
+    const raw = storage.getItem(PROCEDURE_PENDING_STORAGE_KEY);
+    if (!raw) return [];
+    requireValue(access?.recoveryScope && raw.length <= MAX_PENDING_BYTES);
+    const value = object(JSON.parse(raw));
+    requireValue(sameKeys(value, ["scope", "commands"]) && value.scope === access.recoveryScope && Array.isArray(value.commands));
+    const entries = value.commands.map(item => {
+      const row = object(item);
+      requireValue(sameKeys(row, ["id", "procedureId"]) && hasPattern(row.id, REVIEW_ID) && hasPattern(row.procedureId, KEY));
+      return { id: row.id, procedureId: row.procedureId };
+    });
+    requireValue(new Set(entries.map(row => row.id)).size === entries.length);
+    return entries;
+  } catch {
+    if (clearMismatch) {
+      try { storage.removeItem(PROCEDURE_PENDING_STORAGE_KEY); } catch { /* Storage can be unavailable. */ }
+    }
+    return [];
+  }
+}
+
+export function storePendingProcedureCommands(storage: Storage, access: ProcedureAccess | null, commands: ProcedurePendingCommand[]) {
+  if (!access?.recoveryScope) return;
+  if (!commands.length) {
+    if (readPendingProcedureCommands(storage, access).length) storage.removeItem(PROCEDURE_PENDING_STORAGE_KEY);
+    return;
+  }
+  const value = JSON.stringify({ scope: access.recoveryScope,
+    commands: commands.map(({ id, procedureId }) => ({ id, procedureId })) });
+  requireValue(value.length <= MAX_PENDING_BYTES, "Check retained SOP actions before starting another action.");
+  storage.setItem(PROCEDURE_PENDING_STORAGE_KEY, value);
 }
 
 function verifyScope(access: ProcedureAccess, value: ProcedureJSON) {
@@ -80,13 +124,27 @@ function sourceReference(value: unknown): ProcedureFileRef {
   return ref;
 }
 
-function sourceSummary(value: unknown): ProcedureSourceSummary {
+function displayMetadata(value: unknown): ProcedureDisplayMetadata | null {
+  if (value === null) return null;
+  const metadata = object(value);
+  requireValue(sameKeys(metadata, metadata.summary === undefined ? ["title"] : ["title", "summary"])
+    && typeof metadata.title === "string" && metadata.title.trim() === metadata.title && metadata.title.length > 0
+    && Array.from(metadata.title).length <= 120 && !/[\u0000-\u001f\u007f]/.test(metadata.title)
+    && (metadata.summary === undefined || typeof metadata.summary === "string" && Array.from(metadata.summary).length <= 1000),
+  "Enter a title up to 120 characters and a summary up to 1,000 characters.");
+  return { title: metadata.title, ...(typeof metadata.summary === "string" && { summary: metadata.summary }) };
+}
+
+function sourceSummary(value: unknown, wire: WireVersion = 1): ProcedureSourceSummary {
   const v = object(value);
   requireValue(hasPattern(v.procedure_id, KEY) && validInteger(v.source_version)
     && ((v.source_mode === "native" && v.reconciliation === "native")
       || (v.source_mode === "imported" && (v.reconciliation === "unreconciled" || v.reconciliation === "reconciled"))));
-  return { procedure_id: v.procedure_id, source_version: v.source_version, source_mode: v.source_mode,
+  const summary: ProcedureSourceSummary = { procedure_id: v.procedure_id, source_version: v.source_version, source_mode: v.source_mode,
     reconciliation: v.reconciliation, source_ref: sourceReference(v.source_ref) };
+  if (wire === 1) return summary;
+  requireValue(validInteger(v.recorded_at_ms));
+  return { ...summary, displayMetadata: displayMetadata(v.display_metadata), recordedAtMs: v.recorded_at_ms };
 }
 
 function instruction(value: unknown): ProcedureInstruction {
@@ -118,7 +176,8 @@ export function parseSource(value: unknown, expected: ProcedureSourceSummary, ac
     && Array.isArray(row.imported_document_refs) && row.imported_document_refs.length <= 64
     && Array.isArray(row.instruction_refs) && row.instruction_refs.length <= 64);
   return {
-    ...summary, semanticContent: object(row.semantic_content), authenticatedSubmitter: provenance.authenticated_submitter,
+    ...summary, displayMetadata: expected.displayMetadata, recordedAtMs: expected.recordedAtMs,
+    semanticContent: object(row.semantic_content), authenticatedSubmitter: provenance.authenticated_submitter,
     originalAuthor: provenance.asserted_original_author,
     reconciliationEvidence: reconciliation.evidence_ref === null ? null : reference(reconciliation.evidence_ref),
     originals: row.imported_document_refs.map(item => {
@@ -171,11 +230,16 @@ export function parsePublication(value: unknown, access: ProcedureAccess, expect
 async function responseJSON(response: Response) {
   if (!response.ok) {
     if ([401, 403].includes(response.status)) throw new ProcedureOwnerChanged("The Procedure owner denied this action. Refresh status before continuing.");
+    const rejection: unknown = await response.json().catch(() => null);
+    const code = rejection && typeof rejection === "object" && "error" in rejection ? rejection.error : null;
+    if (code === "procedure_original_result_absent") throw Error("The owner has no committed result visible for this action. It may still be pending.");
+    if (code === "procedure_read_only_recovery_unavailable") throw Error("Read-only result lookup requires a configured Procedure v2 owner.");
+    if (code === "procedure_v2_unavailable") throw Error("The selected owner could not confirm Procedure v2. Refresh the owner status.");
+    if (code === "procedure_original_issuer_changed") throw Error("The issuer changed. Check the original result with the current owner authority.");
     if (response.status === 409) {
-      const rejection: unknown = await response.json().catch(() => null);
-      if (rejection && typeof rejection === "object" && "error" in rejection
-        && rejection.error === "procedure_original_issue_unconfirmed") {
-        throw new ProcedureRetryAvailable("The original authority issue could not be confirmed. Retry original Apply using this same review ID.");
+      if (code === "procedure_review_expired") throw new ProcedureReviewExpired("This review expired before Apply. Review the action again.");
+      if (code === "procedure_original_issue_unconfirmed") {
+        throw new ProcedureRetryAvailable("The original authority issue could not be confirmed. Check the result or continue the original Apply when available.");
       }
       throw Error("The selected Procedure or review has changed.");
     }
@@ -194,7 +258,12 @@ export async function readProcedureAccess(signal?: AbortSignal): Promise<Procedu
   requireValue(v.mode === "local" && typeof v.csrf === "string" && v.csrf.length > 0 && hasPattern(v.namespace, KEY));
   const maxBytes = v.max_request_bytes === undefined ? MAX_HTTP_BYTES : v.max_request_bytes;
   requireValue(validInteger(maxBytes, 1, MAX_HTTP_BYTES));
-  return { csrf: v.csrf, namespace: v.namespace, store: store(v.store), maxBytes };
+  const versions = v.wire_versions ?? [1];
+  requireValue(Array.isArray(versions) && (versions.length === 1 || versions.length === 2)
+    && versions[0] === 1 && (versions.length === 1 || versions[1] === 2)
+    && (v.recovery_scope === undefined || versions.length === 2 && hasPattern(v.recovery_scope, SHA256)));
+  return { csrf: v.csrf, namespace: v.namespace, store: store(v.store), maxBytes,
+    wireVersions: versions as WireVersion[], ...(typeof v.recovery_scope === "string" && { recoveryScope: v.recovery_scope }) };
 }
 
 async function post(access: ProcedureAccess, body: ProcedureJSON, signal?: AbortSignal) {
@@ -214,20 +283,21 @@ function runtimeResponse(v: ProcedureJSON, access: ProcedureAccess, schema: stri
   return result;
 }
 
-export async function readProcedure(access: ProcedureAccess, operation: ReadOperation, payload: ProcedureJSON, signal?: AbortSignal) {
-  const v = await post(access, { mode: "read", operation, payload }, signal);
-  return runtimeResponse(v, access, "procedure.query-result.v1", operation).data;
+export async function readProcedure(access: ProcedureAccess, operation: ReadOperation, payload: ProcedureJSON, signal?: AbortSignal, wire: WireVersion = 1) {
+  requireValue(wire === 1 || supportsProcedureV2(access), "The selected owner does not support Procedure v2.");
+  const v = await post(access, { mode: "read", operation, payload, ...(wire === 2 && { wire_version: 2 }) }, signal);
+  return runtimeResponse(v, access, `procedure.query-result.v${wire}`, operation).data;
 }
 
-function parseSourcePage(value: unknown) {
+function parseSourcePage(value: unknown, wire: WireVersion = 1) {
   const v = object(value);
   requireValue(Array.isArray(v.rows) && v.rows.length <= 25
     && (v.next_cursor === null || hasPattern(v.next_cursor, /^[A-Za-z0-9_-]{1,2048}$/)));
-  return { rows: v.rows.map(sourceSummary), nextCursor: v.next_cursor };
+  return { rows: v.rows.map(row => sourceSummary(row, wire)), nextCursor: v.next_cursor };
 }
 
-export function parseCatalog(value: unknown) {
-  const page = parseSourcePage(value);
+export function parseCatalog(value: unknown, wire: WireVersion = 1) {
+  const page = parseSourcePage(value, wire);
   requireValue(new Set(page.rows.map(row => row.procedure_id)).size === page.rows.length);
   return page;
 }
@@ -248,12 +318,16 @@ export async function readSourceHistory(
   return page;
 }
 
-export async function reviewProcedure(access: ProcedureAccess, operation: ProcedureWriteOperation, payload: ProcedureJSON, signal?: AbortSignal): Promise<ProcedureReview> {
-  const v = await post(access, { mode: "review", operation, payload }, signal);
+export async function reviewProcedure(access: ProcedureAccess, operation: ProcedureWriteOperation, payload: ProcedureJSON,
+  signal?: AbortSignal, wire: WireVersion = 1): Promise<ProcedureReview> {
+  requireValue(wire === 1 || supportsProcedureV2(access), "The selected owner does not support Procedure v2.");
+  const v = await post(access, { mode: "review", operation, payload, ...(wire === 2 && { wire_version: 2 }) }, signal);
   requireValue(v.schema === "hub.procedure-review.v1");
   const r = object(v.review);
   verifyScope(access, r);
-  requireValue(r.operation === operation && hasPattern(r.id, REVIEW_ID) && r.request_id === r.id
+  const previewPayload = object(r.payload);
+  requireValue(r.operation === operation && (r.wire_version ?? 1) === wire && hasPattern(r.id, REVIEW_ID) && r.request_id === r.id
+    && hasPattern(previewPayload.procedure_id, KEY) && previewPayload.procedure_id === payload.procedure_id
     && hasPattern(r.command_sha256, SHA256) && validInteger(r.expires_at_ms, 1, 8_640_000_000_000_000)
     && Array.isArray(r.attachments) && r.attachments.length <= 128);
   const attachments = r.attachments.map(item => {
@@ -263,7 +337,8 @@ export async function reviewProcedure(access: ProcedureAccess, operation: Proced
     return { kind: a.kind, name: a.name, media_type: a.media_type, byte_length: a.byte_length, sha256: a.sha256 };
   });
   return { id: r.id, request_id: r.request_id, operation, namespace: access.namespace, store: access.store,
-    command_sha256: r.command_sha256, expires_at_ms: r.expires_at_ms, payload: object(r.payload), attachments };
+    command_sha256: r.command_sha256, expires_at_ms: r.expires_at_ms, payload: previewPayload, attachments,
+    ...(wire === 2 && { wire_version: wire }) };
 }
 
 export async function finishProcedure(
@@ -271,12 +346,16 @@ export async function finishProcedure(
 ): Promise<ProcedureReceipt> {
   requireValue(hasPattern(id, REVIEW_ID), "Enter the exact retained review ID.");
   const v = await post(access, { mode, review_id: id }, signal);
-  const result = runtimeResponse(v, access, "procedure.result.v1", review?.operation);
+  const schema = object(v.result).schema;
+  requireValue(schema === "procedure.result.v1" || schema === "procedure.result.v2");
+  const wire = schema === "procedure.result.v2" ? 2 : 1;
+  const result = runtimeResponse(v, access, schema, review?.operation);
   const operation = result.operation as ProcedureWriteOperation;
-  requireValue(result.request_id === id && WRITE_OPERATIONS.has(operation)
-    && typeof result.duplicate === "boolean" && (!review || result.request_id === review.request_id));
-  return { requestId: result.request_id, operation, recovered: mode !== "apply",
-    source: operation === "procedure.publish" ? null : sourceSummary(result.result),
+  requireValue(result.request_id === id && WRITE_OPERATIONS.has(operation) && typeof result.duplicate === "boolean"
+    && (mode !== "recover" || result.duplicate === false)
+    && (!review || result.request_id === review.request_id && (review.wire_version ?? 1) === wire));
+  return { requestId: result.request_id, operation, recovered: mode === "recover", ...(mode === "retry" && { continued: true }),
+    source: operation === "procedure.publish" ? null : sourceSummary(result.result, wire),
     publication: operation === "procedure.publish" ? parsePublication(result.result, access) : null };
 }
 
@@ -354,10 +433,48 @@ async function retainedInstructions(access: ProcedureAccess, source: ProcedureSo
   return retained;
 }
 
+async function originalInputs(entries: ProcedureAttachmentDraft[]) {
+  const originals = await Promise.all(entries.map(async entry => {
+    const file = await newAttachment(entry);
+    const { repository, revision, path } = entry.origin;
+    if (!repository && !revision && !path) return file;
+    requireValue(hasPattern(repository, URI) && repository.length <= 384 && hasPattern(revision, ID) && path.trim().length > 0 && path.length <= 512,
+      "An asserted original location needs its repository URI, revision and path.");
+    return { ...file, origin: { repository, revision, path } };
+  }));
+  requireValue(new Set(originals.map(entry => entry.name)).size === originals.length, "Use distinct original attachment names.");
+  return originals;
+}
+
+function originalAuthor(draft: ProcedureAuthor) {
+  const author = draft.assertedAuthor.trim() || null;
+  requireValue(author === null || hasPattern(author, URI) && author.length <= 384, "Use a URI for the asserted original author.");
+  return author;
+}
+
+function draftDisplay(draft: ProcedureAuthor) {
+  const title = draft.displayMetadata?.title.trim();
+  const summary = draft.displayMetadata?.summary;
+  const prior = draft.retainedSource?.displayMetadata;
+  if (draft.mode === "revise" && !title && !summary && !prior) return null;
+  const selected = displayMetadata({ title, ...(summary ? { summary } : {}) });
+  if (draft.mode === "revise" && selected?.title === prior?.title && (selected?.summary ?? "") === (prior?.summary ?? "")) return null;
+  return selected;
+}
+
 export async function authorInputs(access: ProcedureAccess, draft: ProcedureAuthor, signal?: AbortSignal) {
   requireValue(hasPattern(draft.procedureId, KEY), "Enter a lowercase Procedure ID.");
-  requireValue(draft.mode === "import" ? draft.originals.length > 0 && draft.originals.length <= 64 : draft.originals.length === 0,
+  const v2 = supportsProcedureV2(access);
+  const replacement = draft.originalReplacement;
+  requireValue(replacement === undefined || v2 && draft.mode === "revise" && draft.retainedSource?.source_mode === "imported",
+    "Only imported sources on a Procedure v2 owner can amend original files.");
+  if (draft.mode === "import") requireValue(draft.originals.length > 0 && draft.originals.length <= 64,
     "An import needs one to 64 original files.");
+  if (replacement !== undefined) requireValue(draft.originals.length + replacement.length > 0 && draft.originals.length + replacement.length <= 64,
+    "Keep or upload one to 64 original files.");
+  requireValue(draft.mode === "import" || replacement !== undefined || draft.originals.length === 0, "Choose to amend originals before adding files.");
+  const display = v2 ? draftDisplay(draft) : null;
+  const wire = v2 ? { wireVersion: 2 as const } : {};
   const retained = draft.mode === "revise" && draft.keepInstructions ? draft.retainedSource?.instructions || [] : [];
   requireValue(retained.length + draft.instructions.length <= 64, "Use at most 64 instruction files.");
   const uploads = [...draft.originals, ...draft.instructions].map(entry => entry.file.size);
@@ -381,22 +498,25 @@ export async function authorInputs(access: ProcedureAccess, draft: ProcedureAuth
     requireValue(semantic_content.id === source.semanticContent.id, "A revision must keep the existing SOP identity URI.");
     if (draft.keepInstructions) instructions.unshift(...await retainedInstructions(access, source, signal));
     requireValue(new Set(instructions.map(entry => entry.name)).size === instructions.length, "Use distinct instruction attachment names.");
-    return { operation: "procedure.source.revise" as const, payload: { procedure_id: draft.procedureId, semantic_content, source_ref: source.source_ref, instructions } };
+    const payload = { procedure_id: draft.procedureId, semantic_content, source_ref: source.source_ref, instructions };
+    if (!v2) return { ...wire, operation: "procedure.source.revise" as const, payload };
+    if (!replacement) return { ...wire, operation: "procedure.source.revise" as const, payload: {
+      ...payload, display_metadata: display, originals: { choice: "keep" },
+    } };
+    const originals = source.originals.filter(entry => replacement.includes(entry.name));
+    requireValue(originals.length === replacement.length, "Select original files from this exact retained revision.");
+    const uploads = await originalInputs(draft.originals);
+    const entries = [...originals.map(({ name, artifact }) => ({ action: "retain", name, artifact })),
+      ...uploads.map(file => ({ action: "upload", ...file }))];
+    requireValue(new Set(entries.map(entry => entry.name)).size === entries.length,
+      "Retained and uploaded originals need distinct names. Deselect any original that you are replacing with a same-name file.");
+    return { ...wire, operation: "procedure.source.revise" as const, payload: {
+      ...payload, display_metadata: display, originals: { choice: "replace", entries, asserted_original_author: originalAuthor(draft) },
+    } };
   }
   requireValue(new Set(instructions.map(entry => entry.name)).size === instructions.length, "Use distinct instruction attachment names.");
-  const payload = { procedure_id: draft.procedureId, semantic_content, instructions };
-  if (draft.mode === "create") return { operation: "procedure.source.create" as const, payload };
-  const asserted_original_author = draft.assertedAuthor.trim() || null;
-  requireValue(asserted_original_author === null || hasPattern(asserted_original_author, URI) && asserted_original_author.length <= 384,
-    "Use a URI for the asserted original author.");
-  const originals = await Promise.all(draft.originals.map(async entry => {
-    const file = await newAttachment(entry);
-    const { repository, revision, path } = entry.origin;
-    if (!repository && !revision && !path) return file;
-    requireValue(hasPattern(repository, URI) && repository.length <= 384 && hasPattern(revision, ID) && path.trim().length > 0 && path.length <= 512,
-      "An asserted original location needs its repository URI, revision and path.");
-    return { ...file, origin: { repository, revision, path } };
-  }));
-  requireValue(new Set(originals.map(entry => entry.name)).size === originals.length, "Use distinct original attachment names.");
-  return { operation: "procedure.source.import" as const, payload: { ...payload, originals, asserted_original_author } };
+  const payload = { procedure_id: draft.procedureId, semantic_content, instructions, ...(v2 && { display_metadata: display }) };
+  if (draft.mode === "create") return { ...wire, operation: "procedure.source.create" as const, payload };
+  const originals = await originalInputs(draft.originals);
+  return { ...wire, operation: "procedure.source.import" as const, payload: { ...payload, originals, asserted_original_author: originalAuthor(draft) } };
 }

@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-procedure-browser-adoption-input-updates.v1",
+  "previousLedgerSha256": "c2a15d3f9fb4b5a3a195e26db7161a61de4655dedb860636ecc167fb209856ed",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "a7b619ff01851aada2e80733376570ff4fb01532c9327ea99b5ac2901667cc8f",
+      "sha256": "757b37704719e697c06c3d83460ed82d9e43888bea5752129c4c80ef27af1883",
+      "reason": "Import the exact committed v2 SOP authoring and pending-action presentation.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/deployer/procedure-workspace-client.test.mjs"
+      ]
+    }
+  ]
+}
