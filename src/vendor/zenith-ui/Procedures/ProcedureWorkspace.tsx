@@ -3,9 +3,9 @@ import { useState } from "react";
 import type {
   ProcedureAttachmentDraft, ProcedureAuthor, ProcedureFileRef, ProcedurePublication, ProcedureReceipt,
   ProcedureReview, ProcedureSource, ProcedureSourceSummary, ProcedureStore,
-} from "./ProcedureTypes.js";
-import { emptySopContent } from "./SopContent.js";
-import { SopContentEditor } from "./SopContentEditor.js";
+} from "./ProcedureTypes.ts";
+import { emptySopContent } from "./SopContent.ts";
+import { SopContentEditor } from "./SopContentEditor.tsx";
 import "./ProcedureWorkspace.css";
 
 const labels = {

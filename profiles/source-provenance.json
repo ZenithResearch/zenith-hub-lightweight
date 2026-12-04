@@ -875,12 +875,12 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "ec82c5fec53dfed1e80f8a50eb191594457e5ed5",
+    "commit": "ce00bc15e4b0cfa32b1d164046dc6b89d5050d32",
     "files": [
       {
         "path": "src/vendor/zenith-ui/Procedures/ProcedureWorkspace.tsx",
         "upstream_path": "src/Procedures/ProcedureWorkspace.tsx",
-        "sha256": "86f84af698adc2874ab4fd141e4e244413e1d1942d45d0eeab7832502954d3dc"
+        "sha256": "c7c7e93e859feb2eb2da98e192f66a460503e7966a711e90b133dcabc809fba3"
       },
       {
         "path": "src/vendor/zenith-ui/Procedures/ProcedureWorkspace.css",
@@ -890,12 +890,12 @@
       {
         "path": "src/vendor/zenith-ui/Procedures/SopContent.ts",
         "upstream_path": "src/Procedures/SopContent.ts",
-        "sha256": "511818e07514457698d587ed57acb3ee3391fef14d05d0a3493fbda3f6eaccf6"
+        "sha256": "04ec409285870ab8c346b331a852a8a0c68aa380b947865f90258e2595942800"
       },
       {
         "path": "src/vendor/zenith-ui/Procedures/SopContentEditor.tsx",
         "upstream_path": "src/Procedures/SopContentEditor.tsx",
-        "sha256": "37e31cc8d8eccb6806d2ab044d5915e327b3a63612a75f66d3979332212fe5f1"
+        "sha256": "f4addbdd59fb7610e15453c68a437efef17ec3646d5c1b8eb8ba96cfd3c4b645"
       }
     ]
   }

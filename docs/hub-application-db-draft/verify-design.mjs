@@ -129,6 +129,10 @@ async function publicationPins(name,before){
  assert.equal(procedureWorkspace.previousLedgerSha256,digest(await fs.readFile(path.join(root,'case-inspection-inputs.json'))));
  assert.deepEqual(Object.keys(procedureWorkspace.baselines).sort(),Object.keys(caseInspection.baselines).sort());
  await applyUpdates([...procedureWorkspace.shared,...procedureWorkspace.baselines[name]]);
+ const procedurePackage=await read('procedure-package-inputs.json');
+ assert.equal(procedurePackage.schema,'zenith.hub-procedure-package-input-updates.v1');
+ assert.equal(procedurePackage.previousLedgerSha256,digest(await fs.readFile(path.join(root,'procedure-workspace-inputs.json'))));
+ await applyUpdates(procedurePackage.shared);
  for(const [file,sha] of qualified)assert.equal(digest(await fs.readFile(file)),sha,file);
  return qualified;
 

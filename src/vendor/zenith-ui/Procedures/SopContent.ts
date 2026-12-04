@@ -1,4 +1,4 @@
-import type { ProcedureJSON } from "./ProcedureTypes.js";
+import type { ProcedureJSON } from "./ProcedureTypes.ts";
 
 type Action = { operation: string; meaning: string };
 

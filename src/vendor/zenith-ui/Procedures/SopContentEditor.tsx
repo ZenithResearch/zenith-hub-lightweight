@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { editableSop, updateSopFields, type SopCore } from "./SopContent.js";
+import { editableSop, updateSopFields, type SopCore } from "./SopContent.ts";
 
 function OrderedFields<T>({ label, itemLabel, entries, initial, minimum = 0, onChange, render }: {
   label: string;

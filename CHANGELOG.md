@@ -9,6 +9,7 @@
 - Keep instance acceptance records in owner storage — preserve shared documentation for the generic Procedure and Case contracts.
 
 ### Fixed
+- Import the shared Procedure source with build-compatible module paths — serve the SOP workspace and its owner adapter from a standalone Hub build.
 - Record the reviewed Case follow-ups in the design input ledger — verify current package, source and authority pins while retaining earlier evidence.
 - Use platform temp paths and fixture-owned reader executables in Cases and Requests tests — exercise the same private-path checks on Linux and macOS.
 - Pin the corrected Shared UI manifest for replacement controls — keep the vendored Case review source independently verifiable.
