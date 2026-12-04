@@ -1,7 +1,6 @@
 /** Compose the selected Case owner's guarded command and original-result SDK ports. */
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
-import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {executeOwned} from '../owned-process.mjs';
 import {checkWitness,metadataWitness} from '../objects/file-witness.mjs';
@@ -9,7 +8,7 @@ import {bytes,safeDirectory} from '../requests/cutover-backup.mjs';
 import {stableJSON} from '../objects/bundle.mjs';
 import {caseViewScope} from './view-cache.mjs';
 
-const bridge=fileURLToPath(new URL('../../../profiles/cases/guarded_service.py',import.meta.url));
+const bridge=path.resolve('profiles/cases/guarded_service.py');
 const commands=['case.plan.approve-and-release','case.plan.replacement.prepare'];
 const sha=value=>createHash('sha256').update(value).digest('hex');
 const digest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);

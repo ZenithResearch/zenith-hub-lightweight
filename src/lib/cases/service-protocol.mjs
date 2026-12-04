@@ -1,5 +1,6 @@
 /** Offline owner schemas plus semantic query/result association. No network resolver. */
 import {readFileSync} from 'node:fs';
+import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
@@ -7,7 +8,7 @@ import addInternationalFormats from 'ajv-formats-draft2019';
 import {reject} from '../objects/registry.mjs';
 import {ownerStoreTuple} from './owner-protocol.mjs';
 import {isDeepStrictEqual} from 'node:util';
-const load=name=>JSON.parse(readFileSync(new URL('../../../profiles/cases/'+name,import.meta.url),'utf8'));
+const load=name=>JSON.parse(readFileSync(path.resolve('profiles/cases',name),'utf8'));
 // Conditional resource constraints inherit the outer object's type in the
 // published owner schema. strictTypes is a schema-lint option, not validation.
 const ajv=addFormats(new Ajv2020({strict:true,strictTypes:false}));

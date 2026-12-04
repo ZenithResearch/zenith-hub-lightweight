@@ -1,7 +1,6 @@
 /** Owner-private, SHA-pinned selection for one existing Case and Matrix receiver. */
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {executeOwned} from '../owned-process.mjs';
 import {checkWitness,metadataWitness} from '../objects/file-witness.mjs';
@@ -12,7 +11,7 @@ import {ownerStoreTuple} from '../cases/owner-protocol.mjs';
 import {bytes,safeDirectory} from './cutover-backup.mjs';
 import {run} from './service.mjs';
 
-export const caseMatrixBridge=fileURLToPath(new URL('../../../profiles/request-intake/case_matrix_service.py',import.meta.url));
+export const caseMatrixBridge=path.resolve('profiles/request-intake/case_matrix_service.py');
 const lookup='case.matrix.delivery.lookup',response='case.matrix.response.record',recovery='command.result.get';
 const hex=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
