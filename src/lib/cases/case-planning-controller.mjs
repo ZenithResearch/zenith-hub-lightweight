@@ -8,12 +8,15 @@ export const reviewedPlanning = Object.freeze({
   proposal: 'case.plan.generated-proposal.publish-reviewed',
 });
 export const nativePlanningLimit = 65_536;
+export const planningRetire = 'case.plan.review.retire';
+export const planningDisposition = 'case.plan.review.disposition.get';
 const manifestSchema = 'urn:service-management:source-evidence:v1';
 const handlingSchema = 'urn:service-management:case-handling-plan:v1';
 const schema = 'zenith.hub-case-planning-review.v1';
 const commandSchema = 'service.command.v2';
-const phases = new Set(['prepared', 'applying', 'unknown', 'absent', 'complete', 'declined', 'retired']);
-const pending = state => ['applying', 'unknown', 'absent'].includes(state);
+const retiring = state => ['retiring', 'retirement-unknown'].includes(state);
+const phases = new Set(['prepared', 'applying', 'unknown', 'absent', 'complete', 'declined', 'retired', 'retiring', 'retirement-unknown']);
+const pending = state => ['applying', 'unknown', 'absent'].includes(state) || retiring(state);
 const hash = text => createHash('sha256').update(text).digest('hex');
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/.test(value);
@@ -36,6 +39,29 @@ export function planningRecoveryJson(commandJson, requestId) {
     + ',"schema":"service.query.v2"}';
 }
 
+export function planningRetirementJson(commandJson, requestId) {
+  const command = JSON.parse(commandJson);
+  return '{"expected_store":' + stableJSON(command.expected_store)
+    + ',"expected_version":' + command.expected_version
+    + ',"operation":' + JSON.stringify(planningRetire) + ',"payload":{"original":' + commandJson + '}'
+    + ',"request_id":' + JSON.stringify(requestId) + ',"resource":' + stableJSON(command.resource)
+    + ',"schema":"service.command.v2"}';
+}
+
+export function planningDispositionJson(commandJson, requestId, retirementId) {
+  const command = JSON.parse(commandJson);
+  return '{"expected_store":' + stableJSON(command.expected_store)
+    + ',"operation":' + JSON.stringify(planningDisposition) + ',"payload":{"original":' + commandJson
+    + ',"retirement_request_id":' + JSON.stringify(retirementId) + '}'
+    + ',"request_id":' + JSON.stringify(requestId) + ',"resource":' + stableJSON(command.resource)
+    + ',"schema":"service.query.v2"}';
+}
+
+function retirementFits(commandJson, requestId) {
+  return Buffer.byteLength(planningRetirementJson(commandJson, requestId)) <= nativePlanningLimit
+    && Buffer.byteLength(planningDispositionJson(commandJson, 'r'.repeat(128), requestId)) <= nativePlanningLimit;
+}
+
 function commandAt(row, selection) {
   if (row?.schema !== schema || !phases.has(row.state) || !uuid(row.reviewId)
     || !Object.hasOwn(reviewedPlanning, row.kind) || !id(row.subject) || !uuid(row.activationId)
@@ -48,10 +74,21 @@ function commandAt(row, selection) {
     || !equal(command.expected_store, logicalStore(selection.scope))
     || !equal(command.resource, { kind: 'Case', id: selection.caseId })
     || !Number.isSafeInteger(command.expected_version) || command.expected_version < 1
-    || row.state === 'retired' && (!Number.isSafeInteger(row.retiredAtCaseVersion) || row.retiredAtCaseVersion <= command.expected_version)
+    || row.state === 'retired' && (!Number.isSafeInteger(row.retiredAtCaseVersion)
+      || row.retiredAtCaseVersion < command.expected_version
+      || row.retiredAtCaseVersion === command.expected_version && !row.retirement)
     || command.payload?.expected_activation_id !== row.activationId
     || Buffer.byteLength(planningRecoveryJson(row.commandJson, '00000000-0000-0000-0000-000000000000')) > nativePlanningLimit) {
     fail('case_planning_review_changed');
+  }
+  if (retiring(row.state) && !row.retirement) fail('case_planning_review_changed');
+  if (row.retirement) {
+    const { requestId, commandDigest, attempt } = row.retirement;
+    if (!uuid(requestId) || requestId === command.request_id || !Number.isSafeInteger(attempt) || attempt < 1
+      || !retirementFits(row.commandJson, requestId)
+      || planningCommandDigest(planningRetirementJson(row.commandJson, requestId)) !== commandDigest) {
+      fail('case_planning_review_changed');
+    }
   }
   return command;
 }
@@ -107,6 +144,7 @@ function project(row, selection) {
   }
   if (state === 'complete') result.artifactRef = row.receipt.artifactRef;
   if (state === 'retired') result.retiredAtCaseVersion = row.retiredAtCaseVersion;
+  if (row.retirement) result.retirement = { requestId: row.retirement.requestId, commandDigest: row.retirement.commandDigest };
   return result;
 }
 
@@ -192,6 +230,9 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       || kind === 'proposal' && !equal(command.payload.content?.runtime?.manifest_ref, manifestRef)) {
       fail('case_planning_review_changed');
     }
+    if (sealed.canRetire && !retirementFits(row.commandJson, '00000000-0000-0000-0000-000000000000')) {
+      fail('case_planning_retirement_oversized');
+    }
     return repo.update((inside, write) => {
       if (!equal(document(inside, key), current)) fail('case_planning_review_pending');
       write.document(key + ':' + row.reviewId, 'application', row);
@@ -200,8 +241,62 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     });
   }
 
+  async function resolveRetirement(key, row, response) {
+    const command = commandAt(row, row.selection);
+    if (response && (response.schema !== 'service.case-planning-disposition.v1' || response.subject !== row.subject
+      || !equal(response.store, { ...command.expected_store, activation_id: row.activationId })
+      || response.case_id !== row.selection.caseId || response.original_operation !== command.operation
+      || response.original_request_id !== command.request_id || response.original_command_digest !== row.commandDigest
+      || response.request && !equal(response.request, { request_id: row.retirement.requestId,
+        command_digest: row.retirement.commandDigest }))) fail('case_planning_result_unavailable');
+    if (response?.status === 'committed') return record(key, row, response.result);
+    const terminal = response?.status === 'retired' && response.request;
+    return repo.update((read, journal) => {
+      const old = getRow(read, key, row.selection, row.reviewId);
+      if (!retiring(old.state) || old.retirement.attempt !== row.retirement.attempt) return project(old, row.selection);
+      const next = terminal ? { ...old, state: 'retired', retiredAtCaseVersion: command.expected_version }
+        : { ...old, state: 'retirement-unknown' };
+      journal.document(key + ':' + row.reviewId, 'application', next);
+      return project(next, row.selection);
+    });
+  }
+
+  async function retire(selection, action, key, saved) {
+    const command = commandAt(saved, selection);
+    const retry = action.operation === 'retry-retirement';
+    if (command.expected_version !== action.caseVersion) fail('case_planning_selection_changed');
+    const expected = retry ? 'retirement-unknown' : 'absent';
+    if (saved.state !== expected) fail('case_planning_recovery_required');
+    await port.admit(selection, saved, 'retire');
+    const reservation = await repo.update((read, journal) => {
+      const old = getRow(read, key, selection, saved.reviewId);
+      if (old.state !== expected || old.attempt !== saved.attempt || !equal(old.retirement, saved.retirement)) {
+        return { row: old, send: false };
+      }
+      const requestId = old.retirement?.requestId ?? nextId();
+      if (!retirementFits(old.commandJson, requestId)) fail('case_planning_retirement_oversized');
+      const retirement = { requestId, commandDigest: planningCommandDigest(planningRetirementJson(old.commandJson, requestId)),
+        attempt: (old.retirement?.attempt ?? 0) + 1 };
+      const row = { ...old, state: 'retiring', retirement };
+      commandAt(row, selection);
+      journal.document(key + ':' + row.reviewId, 'application', row);
+      return { row, send: true };
+    });
+    if (!reservation.send) return project(reservation.row, selection);
+    try {
+      const response = await port.executeRetirement(selection, reservation.row);
+      if (!response?.request) fail('case_planning_result_unavailable');
+      return await resolveRetirement(key, reservation.row, response);
+    } catch {
+      return resolveRetirement(key, reservation.row, null);
+    }
+  }
+
   async function write(selection, action, key) {
     const saved = getRow(await repo.read(), key, selection, action.reviewId);
+    if (action.operation === 'retire-current' || action.operation === 'retry-retirement') {
+      return retire(selection, action, key, saved);
+    }
     if (action.operation === 'decline') {
       await port.admit(selection, saved, 'view');
       return repo.update((read, journal) => {
@@ -240,8 +335,9 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     }
     if (action.operation === 'recover') {
       if (!pending(saved.state) && saved.state !== 'complete') fail('case_planning_recovery_required');
-      await port.admit(selection, saved, 'recover');
+      await port.admit(selection, saved, retiring(saved.state) ? 'recover-retirement' : 'recover');
       if (saved.state === 'complete') return project(saved, selection);
+      if (retiring(saved.state)) return resolveRetirement(key, saved, await port.recoverRetirement(selection, saved));
       const response = await port.recover(selection, saved);
       if (response.status === 'absent') return markUncertain(key, saved, 'absent');
       if (response.status !== 'committed' || response.commandDigest !== saved.commandDigest) fail('case_planning_result_unavailable');
@@ -274,7 +370,8 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
   return async action => {
     const op = action?.operation;
     const fields = { inspect: [], 'inspect-recovery': [], 'list-manifests': ['cursor'], 'prepare-manifest': [], 'prepare-proposal': ['manifestRef'],
-      apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'], 'retire-absent': ['reviewId'] };
+      apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'], 'retire-absent': ['reviewId'],
+      'retire-current': ['reviewId'], 'retry-retirement': ['reviewId'] };
     if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'scope', 'caseId', 'caseVersion', ...fields[op]])
       || fields[op].includes('reviewId') && !uuid(action.reviewId)) fail('invalid_case_planning', 400);
     const selection = await select(action), key = keyFor(selection);
@@ -284,7 +381,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       const read = await repo.read(), current = document(read, key);
       const review = current ? getRow(read, key, selection, current.reviewId) : null;
       if (review) {
-        if (recoveryOnly && !['applying', 'unknown', 'absent', 'complete', 'retired'].includes(review.state)) {
+        if (recoveryOnly && !pending(review.state) && !['complete', 'retired'].includes(review.state)) {
           return { readiness, review: null };
         }
         try { await port.admit(selection, review, 'view'); }

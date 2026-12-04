@@ -9,13 +9,15 @@ import type {RetainedServiceRef} from "@/lib/cases/handling-graph.mjs";
 
 type Readiness = {state: "unavailable"; reason: string} | {
   state: "available"; procedure: PlanningProcedure; canVerify: boolean; canPrepareProposal: boolean; canListManifests: boolean;
+  canRetireManifest?: boolean; canRetireProposal?: boolean;
 };
 type Review = PlanningReview & {artifactRef?: RetainedServiceRef; manifestRef?: RetainedServiceRef;
   runtimeGraph?: {schema: "runtime.execution-graph.v1"; nodes: {step_id: string; depends_on: string[]}[]}};
 type Manifest = {manifestRef: RetainedServiceRef; sourceRevision: number; reviewed: boolean};
 type ManifestPage = {rows: Manifest[]; nextCursor: string | null};
 type Status = {readiness: Readiness | null; review: Review | null};
-type Operation = "inspect" | "inspect-recovery" | "list-manifests" | "prepare-manifest" | "prepare-proposal" | "apply" | "decline" | "recover" | "retry" | "retire-absent";
+type ReviewAction = "apply" | "decline" | "recover" | "retry" | "retire-absent" | "retire-current" | "retry-retirement";
+type Operation = "inspect" | "inspect-recovery" | "list-manifests" | "prepare-manifest" | "prepare-proposal" | ReviewAction;
 
 class PlanningFailure extends Error {
   constructor(readonly status: number, readonly code: string) { super(errorMessage(code)); }
@@ -38,6 +40,7 @@ const errorMessage = (code: string) => ({
   case_planning_selection_changed: "The Case or selected SOP evidence changed. Refresh before preparing a new review.",
   case_planning_original_absent: "The owner confirmed no result for the original command.",
   case_planning_original_still_admissible: "The owner could not confirm a newer Case version. Keep the original review available.",
+  case_planning_retirement_oversized: "This review is too large to retire and recover through the selected Wallet profile.",
 } as Record<string, string>)[code] || "The selected Case owner did not confirm this planning action.";
 
 export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onRecorded, proposalHref}: {
@@ -128,14 +131,15 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     });
   }
 
-  function act(operation: "apply" | "decline" | "recover" | "retry" | "retire-absent", reviewId: string) {
+  function act(operation: ReviewAction, reviewId: string) {
     perform(async signal => {
       let value: Review;
       try {value = await request<Review>(operation, {reviewId}, signal);}
       catch (failure) {
         // A lost response may follow admission. Re-read the retained operation
         // status without automatically reissuing or retrying the command.
-        if (!signal.aborted && (operation === "apply" || operation === "retry" || operation === "retire-absent")
+        if (!signal.aborted && (operation === "apply" || operation === "retry" || operation === "retire-absent"
+          || operation === "retire-current" || operation === "retry-retirement")
           && !invalidatesSelection(failure)) {
           const state = await request<Status>(inspection, {}, signal);
           if (!signal.aborted) setReview(state.review);
@@ -150,6 +154,7 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   }
 
   const available = readiness?.state === "available" ? readiness : null;
+  const canRetire = !recoveryOnly && (review?.kind === "manifest" ? available?.canRetireManifest : available?.canRetireProposal);
   const view = review && {...review, ...(review.runtimeGraph ? {executableSteps: review.runtimeGraph.nodes.map(step => ({id: step.step_id, dependsOn: step.depends_on}))} : {}),
     ...(review.manifestRef ? {manifestLabel: `${review.manifestRef.canonical_id} · revision ${review.manifestRef.object_revision}`} : {}),
     ...(review.kind === "proposal" && review.artifactRef ? {resultHref: proposalHref(review.artifactRef)} : {})};
@@ -159,6 +164,8 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     manifests={manifests.map(row => ({key: id(row.manifestRef), label: `Recorded SOP revision ${row.sourceRevision} · ${row.manifestRef.canonical_id} · evidence revision ${row.manifestRef.object_revision}`}))}
     selectedManifest={selectedManifest} review={view} caseVersion={caseVersion} canVerify={Boolean(available?.canVerify)} canPrepare={Boolean(available?.canPrepareProposal)} canRetry={!recoveryOnly}
     onManifest={setSelectedManifest} onPrepare={prepare} onReview={act} onRetireAbsent={reviewId => act("retire-absent", reviewId)}
+    onRetireCurrent={canRetire ? reviewId => act("retire-current", reviewId) : undefined}
+    onRetryRetirement={canRetire ? reviewId => act("retry-retirement", reviewId) : undefined}
     onNextManifests={cursor ? () => perform(signal => loadManifests(signal, cursor, true)) : undefined}
     sourceLink={recoveryOnly ? null : <Link href="/workspace/procedures">Browse SOPs</Link>}/>;
 }

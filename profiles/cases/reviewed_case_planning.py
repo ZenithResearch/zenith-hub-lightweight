@@ -86,10 +86,10 @@ def service_dispatch(value):
     evidence = base64.b64decode(value["authorityBase64"], validate=True)
     transport = service_transport(value["endpoint"])
     operation = body.get("operation")
-    if value["mode"] == "issue" and operation in WRITES:
+    if value["mode"] == "issue" and operation in {*WRITES, "case.plan.review.retire"}:
         return GuardedClient(transport).execute(body, evidence)
     require(value["mode"] == "query")
-    if operation == MANIFEST_LIST:
+    if operation in (MANIFEST_LIST, "case.plan.review.disposition.get"):
         return ReadClient(transport).query(body, evidence)["data"]
     require(operation == RECOVER and body.get("payload", {}).get("command", {}).get("operation") in WRITES)
     try:

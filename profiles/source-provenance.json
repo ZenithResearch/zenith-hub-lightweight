@@ -901,12 +901,12 @@
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
-    "commit": "462fe507b395f1f3c65460ff6557995171902dfb",
+    "commit": "d9128ed9f3297623858220322eeb230b65f68532",
     "files": [
       {
         "path": "src/vendor/zenith-ui/Cases/CaseProcedurePlanning.tsx",
         "upstream_path": "src/Cases/CaseProcedurePlanning.tsx",
-        "sha256": "a132506c8f78dc49ab463acaff0f686d8ceb135cf7a00cf1f60ba3ef3c2211b9"
+        "sha256": "ec7a23b152c43b70d7e35227066f4d4dbbf9ca5ccd7cc16a53a622d83866cfff"
       }
     ]
   },

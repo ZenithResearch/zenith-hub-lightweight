@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Retire an original Case planning command through the admitted Service at the same Case version — a fresh query can recover its exact outcome after an interrupted response.
+
+### Added
 - Retire an absent original after the exact Service Case version advances — recheck the original result and preserve its journal without replay.
 - Show prospective SOP ID access before review — distinguish an exact create or import profile from an ID that needs owner approval.
 - Display the full executable dependency graph and exact evidence choices — let Case reviewers distinguish retained observations and see coverage.

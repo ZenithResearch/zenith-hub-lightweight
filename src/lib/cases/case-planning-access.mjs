@@ -7,13 +7,14 @@ import { checkWitness, metadataWitness } from '../objects/file-witness.mjs';
 import { bytes, safeDirectory } from '../requests/cutover-backup.mjs';
 import { stableJSON } from '../objects/bundle.mjs';
 import { caseViewScope } from './view-cache.mjs';
-import { logicalStore, nativePlanningLimit, planningRecoveryJson, reviewedPlanning } from './case-planning-controller.mjs';
+import { logicalStore, nativePlanningLimit, planningDisposition, planningDispositionJson,
+  planningRecoveryJson, planningRetire, planningRetirementJson, reviewedPlanning } from './case-planning-controller.mjs';
 
 const bridge = path.resolve('profiles/cases/reviewed_case_planning.py');
 const query = 'case.plan.manifest.list';
 const recover = 'command.result.get';
 const native = operation => `service.${operation}.v2`;
-const operations = [query, recover, ...Object.values(reviewedPlanning)].map(native);
+const operations = [query, recover, planningRetire, planningDisposition, ...Object.values(reviewedPlanning)].map(native);
 const hash = raw => createHash('sha256').update(raw).digest('hex');
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/.test(value);
@@ -54,9 +55,12 @@ function grants(profile, binding) {
     || new Set(selected.grants.map(grant => grant.operation)).size !== selected.grants.length
     || new Set(embedded.map(grant => grant.operation)).size !== embedded.length) fail();
   const has = operation => selected.grants.some(grant => grant.operation === native(operation));
-  if (has(recover) !== (embedded.length > 0)) fail();
-  const canRecover = operation => has(recover) && embedded.some(grant => grant.operation === native(operation));
-  return { has, canRecover };
+  if ([recover, planningDisposition, planningRetire].some(has) !== (embedded.length > 0)) fail();
+  const permitsOriginal = operation => embedded.some(grant => grant.operation === native(operation));
+  const canRecover = operation => has(recover) && permitsOriginal(operation);
+  const canReadDisposition = operation => has(planningDisposition) && permitsOriginal(operation);
+  const canRetire = operation => has(planningRetire) && canReadDisposition(operation);
+  return { has, canRecover, canReadDisposition, canRetire };
 }
 
 function summary(config) {
@@ -172,6 +176,14 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     if (!selected || row.subject !== selected.binding.subject || row.activationId !== selected.binding.activationId) fail();
     if (purpose === 'recover') {
       if (!selected.grants.canRecover(operation)) fail();
+    } else if (purpose === 'recover-retirement') {
+      if (!selected.grants.canReadDisposition(operation)) fail();
+    } else if (purpose === 'retire') {
+      if (!selected.grants.canRetire(operation)) fail();
+      const current = await readHandling(selection);
+      const original = JSON.parse(row.commandJson);
+      if (current?.case?.version !== original.expected_version || current?.lane !== 'guarded_v2'
+        || !equal(current.owner_observation, matchesStore(selection.scope, row.activationId))) fail('case_planning_selection_changed');
     } else if (purpose !== 'view') {
       if (selected.bindingDigest !== row.bindingDigest || !selected.grants.has(operation)
         || !selected.grants.canRecover(operation)) fail();
@@ -210,6 +222,8 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
         }
         return { state: 'available', procedure: summary(config), canListManifests: selected.grants.has(query),
           canVerify: selected.grants.has(reviewedPlanning.manifest) && selected.grants.canRecover(reviewedPlanning.manifest),
+          canRetireManifest: selected.grants.canRetire(reviewedPlanning.manifest),
+          canRetireProposal: selected.grants.canRetire(reviewedPlanning.proposal),
           canPrepareProposal: config.proposal !== null && selected.grants.has(reviewedPlanning.proposal)
             && selected.grants.canRecover(reviewedPlanning.proposal) };
       } catch (error) {
@@ -253,7 +267,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
         subject: binding.subject, caseId: selection.caseId, preparation: binding.preparation, ...action,
       });
       return { ...value, activationId: binding.activationId, subject: binding.subject,
-        expiresAt: binding.expiresAt, bindingDigest: selected.bindingDigest };
+        expiresAt: binding.expiresAt, bindingDigest: selected.bindingDigest, canRetire: selected.grants.canRetire(operation) };
     },
     admit,
     async execute(selection, row, phase) {
@@ -261,6 +275,14 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     },
     async recover(selection, row) {
       return recoverOriginal(selection, await admit(selection, row, 'recover'), row);
+    },
+    async executeRetirement(selection, row) {
+      return nativeCall(selection, await admit(selection, row, 'retire'), 'issue',
+        planningRetirementJson(row.commandJson, row.retirement.requestId));
+    },
+    async recoverRetirement(selection, row) {
+      return nativeCall(selection, await admit(selection, row, 'recover-retirement'), 'query',
+        planningDispositionJson(row.commandJson, randomUUID(), row.retirement.requestId));
     },
     async retireAbsent(selection, row, caseVersion) {
       const selected = await admit(selection, row, 'recover');

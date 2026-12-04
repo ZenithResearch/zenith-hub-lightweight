@@ -22,9 +22,10 @@ const proposalRef = { ...manifestRef, schema_id: 'urn:service-management:case-ha
   canonical_id: 'proposal-first', sha256: '4'.repeat(64) };
 
 function fixture() {
-  const documents = new Map(), effects = [], prepared = [], queries = [];
+  const documents = new Map(), effects = [], prepared = [], queries = [], retirements = [], dispositionReads = [];
   let generation = scope.authorityEpoch, clock = 1000, caseVersion = 2;
   let lose = false, committed = false, badResult = false, allow = true;
+  let retirementMode = 'confirm';
   const repo = {
     async read() { return { state: { documents: [...documents].map(([key, value]) => ({ key, value: structuredClone(value) })) } }; },
     async update(work) {
@@ -48,6 +49,14 @@ function fixture() {
     };
     if (badResult) result.release = { release_id: 'unexpected' };
     return result;
+  };
+  const disposition = (row, status) => {
+    const original = JSON.parse(row.commandJson);
+    return { schema: 'service.case-planning-disposition.v1', status, subject: row.subject, store,
+      case_id: selector.caseId, original_operation: original.operation, original_request_id: original.request_id,
+      original_command_digest: row.commandDigest,
+      request: status === 'absent' ? null : { request_id: row.retirement.requestId, command_digest: row.retirement.commandDigest },
+      result: status === 'committed' ? receipt(row) : null };
   };
   const port = {
     async inspect() { return { state: 'available' }; },
@@ -85,14 +94,82 @@ function fixture() {
       if (caseVersion !== expectedCurrent) throw Error('case_planning_original_still_admissible');
       return this.recover(selection, row);
     },
+    async executeRetirement(selection, row) {
+      retirements.push(structuredClone(row.retirement));
+      if (retirementMode === 'lost') throw Error('native retirement response missing');
+      return disposition(row, committed ? 'committed' : 'retired');
+    },
+    async recoverRetirement(selection, row) {
+      dispositionReads.push(structuredClone(row.retirement));
+      return disposition(row, committed ? 'committed' : retirementMode === 'not-committed' ? 'absent' : 'retired');
+    },
   };
   const newController = () => createCasePlanningController({ repo, port,
     readScope: async () => ({ scope: { ...scope, authorityEpoch: generation } }), clock: () => clock });
-  return { newController, effects, queries, prepared, setGeneration: value => { generation = value; },
+  return { newController, effects, queries, prepared, retirements, dispositionReads,
+    setRetirementMode: value => { retirementMode = value; }, setGeneration: value => { generation = value; },
     setCaseVersion: value => { caseVersion = value; },
     setClock: value => { clock = value; }, setLose: value => { lose = value; }, setCommitted: value => { committed = value; },
     setBadResult: value => { badResult = value; }, setAllow: value => { allow = value; } };
 }
+
+test('same-version retirement survives a lost response and clarifies the exact native request by query', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  const original = { ...selector, reviewId: review.reviewId };
+  f.setLose(true);
+  await controller({ ...original, operation: 'apply' });
+  await controller({ ...original, operation: 'recover' });
+  f.setRetirementMode('lost');
+  const uncertain = await controller({ ...original, operation: 'retire-current' });
+  assert.equal(uncertain.state, 'retirement-unknown');
+  const reloaded = f.newController();
+  await assert.rejects(reloaded({ ...selector, operation: 'prepare-manifest' }), /case_planning_recovery_required/);
+  assert.equal((await reloaded({ ...original, operation: 'retry' })).state, 'retirement-unknown');
+  assert.equal(f.effects.length, 1);
+  const disposed = await reloaded({ ...original, operation: 'recover' });
+  assert.equal(disposed.state, 'retired');
+  assert.equal(disposed.retiredAtCaseVersion, review.original.caseVersion);
+  assert.deepEqual(disposed.retirement, uncertain.retirement);
+  assert.deepEqual(f.dispositionReads, f.retirements);
+  assert.equal(f.retirements.length, 1);
+});
+
+test('explicit retirement retry keeps the same request after an authenticated absence', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  const original = { ...selector, reviewId: review.reviewId };
+  f.setLose(true);
+  await controller({ ...original, operation: 'apply' });
+  await controller({ ...original, operation: 'recover' });
+  f.setRetirementMode('lost');
+  const uncertain = await controller({ ...original, operation: 'retire-current' });
+  f.setRetirementMode('not-committed');
+  assert.equal((await controller({ ...original, operation: 'recover' })).state, 'retirement-unknown');
+  assert.equal(f.retirements.length, 1);
+  f.setRetirementMode('confirm');
+  const disposed = await controller({ ...original, operation: 'retry-retirement' });
+  assert.equal(disposed.state, 'retired');
+  assert.deepEqual(disposed.retirement, uncertain.retirement);
+  assert.equal(f.retirements.length, 2);
+  assert.equal(f.effects.length, 1);
+});
+
+test('retirement reconciles the original receipt when its commit wins', async () => {
+  const f = fixture(), controller = f.newController();
+  const review = await controller({ ...selector, operation: 'prepare-manifest' });
+  const original = { ...selector, reviewId: review.reviewId };
+  f.setLose(true);
+  await controller({ ...original, operation: 'apply' });
+  await controller({ ...original, operation: 'recover' });
+  f.setCommitted(true);
+  const decided = await controller({ ...original, operation: 'retire-current' });
+  assert.equal(decided.state, 'complete');
+  assert.deepEqual(decided.artifactRef, manifestRef);
+  assert.deepEqual(decided.original, review.original);
+  assert.equal(f.retirements.length, 1);
+  assert.equal(f.effects.length, 1);
+});
 
 test('keeps separately reviewed manifest and proposal inert through committed receipts', async () => {
   const f = fixture(), controller = f.newController();
@@ -264,6 +341,7 @@ test('planning access permits scoped recovery without a write or preparation pro
   await pinned('case-planning-bindings.json', stableJSON({ schema: 'zenith.hub-case-planning-bindings.v1', bindings: [binding] }), 0o600);
   const calls = [], selection = { scope, caseId: selector.caseId };
   let receiverVersion = 2;
+  let requestedOperation = 'command.result.get';
   const port = createCasePlanningAccess({
     root, resolveSdk: async () => ({ python: '/not-launched', softwareWitness: { files: [] } }),
     checkScope: async actual => assert.deepEqual(actual, scope),
@@ -273,8 +351,9 @@ test('planning access permits scoped recovery without a write or preparation pro
       calls.push(file === issuer.file ? args[0] : 'sdk');
       if (file === issuer.file) {
         const body = JSON.parse(options.input);
-        assert.equal(body.operation, 'command.result.get');
-        assert.equal(body.payload.command.operation, reviewedPlanning.manifest);
+        assert.equal(body.operation, requestedOperation);
+        const original = body.payload.command ?? body.payload.original;
+        assert.equal(original.operation, reviewedPlanning.manifest);
         return { stdout: '{"schema":"service.secs-envelope.v1","packet_hex":"00","signed_context_hex":"00"}' };
       }
       const request = JSON.parse(options.input);
@@ -314,4 +393,16 @@ test('planning access permits scoped recovery without a write or preparation pro
   receiverVersion = 3;
   assert.deepEqual(await port.retireAbsent(selection, row, 3), { status: 'absent' });
   assert.deepEqual(calls, ['current-case', 'query', 'sdk']);
+
+  requestedOperation = 'case.plan.review.disposition.get';
+  profile.service_v2.grants = [{ resource, operation: 'service.' + requestedOperation + '.v2' }];
+  const updatedWallet = await pinned('writer.json', stableJSON(profile), 0o600);
+  await pinned('case-planning-bindings.json', stableJSON({ schema: 'zenith.hub-case-planning-bindings.v1',
+    bindings: [{ ...binding, issuer: { ...binding.issuer, configurationSha256: updatedWallet.sha256 } }] }), 0o600);
+  row.retirement = { requestId: randomUUID() };
+  calls.length = 0;
+  await assert.rejects(port.executeRetirement(selection, row), /case_planning_not_qualified/);
+  await assert.rejects(port.recover(selection, row), /case_planning_not_qualified/);
+  assert.deepEqual(await port.recoverRetirement(selection, row), { status: 'absent' });
+  assert.deepEqual(calls, ['query', 'sdk']);
 });
