@@ -9,14 +9,34 @@ export const requestsController=owners.get(scope);
 import {createInboxController} from './inbox-controller.mjs';
 import {createConversationController} from '../matrix/conversations.mjs';
 import {createNativeCaseMatrixPort} from './matrix-response-native.mjs';
-import {setupRoot} from '../application/owner.mjs';
+import {createReviewedCaseMatrixAccess} from './matrix-response-owner-access.mjs';
+import {createCaseMatrixEvidenceServer} from './matrix-evidence-socket.mjs';
+import {applicationForEnv,setupRoot} from '../application/owner.mjs';
+import {CaseSourceRepository} from '../cases/source-repository.mjs';
+import {createLocalCaseAccess} from '../cases/local-access.mjs';
+import {createCaseReader} from '../cases/reader.mjs';
+
+function environmentCaseMatrix(env,clock,app){
+ const reviewSha256=env.ZENITH_HUB_D1_CASE_MATRIX_REVIEW_SHA256;
+ if(reviewSha256===undefined)return undefined;
+ const root=setupRoot(env);let reader;
+ return createReviewedCaseMatrixAccess({root,reviewSha256,clock,env,async resolveSdk(scope){
+  reader ||=createCaseReader({sourceRepository:new CaseSourceRepository(app??await applicationForEnv(env)),
+   ...createLocalCaseAccess({root,env}),validateResult:()=>false,clock});
+  return reader.runtimeSdk(scope);
+ }});
+}
 
 /** The process owner can attach a reviewed resolver. Ordinary receiving needs none. */
 export function createInboxRuntime({env=process.env,matrix,resolveCaseMatrixBinding,...options}={}){
- if(resolveCaseMatrixBinding===undefined)return createInboxController({...options,env,matrix});
- matrix ||= createConversationController({env,root:setupRoot(env)});
- const caseMatrix=createNativeCaseMatrixPort({matrix,resolveBinding:resolveCaseMatrixBinding,clock:options.clock});
- return createInboxController({...options,env,matrix,caseMatrix});
+ resolveCaseMatrixBinding ??= environmentCaseMatrix(env,options.clock,options.app);
+ const evidencePin=env.ZENITH_HUB_D1_MATRIX_EVIDENCE_SHA256, root=setupRoot(env);
+ if(resolveCaseMatrixBinding!==undefined)matrix ||= createConversationController({env,root});
+ const caseMatrix=resolveCaseMatrixBinding===undefined?undefined:createNativeCaseMatrixPort({matrix,resolveBinding:resolveCaseMatrixBinding,clock:options.clock});
+ const inbox=createInboxController({...options,env,matrix,caseMatrix});
+ if(evidencePin===undefined)return inbox;
+ const evidence=createCaseMatrixEvidenceServer({root,reviewSha256:evidencePin,readAuthenticatedEvent:inbox.readCaseEvidence,clock:options.clock});
+ return {...inbox,async start(){await evidence.start();return inbox.start();},async close(){try{await inbox.close();}finally{await evidence.close();}}};
 }
 const inboxOwners=process[Symbol.for('zenith.hub.requests.controllers.v2')] ||= new Map();
 if(!inboxOwners.has(scope))inboxOwners.set(scope,createInboxRuntime());

@@ -24,7 +24,7 @@ import {matrixIntent} from './controller.mjs';
 import {roomKey,receiverKey,operationKey,healthKey} from './operations.mjs';
 import {withIntakeLock} from './operation-lock.mjs';
 import {backupLegacyIntake} from './migration-backup.mjs';
-import {createCaseMatrixResponseRouter} from './matrix-response-routing.mjs';
+import {caseMatrixReceiverIdentity,createCaseMatrixResponseRouter} from './matrix-response-routing.mjs';
 import {caseMatrixSourceClaim} from './matrix-response-ledger.mjs';
 const at=clock=>new Date(clock()).toISOString();
 const doc=(read,key)=>read.state.documents.find(d=>d.key===key);
@@ -45,7 +45,7 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
  // Bind reviews to the loaded controller and its on-disk serving/authority contracts.
  const driverDigest=async()=>sha256(stableJSON({controller:createInboxController.toString(),manifest:INBOX_MANIFEST_SHA256,
   files:await Promise.all(['src/lib/requests/inbox-controller.mjs','src/lib/setup/matrix-controller.mjs','src/lib/setup/matrix-client.mjs','src/lib/matrix/conversations.mjs','src/lib/setup/network.mjs','src/lib/requests/controller.mjs','src/lib/requests/migration-backup.mjs','src/lib/requests/contracts.mjs','src/lib/requests/service.mjs','src/lib/requests/inbox-repository.mjs','src/lib/requests/documents.mjs','src/lib/requests/operations.mjs','src/lib/requests/rejections.mjs','src/lib/requests/encrypted-pending.mjs','src/lib/requests/operation-lock.mjs','profiles/request-intake/bridge.py','profiles/request-intake/receiver-lock.py','profiles/request-intake/software.py','profiles/request-intake/owner_binding.py','src/lib/requests/owner-binding.mjs','profiles/request-intake/inboxes.manifest.json','src/lib/requests/case-actions.mjs','src/lib/requests/case-conversion.mjs',
-   'src/lib/requests/matrix-response-routing.mjs','src/lib/requests/matrix-response-classification.mjs','src/lib/requests/matrix-response-ledger.mjs','src/lib/requests/matrix-response-native.mjs','src/lib/requests/runtime.mjs','src/lib/matrix/case-matrix-evidence.mjs','src/lib/matrix/engine.mjs','src/lib/matrix/sdk-engine.mjs','src/lib/matrix/worker.mjs'].map(async file=>[file,sha256(await readFile(file))]))}));
+   'src/lib/requests/matrix-response-routing.mjs','src/lib/requests/matrix-response-classification.mjs','src/lib/requests/matrix-response-ledger.mjs','src/lib/requests/matrix-response-native.mjs','src/lib/requests/matrix-response-owner-access.mjs','src/lib/requests/matrix-evidence-socket.mjs','profiles/request-intake/case_matrix_service.py','src/lib/requests/runtime.mjs','src/lib/matrix/case-matrix-evidence.mjs','src/lib/matrix/engine.mjs','src/lib/matrix/sdk-engine.mjs','src/lib/matrix/worker.mjs'].map(async file=>[file,sha256(await readFile(file))]))}));
 
  const mutating=new Set(['review-case','review-case-retry','apply-case-review','cancel-case-review','review-room','review-enable','apply-review','cancel-review','pause','pause-legacy','review-migration']);
  const leaseCheck=()=>{if(mutationLease?.aborted)reject('intake_lock_lost',409);};
@@ -180,6 +180,17 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
   check(r,r?.enabled&&(!activation||r.activationId===activation)&&all(read,'requests:operation:').some(o=>o.kind==='enable'&&o.state==='complete'&&o.inboxId===id&&o.activationId===r.activationId),'intake_configuration_changed',409);
   return r;
  }
+ async function readCaseEvidence(receiver,source){
+  async function admitted(){
+   const current=await currentReceiver(receiver.inboxId,receiver.activationId);
+   check(current,same(caseMatrixReceiverIdentity(current),receiver),'case_matrix_evidence_forbidden',403);
+   await service.verifyPolicy(current);
+   return current;
+  }
+  const current=await admitted(),event=await matrix.readCaseEvent(current,source);
+  await admitted();
+  return event;
+ }
  async function receive(repo,config,claim){
   if(claim.state==='received')return;
   const current=await currentReceiver(config.inboxId,config.activationId);
@@ -311,7 +322,7 @@ export function createInboxController({env=process.env,app:providedApp,matrix,pr
  async function health(id,value){const repo=await repository();await repo.update((read,c)=>{const old=val(read,healthKey(id));if(old?.state!==value.state||old?.error!==value.error||clock()-Date.parse(old.checkedAt)>60000)c.document(healthKey(id),'application',{...value,checkedAt:at(clock)});});}
  async function poll(id=''){const repo=await repository(),read=await repo.read();await Promise.all(all(read,'requests:receiver-v2:').filter(r=>r.enabled&&(!id||r.inboxId===id)).map(r=>pollInbox(r.inboxId)));}
  async function start(){if(timer||starting)return starting;starting=(async()=>{const read=await(await repository()).read();if(!all(read,'requests:receiver-v2:').some(r=>r.enabled))return;timer=setInterval(()=>void poll().catch(()=>{}),15000);timer.unref();void poll().catch(()=>{});})().finally(()=>{starting=null;});return starting;}
- return {admit,start,poll,async close(){if(timer)clearInterval(timer);timer=null;await Promise.all([...workers.values()]);},async get(r){admit(r);return snapshot();},
+ return {admit,start,poll,readCaseEvidence,async close(){if(timer)clearInterval(timer);timer=null;await Promise.all([...workers.values()]);},async get(r){admit(r);return snapshot();},
   async post(r,body){admit(r,true);check(body,body?.schema==='zenith.hub-inbox-action.v2','intake_invalid_action',400);return serial(()=>locked(body.operation,async()=>{
    const repo=await repository();
    if(body.operation==='rooms'){closed(body,['schema','operation','instanceId']);check(body,typeof body.instanceId==='string','intake_invalid_action',400);const room=await inspect(body.instanceId,undefined,{rooms:true});return {rooms:room.rooms,complete:room.complete};}

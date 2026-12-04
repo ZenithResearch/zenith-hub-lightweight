@@ -18,7 +18,7 @@ const lookup = (read,key) => read.state.documents.find(document => document.key 
 const pick = (object,keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(object,key)).map(key => [key,object[key]]));
 const sourceFor = (receiver,eventId) => ({homeserverId:receiver.homeserverId,roomId:receiver.roomId,eventId});
 
-function receiverIdentity(config) {
+export function caseMatrixReceiverIdentity(config) {
   return pick(config,['id','inboxId','activationId','homeserverId','roomId','instanceId','binding','accountKey','userId','deviceId','admission']);
 }
 
@@ -147,7 +147,7 @@ export function createCaseMatrixResponseRouter(port) {
 
   return {
     async route(repo,config,event,{guard,clock}) {
-      const receiver = receiverIdentity(config);
+      const receiver = caseMatrixReceiverIdentity(config);
       const source = sourceFor(receiver,event.event_id);
       let identity;
       try {identity = await sourceIdentity(source);} catch {return false;}
@@ -159,7 +159,7 @@ export function createCaseMatrixResponseRouter(port) {
       return !!await retainCaseMatrixClassification(repo,{identity,classification,event:projectEvent(source,event),receiver,guard});
     },
     async retry(repo,config,{guard,ensureCurrent,clock}) {
-      const receiver = receiverIdentity(config), key = receiver.inboxId;
+      const receiver = caseMatrixReceiverIdentity(config), key = receiver.inboxId;
       const pending = pendingCaseMatrixSources(await repo.read(),receiver);
       if (!pending.length) {offsets.delete(key);return;}
       const offset = (offsets.get(key) || 0) % pending.length, count = Math.min(10,pending.length);

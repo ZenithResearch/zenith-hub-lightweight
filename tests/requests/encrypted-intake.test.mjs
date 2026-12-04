@@ -10,6 +10,7 @@ import {createInboxController} from '../../src/lib/requests/inbox-controller.mjs
 import {projectEncryptedEvent} from '../../src/lib/requests/encrypted-pending.mjs';
 import {receiverKey} from '../../src/lib/requests/operations.mjs';
 import {sourceIdentity} from '../../src/lib/requests/contracts.mjs';
+import {caseMatrixReceiverIdentity} from '../../src/lib/requests/matrix-response-routing.mjs';
 const origin='http://127.0.0.1:4318',roomId='!requests:example.test';
 const message=(id,body='Please repair the window',sender='@requester:example.test')=>({event_id:'$'+id,room_id:roomId,sender,type:'m.room.message',origin_server_ts:12345,content:{msgtype:'m.text',body}});
 const encrypted=(id,extra={})=>({...message(id),type:'m.room.encrypted',content:{algorithm:'m.megolm.v1.aes-sha2',session_id:'session-'+id,ciphertext:'opaque-'+id},...extra});
@@ -19,7 +20,7 @@ async function fixture(t,{caseMatrix}={}){
  const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'hub-encrypted-intake-'))),options={setupRoot:root,dataDir:path.join(root,'objects')};
  let app=await HubApplication.open(options);await app.initialize({setup:emptySetup(),resources:emptyResources()});
  let operator={instanceId:'matrix-one',binding:'original-binding',accountKey:'original-account',userId:'@operator:example.test',deviceId:'ORIGINAL'},events=[],decryptHook=async()=>{},loseAck=false;
- const outcomes=new Map(),attempts=[],results=new Map(),calls=[],order=[],policies=new Map();
+ const outcomes=new Map(),attempts=[],results=new Map(),calls=[],order=[],policies=new Map(),evidenceReads=[];
  const matrix={
   async inspectIntake(instanceId,id){return {...operator,instanceId,endpoint:'https://matrix.example.test',canReceiveEncrypted:true,...(id?{name:'Requests',encrypted:true}:{rooms:[{roomId,name:'Requests',encrypted:true}],complete:true})};},
   async intakePage(config,cursor,options){
@@ -33,7 +34,8 @@ async function fixture(t,{caseMatrix}={}){
    if(config.binding!==operator.binding)throw Object.assign(Error('changed'),{code:'intake_account_changed'});
    if(!outcomes.has(event.event_id))throw Object.assign(Error('waiting'),{code:'intake_waiting_for_room_key'});
    const value=outcomes.get(event.event_id);return typeof value==='string'?plain(event,value):value;
-  }
+  },
+  async readCaseEvent(config,source){evidenceReads.push([config.activationId,source]);return {event_id:source.event_id};},
  };
  const service={
   async review(){return {reuse:true,source:'Fixture Service',destination:'/fixture/service',downloadBytes:0,requiredFreeBytes:0};},
@@ -58,7 +60,7 @@ async function fixture(t,{caseMatrix}={}){
  const enable=async(includeOwnMessages=false)=>{const {review}=await post('review-enable',{inboxId,instanceId:'matrix-one',includeOwnMessages});const result=await post('apply-review',{reviewId:review.id});await controller.poll();return result;};
  const read=()=>app.repository.applicationState(),receiver=async()=>(await read()).state.documents.find(d=>d.key===receiverKey(inboxId)).value;
  t.after(async()=>{await controller.close();await app.close();await fs.rm(root,{recursive:true,force:true});});
- return {inboxId,get app(){return app;},get controller(){return controller;},snapshot,post,enable,read,receiver,outcomes,attempts,results,calls,order,push:(...next)=>events.push(...next),rotate:()=>operator={...operator,binding:'new-binding',accountKey:'new-account',userId:'@replacement:example.test',deviceId:'REPLACEMENT'},setDecryptHook:fn=>decryptHook=fn,lostAck:()=>loseAck=true,reopen:async()=>{await controller.close();await app.close();app=await HubApplication.open(options);controller=make();}};
+ return {inboxId,get app(){return app;},get controller(){return controller;},snapshot,post,enable,read,receiver,outcomes,attempts,results,calls,order,evidenceReads,push:(...next)=>events.push(...next),rotate:()=>operator={...operator,binding:'new-binding',accountKey:'new-account',userId:'@replacement:example.test',deviceId:'REPLACEMENT'},setDecryptHook:fn=>decryptHook=fn,lostAck:()=>loseAck=true,reopen:async()=>{await controller.close();await app.close();app=await HubApplication.open(options);controller=make();}};
 }
 test('unreadable ciphertext is durable before cursor progress and cannot block valid new traffic',async t=>{
  const f=await fixture(t);await f.enable();f.push(encrypted('missing'),message('good'));
@@ -240,4 +242,16 @@ test('a previous Request source claim cannot be reclassified as Case response ev
  f.push(original);await f.controller.poll();f.push(reply);await f.controller.poll();
  assert.equal(f.calls.length,1);assert.equal(state.submissions.length,0);assert.deepEqual(await classificationRows(f),[]);
  assert.equal((await f.receiver()).cursor,'2');
+});
+
+test('private Case original reads require the exact active receiver and cannot read after pause',async t=>{
+ const f=await fixture(t);await f.enable();
+ const receiver=caseMatrixReceiverIdentity(await f.receiver());
+ const source={homeserver_id:receiver.homeserverId,room_id:receiver.roomId,event_id:'$owner-original'};
+ await assert.rejects(f.controller.readCaseEvidence({...receiver,deviceId:'substituted'},source),{code:'case_matrix_evidence_forbidden'});
+ assert.deepEqual(await f.controller.readCaseEvidence(receiver,source),{event_id:'$owner-original'});
+ await f.post('pause',{inboxId:f.inboxId});
+ await assert.rejects(f.controller.readCaseEvidence(receiver,source),{code:'intake_configuration_changed'});
+ assert.deepEqual(f.evidenceReads,[[receiver.activationId,source]]);
+ assert.deepEqual(f.calls,[]);
 });
