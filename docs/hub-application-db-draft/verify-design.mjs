@@ -119,6 +119,16 @@ async function publicationPins(name,before){
  assert.equal(cases.previousLedgerSha256,digest(await fs.readFile(path.join(root,'brand-refresh-inputs.json'))));
  assert.deepEqual(Object.keys(cases.baselines).sort(),Object.keys(brand.baselines).sort());
  await applyUpdates(cases.baselines[name]);
+ const caseInspection=await read('case-inspection-inputs.json');
+ assert.equal(caseInspection.schema,'zenith.hub-case-inspection-input-updates.v1');
+ assert.equal(caseInspection.previousLedgerSha256,digest(await fs.readFile(path.join(root,'case-conversion-inputs.json'))));
+ assert.deepEqual(Object.keys(caseInspection.baselines).sort(),Object.keys(cases.baselines).sort());
+ await applyUpdates([...caseInspection.shared,...caseInspection.baselines[name]]);
+ const procedureWorkspace=await read('procedure-workspace-inputs.json');
+ assert.equal(procedureWorkspace.schema,'zenith.hub-procedure-workspace-input-updates.v1');
+ assert.equal(procedureWorkspace.previousLedgerSha256,digest(await fs.readFile(path.join(root,'case-inspection-inputs.json'))));
+ assert.deepEqual(Object.keys(procedureWorkspace.baselines).sort(),Object.keys(caseInspection.baselines).sort());
+ await applyUpdates([...procedureWorkspace.shared,...procedureWorkspace.baselines[name]]);
  for(const [file,sha] of qualified)assert.equal(digest(await fs.readFile(file)),sha,file);
  return qualified;
 

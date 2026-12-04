@@ -6,6 +6,7 @@ import {validateIntake} from './schema.mjs';
 import {INBOX_PROFILE,ZN,sourceIdentity,loadInboxDefinitions} from './contracts.mjs';
 import {inboxViewKey,sourceContentDigest} from './documents.mjs';
 import {compileRequestPublication,recordKey} from './store.mjs';
+import {guardCaseMatrixRequest} from './matrix-response-ledger.mjs';
 const same=(a,b)=>stableJSON(a)===stableJSON(b);
 const valueAt=(read,key)=>read.state.documents.find(d=>d.key===key)?.value;
 export function inboxRequestId(identity,admission){return 'matrix-'+admission.namespace+'-'+identity.sha256.slice(0,40);}
@@ -56,6 +57,7 @@ export class InboxRepository {
   if(candidate.id!==inboxRequestId(identity,admission))reject('request_source_identity_conflict',409);
   return this.update((read,compiler)=>{
    if(guard)guard(read);
+   guardCaseMatrixRequest(read,identity.sha256);
    if(valueAt(read,'requests:rejection:'+identity.sha256))reject('intake_source_quarantined',409);
    const existing=valueAt(read,identity.key);
    if(existing){
@@ -116,6 +118,7 @@ export class InboxRepository {
    const received=records.filter(r=>r.state==='received'),members=received.map(r=>r.objectVersion.objectId),selectors=received.map(r=>({field:'/memberRefs',targetRef:r.objectVersion.objectId,mode:'object-version',objectRevision:r.objectVersion.objectRevision}));
    const view=await compileInbox(compiler,inboxId,{label,members,selectors});
    for(const {identity,source,record}of claims){
+    guardCaseMatrixRequest(read,identity.sha256);
     const claim={schema:'zenith.hub-request-source-claim.v2',source,sourceSha256:identity.sha256,recordId:record.id,contentSha256:sourceContentDigest(record),commandJson:JSON.stringify(record.command),admission,inboxRef:view.inboxRef,state:record.state,legacy:true,...(record.state==='received'?{membershipRef:view.inboxRef}:{})};
     compiler.document(identity.key,'application',claim);
    }

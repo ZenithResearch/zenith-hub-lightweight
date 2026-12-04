@@ -1,0 +1,71 @@
+{
+  "schema": "zenith.hub-case-inspection-input-updates.v1",
+  "previousLedgerSha256": "0a0a9c07cc3fb6b466c178dd87170fb978f10a1074b6e7046212af6e58684595",
+  "shared": [
+    {
+      "path": "src/lib/objects/repository.mjs",
+      "previousSha256": "4d6cb24939d1502f218348d14e186f2aa456e94c30342df9505b25690c088bc2",
+      "sha256": "77a6dec4802368977f3c250573e9e4b60eaeb944530ad23b63492ded9f7af475",
+      "reason": "Validate exact Case source evidence and recheck its file witnesses and review expiry before committing a source transition.",
+      "evidence": [
+        "tests/cases/source-reconciliation.test.mjs",
+        "tests/cases/reader-backup.test.mjs"
+      ]
+    },
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "0ef970e5c82ea5351ab32ad0e82453c4d98e5f8d067e1f0f024a568a467cf666",
+      "sha256": "ab4c1abee610c016ac99a2acd7df9a74caba19d604c9b631f72a36a5accff765",
+      "reason": "Pin the reviewed Shared UI and owner contracts for scoped Case inspection, proposals, initial release and conditional replacement decisions.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/replacement-disposition.test.mjs"
+      ]
+    },
+    {
+      "path": "profiles/process-macos/process_mac.py",
+      "previousSha256": "b52ac410351d1974ec2cb7f2ef6f6fe81c1fce5758d2dcb81b1273ce42cfc344",
+      "sha256": "0bf66a6886447511691c5eeb2936c5797e21b6c17e5f70bcff263fd8cecfdaf5",
+      "reason": "Compose reviewed Workspace and provider Runtime-read transitions with exact predecessor, executable and policy checks.",
+      "evidence": [
+        "tests/test_provider_activation.py",
+        "tests/cases/execution-overlay.test.mjs"
+      ]
+    }
+  ],
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "tests/test_provider_activation.py",
+        "previousSha256": "6de5d93b457a88398a9dfa50bef43c6090a47698777667beb0cc603fd8ac59e9",
+        "sha256": "2e1adfbb8912a95de43dcf07fc7eb67a9c10dbbe8407ab9d9681756d30e3d0fa",
+        "reason": "Exercise exact Workspace and provider selector changes, interrupted publication, policy substitution and reviewed rollback.",
+        "evidence": [
+          "tests/test_provider_activation.py"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "next.config.ts",
+        "previousSha256": "58ea56f841ea617e722e5086d89392dd126aa42dfccfaa66761e201d416545e8",
+        "sha256": "641a5300ce04d26b8b27ec65acccddbef9f97fbd891f7973d22298c3f8374d24",
+        "reason": "Include the Cases routes, runtime schemas and verified helper files in the standalone package.",
+        "evidence": [
+          "scripts/check-hub-api.mjs",
+          "tests/cases/reader-native.test.mjs"
+        ]
+      },
+      {
+        "path": "package.json",
+        "previousSha256": "d543f8000e5cd858142cffcd3c0a3b578317725f61161ed554a5fb68aed9dad2",
+        "sha256": "a9a551870b887ac3168a469bfcc501e7f9445ffb2736b82345a3b07cbf1d2f33",
+        "reason": "Register the Cases test suite and the schema formats required by the Service owner contracts.",
+        "evidence": [
+          "src/lib/cases/service-protocol.mjs",
+          "tests/cases/replacement-observation.test.mjs"
+        ]
+      }
+    ]
+  }
+}

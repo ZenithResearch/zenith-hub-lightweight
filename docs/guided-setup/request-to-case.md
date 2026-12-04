@@ -57,7 +57,9 @@ The original Request JSON-LD, receipt and Inbox membership remain unchanged.
 
 The panel displays the Case's immutable creation receipt, not a current all-Case
 listing or a live execution monitor. A dedicated authorized Cases collection is
-separate navigation work; inbox receipts must not masquerade as that collection.
+separate navigation work; inbox receipts must not masquerade as that collection. See the
+[Cases view follow-up plan](cases-view-plan.md) for collection, expandable
+inspection and exact-plan graph scope after conversion is verified.
 
 ## Permission, failure and recovery
 
@@ -104,3 +106,9 @@ immutable projection validation, and final-admission permission revocation.
 existing Service installation in disposable storage, without Matrix traffic.
 Source and isolated qualification do not assert that a live customer's Request
 has been accepted or converted.
+
+## Live synthetic qualification
+
+A reviewed synthetic Request was converted through the live UI and its Case
+reference survived refresh. The instance owner retains the original acceptance
+record and its exact Request, Case and receipt references.

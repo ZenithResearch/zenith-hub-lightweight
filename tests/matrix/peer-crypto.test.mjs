@@ -5,6 +5,7 @@ import {createServer} from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {createChatEngine} from '../../src/lib/matrix/engine.mjs';
 test('two distinct Matrix users exchange encrypted room/DM messages with real persisted device keys',async t=>{
  const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'matrix-peers-'))),roomId='!dm:fixture.invalid';
@@ -35,6 +36,18 @@ test('two distinct Matrix users exchange encrypted room/DM messages with real pe
   const body='Private fixture hello from Alice',content=await alice.encrypt(roomId,body);assert.doesNotMatch(JSON.stringify(content),/Private fixture hello/);
   await bob.sync();const envelope={type:'m.room.encrypted',event_id:'$alice',room_id:roomId,sender:users[0].userId,origin_server_ts:Date.now(),content};assert.equal((await bob.decrypt(envelope,roomId)).content.body,body);
   const reply='Private fixture reply from Bob',sealed=await bob.encrypt(roomId,reply);await alice.sync();assert.equal((await alice.decrypt({...envelope,event_id:'$bob',sender:users[1].userId,content:sealed},roomId)).content.body,reply);
+  const type='org.zenith.frank.case_dispatch.v1',sha=value=>createHash('sha256').update(value).digest('hex');
+  const transaction='case-delivery-'+'a'.repeat(64),homeserverId='urn:zenith:hub:homeserver:'+sha(endpoint),now=Date.now();
+  const shape={id:'urn:fixture:result',sha256:'b'.repeat(64)},routeId='case-review';
+  const caseContent={msgtype:type,body:'Disposable structured Case reply', [type]:{delivery_id:transaction,
+   correlation_id:'case-response-'+sha(JSON.stringify(transaction)),case_id:'case-fixture',release_id:'release-fixture',
+   plan_sha256:'c'.repeat(64),node_id:'review',route_id:routeId,response_schema:shape}};
+  const encryptedCase=await alice.encryptCase({account:{integration_id:'fixture',homeserver:endpoint,homeserver_id:homeserverId,
+   account_id:users[0].userId,device_id:users[0].deviceId},route:{route_id:routeId,directory_ref:{sha256:'d'.repeat(64)},
+   sender_binding_ref:{sha256:'e'.repeat(64)},matrix_user_id:users[1].userId,room_id:roomId,homeserver_id:homeserverId,
+   response_schema:shape,starts_at_ms:now-100,ends_at_ms:now+60_000},transaction_id:transaction,intent_sha256:'f'.repeat(64),content:caseContent},async()=>{});
+  await bob.sync();
+  assert.deepEqual((await bob.decrypt({...envelope,event_id:'$case',content:encryptedCase},roomId)).content,caseContent);
   assert.ok(transactions.size>=2);
  }finally{await alice?.close();await bob?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
 });

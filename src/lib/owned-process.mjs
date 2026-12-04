@@ -21,7 +21,7 @@ export function executeOwned(
         invalid("OPERATOR_INVALID_INPUT");
         return;
       }
-      if (Buffer.byteLength(suppliedInput, "utf8") > 65536) {
+      if (Buffer.byteLength(suppliedInput, "utf8") > (options.maxInput ?? 65536)) {
         invalid("OPERATOR_INPUT_TOO_LARGE");
         return;
       }

@@ -2,7 +2,69 @@
 
 ## [Unreleased]
 
+### Added
+- Add the reviewed Procedures workspace, exact revision history and original-file download — author or import SOP source and carry the retained publication selection into existing Case proposal review.
+
+### Changed
+- Keep instance acceptance records in owner storage — preserve shared documentation for the generic Procedure and Case contracts.
+
 ### Fixed
+- Record the reviewed Case follow-ups in the design input ledger — verify current package, source and authority pins while retaining earlier evidence.
+- Use platform temp paths and fixture-owned reader executables in Cases and Requests tests — exercise the same private-path checks on Linux and macOS.
+- Pin the corrected Shared UI manifest for replacement controls — keep the vendored Case review source independently verifiable.
+- Resolve packaged Case profiles from the Hub source root — allow the normal launcher and standalone build to load the reviewed schemas and helpers.
+- Scope private Matrix evidence to the selected Case — keep other Cases’ replies private when they share the same room.
+
+### Changed
+- Record disposable signed Runtime and generated-proposal qualification — track the exact owner versions and remaining provisioning requirements for release.
+- Record verified saved intake resume — preserve acceptance evidence for the original receiver, initial cursor, current policy and first successful poll.
+
+### Fixed
+- Stream verification of reviewed SQLite snapshots — existing Hub databases can exceed the small-file limit used for private JSON and receipt files.
+
+### Added
+- Review and recover exact replacement reauthorizations and abandonments in Cases — keep Service decisions versioned and separate from discarding a local review.
+- Seal one reviewed Frank dispatch through the managed Matrix device — recheck Service pre-send admission through the owner-private socket before returning ciphertext.
+- Serve the exact authenticated Matrix original to the selected Case owner over a private connection — enable reviewed receiver evidence through the normal Hub entrypoint.
+- Pin the current Service Case read contracts — preserve the generated proposal and exact Matrix delivery query shapes used during review.
+- Review, apply and recover conditional Case replacements — retain the exact previous release, run version, disposition and carry-forward selectors.
+- Route authenticated Matrix Case replies through a durable inbox claim — keep them out of ordinary Requests and recover the exact response command.
+- Use the managed Matrix device for private Case evidence and outbound ciphertext — preserve exact account, room, event and reviewed dispatch intent.
+- Prepare, apply and recover the exact initial Case release — keep review separate from mutation and reconcile uncertain outcomes with the original command identity.
+- Open generated proposals directly from the selected Case’s Plan tab — discover exact Service-owned revisions through the separately scoped read grant.
+- Display an exact retained generated proposal inside the selected Case — inspect owner-verified Procedure and support evidence through the existing scoped reader before any release review.
+- Compose scoped Runtime observations with Cases and recheck Case access after the owner responds — an old, denied or mismatched Runtime result must never supply current execution state or bypass a revoked Case view.
+- Qualify the standard Cases server entry point with installed Service and Runtime SDK wheels — a revoked Runtime binding must fence a late graph response through the same application composition operators use.
+- Add explicitly reviewed Hub-only backups for never-used Requests intake — preserve rollback evidence before first Service initialization and reject damaged or previously used stores.
+- Add explicit reviewed backups for current Request inboxes with consistent snapshots and exact recovery — the legacy-only backup path cannot prepare a complete rollback for native Case inspection, and read-only planning must preserve closed SQLite source files.
+- Add explicitly reviewed Case-source move/restore reconciliation with owner readback, immutable lineage and final file/permission fencing — supported dataset transitions must preserve historical identity without automatic adoption, stale authority or broader read grants.
+- Add lazy complete CasePlan inspection with bounded, revision-bound chunks — operators must be able to inspect every retained field without rendering partial content or reusing another Case's access scope.
+- Distinguish Service-retained executable topology from optional live Runtime observations — an offline Runtime must not hide reviewed mappings or imply current execution, delivery or accepted review evidence.
+- Add reviewed receiver software and owner cutover — preserve intake identity across owner promotion without reviving legacy writers or expanding Case read authority.
+- Add explicit reviewed Case reader preparation, immutable package proof and separate source/read scopes — saved data and installation provenance must be verified before an operator enables inspection, with no setup effects on navigation.
+- Compose bounded retained Case-plan graphs, full node inspection and activity continuation from authorized owner reads — preserve exact historical evidence and declared Entity/Matrix responsibility without inferring review acceptance or execution mappings.
+- Add a store-scoped Cases page and separately admitted local reader — companies need current Case inspection without requiring Runtime, Frank or a Matrix receipt, while source registration and access remain explicit.
+- Package the offline Cases schema closure and native read bridge with standalone builds — a successful development import must also work in the installed application without remote schema fetching.
+- Add closed owner identity decoding, a local read-only Cases transport and workspace-scoped navigation preferences — the browser must establish the admitted dataset before showing cached content and retain navigation without storing private Case snapshots.
+- Add a pre-hydration-scoped Cases display cache with access-failure invalidation — late responses, dataset restores and authority changes must not revive private observations from another scope.
+- Add a validated Case-source directory and narrow read composition with post-read reauthorization — connections and receipt indexes must not silently grant store-wide access or return content after revocation.
+
+### Changed
+- Count native pipe output in UTF-8 bytes and allow a separate bounded Case-reader budget — valid large retained plans must remain readable while ordinary intake keeps its existing output limit.
+- Model graph assignments and reviews as Entity-recipient work with SOP-owned Matrix routing — people and agents share the same dispatch contract, and local subagents are only one delivery adapter.
+
+### Added
+- Define a master resolution plan, six material subplans and their independent closure review for consolidation and Cases readiness — identity, source coverage, release replacement, legacy policy, graph boundaries and RDF snapshot semantics need implementable contracts, recovery rules and measurable gates.
+
+### Added
+- Record the fresh consolidation and Cases implementation-readiness roundtable — persistent store identity, collection coverage, release supersession, legacy policy lanes and graph/RDF semantics need explicit contracts before code begins.
+
+### Added
+- Document staged Cases inspection and the independently reviewed procedure-consolidation plan — current Case receipts need an authorized collection and eventual exact-plan graph, while SOP ownership, release gates and migration must be settled before refactoring.
+- Record the reviewed synthetic website Request-to-Case walkthrough and isolated recovery qualification — an open unplanned Case must be demonstrable without SOPs, Runtime or Frank and remain linked after refresh.
+
+### Fixed
+- Include the raw filesystem-witness implementation in standalone packages — inspection fingerprints read those exact source bytes and must not fail when the compiled application is launched outside the repository.
 - Separate Case review storage, response fields and apply/cancel actions from intake reviews — older cached clients must retain their inbox, and a Case decision must not replace an independent room setup review.
 
 ### Fixed
