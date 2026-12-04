@@ -20,12 +20,15 @@ export async function casePlanningForEnv(env = process.env) {
       validateServiceReadResult(value, serviceReadQuery(source, action, value.request_id));
       return true;
     } });
+  async function checkScope(scope) {
+    const current = (await reader.scope(scope.sourceKey)).scope;
+    if (!equal(current, scope)) changed();
+    return current;
+  }
   const port = createCasePlanningAccess({
     root: app.root,
     resolveSdk: scope => reader.runtimeSdk(scope),
-    async checkScope(scope) {
-      if (!equal((await reader.scope(scope.sourceKey)).scope, scope)) changed();
-    },
+    checkScope,
     async readHandling({ scope, caseId }) {
       const response = await reader.read({ sourceKey: scope.sourceKey, operation: 'case.handling.inspect', resourceId: caseId, payload: {} });
       if (!equal(response.scope, scope) || response.result?.data?.case_id !== caseId) changed();
@@ -36,7 +39,7 @@ export async function casePlanningForEnv(env = process.env) {
   const controller = createCasePlanningController({ repo, readScope: source => reader.scope(source), port });
   const route = async action => {
     const result = await controller(action);
-    return { scope: action.scope, caseId: action.caseId, caseVersion: action.caseVersion, result };
+    return { scope: await checkScope(action.scope), caseId: action.caseId, caseVersion: action.caseVersion, result };
   };
   owners.set(key, route);
   return route;

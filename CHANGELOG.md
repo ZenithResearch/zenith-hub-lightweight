@@ -14,6 +14,7 @@
 - Keep instance acceptance records in owner storage — preserve shared documentation for the generic Procedure and Case contracts.
 
 ### Fixed
+- Recheck owner scope before returning a Case Plan response — deny stale display after an in-flight scope change.
 - Bind Case Plan actions to the displayed owner scope and Case version — clear review evidence when an open tab outlives its admitted selection.
 - Separate read-only Procedure result recovery from explicit same-ID continuation — a recovery lookup cannot dispatch an approved write.
 - Import the shared Procedure source with build-compatible module paths — serve the SOP workspace and its owner adapter from a standalone Hub build.
