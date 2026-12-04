@@ -5,6 +5,7 @@ import {createConnection} from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import {caseResponseType} from '../../src/lib/matrix/case-matrix-evidence.mjs';
 import {createCaseMatrixEvidenceServer} from '../../src/lib/requests/matrix-evidence-socket.mjs';
 
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -35,7 +36,9 @@ async function fixture(t){
  let hook;const calls=[];
  const evidence=createCaseMatrixEvidenceServer({root,reviewSha256:sha(review),clock:()=>1000,async readAuthenticatedEvent(current,selector){
   calls.push([current,selector]);await hook?.();
-  return {homeserver_id:homeserverId,room_id:roomId,event:{room_id:roomId,event_id:selector.event_id,sender:'@worker:example.test'}};
+  const caseId=selector.event_id==='$other-case'?'other-case':caseRef.canonical_id;
+  return {homeserver_id:homeserverId,room_id:roomId,event:{room_id:roomId,event_id:selector.event_id,sender:'@worker:example.test',
+   content:{[caseResponseType]:{case_id:caseId}}}};
  }});
  t.after(async()=>{await evidence.close();await fs.rm(root,{recursive:true,force:true});});
  return {socket,capabilityFile,calls,evidence,file,setHook:fn=>hook=fn};
@@ -62,4 +65,13 @@ test('review or capability change during provider read fences plaintext and an o
  const result=await call(f.socket,request);
  assert.equal(result.error,'forbidden');assert(!Object.hasOwn(result,'observation'));
  assert.equal(f.calls.length,1);
+});
+
+test('another Case response in the same reviewed room never leaves the socket',async t=>{
+ const f=await fixture(t);await f.evidence.start();
+ const otherSource={...source,event_id:'$other-case'};
+ const result=await call(f.socket,{...request,source_event:otherSource});
+ assert.equal(result.error,'forbidden');
+ assert(!Object.hasOwn(result,'observation'));
+ assert.deepEqual(f.calls,[[receiver,otherSource]]);
 });

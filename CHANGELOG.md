@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Scope private Matrix evidence to the selected Case — keep other Cases’ replies private when they share the same room.
+
 ### Changed
 - Record disposable signed Runtime and generated-proposal qualification — track the exact owner versions and remaining provisioning requirements for release.
 - Record verified saved intake resume — preserve acceptance evidence for the original receiver, initial cursor, current policy and first successful poll.

@@ -4,6 +4,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {chmod,lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {isDeepStrictEqual as equal} from 'node:util';
+import {caseResponseType} from '../matrix/case-matrix-evidence.mjs';
 import {sha256} from '../objects/registry.mjs';
 import {bytes,safeDirectory} from './cutover-backup.mjs';
 
@@ -60,7 +61,8 @@ export function createCaseMatrixEvidenceServer({root,reviewSha256,readAuthentica
    const current=await load();
    if(!equal(current.config,config)||!timingSafeEqual(current.capability,capability))deny();
    if(observation?.homeserver_id!==source.homeserver_id||observation.room_id!==source.room_id
-    ||observation.event?.event_id!==source.event_id||observation.event.room_id!==source.room_id)deny();
+    ||observation.event?.event_id!==source.event_id||observation.event.room_id!==source.room_id
+    ||observation.event.content?.[caseResponseType]?.case_id!==config.caseRef.canonical_id)deny();
    const output=Buffer.from(JSON.stringify({schema:responseSchema,observation}));
    if(output.length>65536)deny();
    socket.end(output);

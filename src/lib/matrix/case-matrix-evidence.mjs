@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {check} from '../setup/catalog.mjs';
 
-const responseType = 'org.zenith.frank.case_response.v1';
+export const caseResponseType = 'org.zenith.frank.case_response.v1';
 const megolm = 'm.megolm.v1.aes-sha2';
 const roomPath = '/_matrix/client/v3/rooms/';
 const invalid = 'matrix_chat_case_event_invalid';
@@ -60,9 +60,9 @@ async function decryptOriginal(machine, native, event, roomId) {
 
 function caseContent(clear) {
   const content = clear?.content, relation = content?.['m.relates_to'];
-  const response = content?.[responseType], reply = relation?.['m.in_reply_to'];
+  const response = content?.[caseResponseType], reply = relation?.['m.in_reply_to'];
   check(content, clear?.type === 'm.room.message' && !Object.hasOwn(clear, 'state_key')
-    && object(content) && content.msgtype === responseType && object(relation)
+    && object(content) && content.msgtype === caseResponseType && object(relation)
     && (!Object.hasOwn(relation, 'rel_type') || relation.rel_type === 'm.thread')
     && object(reply) && Object.keys(reply).length === 1 && identifier(reply.event_id, '$')
     && object(response) && Buffer.byteLength(JSON.stringify(response)) <= 8192, invalid);
@@ -73,7 +73,7 @@ function caseContent(clear) {
     replyRelation.event_id = relation.event_id;
     if (typeof relation.is_falling_back === 'boolean') replyRelation.is_falling_back = relation.is_falling_back;
   }
-  return {msgtype:responseType, 'm.relates_to':replyRelation, [responseType]:response};
+  return {msgtype:caseResponseType, 'm.relates_to':replyRelation, [caseResponseType]:response};
 }
 
 export async function readAuthenticatedCaseEvent({client, machine, native, endpoint, session, sourceEvent}) {
