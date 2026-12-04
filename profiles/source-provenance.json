@@ -953,5 +953,16 @@
         "sha256": "7160f903262657349c4510c37cea6f58c1bdb05fbccb4648059646b2d06ec18b"
       }
     ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "db8a51f122368b371ad46017168b94fe74fa5239",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/Cases/CaseRoleEvidenceReview.tsx",
+        "upstream_path": "src/Cases/CaseRoleEvidenceReview.tsx",
+        "sha256": "52b98129d5c03476f83bf93f90521f158c1e67bf0d97fb5afcc0fac2f9b5101c"
+      }
+    ]
   }
 ]

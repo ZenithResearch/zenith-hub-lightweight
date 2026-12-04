@@ -8,7 +8,7 @@ import { bytes, safeDirectory } from '../requests/cutover-backup.mjs';
 import { stableJSON } from '../objects/bundle.mjs';
 import { caseViewScope } from './view-cache.mjs';
 import { logicalStore, nativePlanningLimit, planningDisposition, planningDispositionJson,
-  planningRecoveryJson, planningRetire, planningRetirementJson, reviewedDirectory, reviewedPlanning } from './case-planning-controller.mjs';
+  planningRecoveryJson, planningRetire, planningRetirementJson, reviewedDirectory, reviewedPlanning, reviewedRole } from './case-planning-controller.mjs';
 
 const bridge = path.resolve('profiles/cases/reviewed_case_planning.py');
 const query = 'case.plan.manifest.list';
@@ -82,6 +82,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
   const directory = path.join(root, 'case-readers');
   const bindingPath = path.join(directory, 'case-planning-bindings.json');
   const directoryPath = path.join(directory, 'case-recipient-directory-bindings.json');
+  const rolePath = path.join(directory, 'case-reviewed-role-bindings.json');
 
   async function readBindings(selection, filename, schema, check) {
     await checkScope(selection.scope);
@@ -123,13 +124,18 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     return { binding, witness, grants: grants(profile, binding), bindingDigest: hash(stableJSON(binding)) };
   }
 
-  async function resolveDirectory(selection, purpose) {
-    const selected = await readBindings(selection, directoryPath, 'zenith.hub-case-recipient-directory-bindings.v1', binding => {
-      if (!closed(binding, ['scope', 'caseId', 'subject', 'activationId', 'expiresAt', 'endpoint', 'bridgeSha256', 'issue', 'recover'])
+  async function resolveAuthoring(selection, purpose, kind) {
+    const role = kind === 'role';
+    const operation = role ? reviewedRole : reviewedDirectory;
+    const descriptor = role ? 'case-reviewed-role' : 'case-recipient-directory';
+    const selected = await readBindings(selection, role ? rolePath : directoryPath, `zenith.hub-${descriptor}-bindings.v1`, binding => {
+      if (!closed(binding, ['scope', 'caseId', 'subject', 'activationId', 'expiresAt', 'endpoint', 'bridgeSha256', 'issue', 'recover',
+        ...(role ? ['preparation'] : [])])
         || !id(binding.caseId) || !id(binding.subject) || !uuid(binding.activationId)
         || !uuid(binding.scope?.storeId) || !uuid(binding.scope?.datasetEpoch) || !Number.isSafeInteger(binding.expiresAt)
         || !digest(binding.bridgeSha256) || !endpointMatches(binding.endpoint) || !issuerPin(binding.recover)
-        || binding.issue !== null && !issuerPin(binding.issue)) fail();
+        || binding.issue !== null && !issuerPin(binding.issue)
+        || role && (!closed(binding.preparation, ['path', 'sha256']) || !absolute(binding.preparation.path) || !digest(binding.preparation.sha256))) fail();
       return rowKey(binding.scope, binding.caseId);
     });
     if (!selected) return null;
@@ -141,12 +147,13 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       if (!issuer) fail('case_planning_directory_not_admitted');
       const { file, profile } = await readIssuer(issuer);
       const writing = mode === 'issue';
-      if (profile.schema !== 'castalia.wallet-service-command.service-recipient-directory.v2'
+      if (profile.schema !== (role ? 'castalia.wallet-service-command.service-reviewed-role.v2'
+        : 'castalia.wallet-service-command.service-recipient-directory.v2')
         || profile.application !== 'service' || profile.store_binding?.application !== 'service'
         || profile.store_binding?.subject_id !== binding.subject
         || !equal(profile.service_v2?.expected_store, matchesStore(binding.scope, binding.activationId))
-        || !equal(profile.service_v2.grants, [{ operation: native(writing ? reviewedDirectory : recover), resource }])
-        || !equal(profile.service_v2.case_planning_recovery ?? [], writing ? [] : [{ operation: native(reviewedDirectory), resource }])) {
+        || !equal(profile.service_v2.grants, [{ operation: native(writing ? operation : recover), resource }])
+        || !equal(profile.service_v2.case_planning_recovery ?? [], writing ? [] : [{ operation: native(operation), resource }])) {
         fail('case_planning_directory_not_admitted');
       }
       files.push(file);
@@ -160,6 +167,8 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     await checkWitness(witness);
     return { binding: {...binding, issuer}, witness, bindingDigest: hash(stableJSON(binding)) };
   }
+
+  const resolveDirectory = (selection, purpose) => resolveAuthoring(selection, purpose, 'directory');
 
   async function preparation(selected) {
     const { binding } = selected, { path: file, sha256 } = binding.preparation;
@@ -189,7 +198,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     try {
       const result = await run(sdk.python, ['-I', bridge], {
         cwd: directory, env: {}, input: JSON.stringify(body),
-        timeout: body.mode === 'prepare' && body.kind === 'proposal' ? 45000 : 25000,
+        timeout: body.mode === 'prepare' && body.kind === 'proposal' || ['role-options', 'prepare-role'].includes(body.mode) ? 45000 : 25000,
         maxInput: 6_000_000, maxBuffer: 2_100_000,
       });
       const value = JSON.parse(result.stdout);
@@ -232,9 +241,9 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
   }
 
   async function admit(selection, row, purpose) {
-    if (row.kind === 'directory') {
+    if (row.kind === 'directory' || row.kind === 'role') {
       const readOnly = purpose === 'recover' || purpose === 'view';
-      const selected = await resolveDirectory(selection, readOnly ? 'recover' : 'issue');
+      const selected = await resolveAuthoring(selection, readOnly ? 'recover' : 'issue', row.kind);
       if (!selected || row.subject !== selected.binding.subject || row.activationId !== selected.binding.activationId) fail();
       if (!readOnly) {
         const command = JSON.parse(row.commandJson), payload = command.payload;
@@ -242,6 +251,10 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
         if (selected.bindingDigest !== row.bindingDigest || current.case.version !== command.expected_version
           || !equal(current.case_ref, payload.case_ref) || !equal(current.source_request_ref, payload.request_ref)
           || !equal(current.policy_ref, payload.policy_ref)) fail('case_planning_selection_changed');
+        if (row.kind === 'role' && (await roleSdk(selection, selected, 'role-options')).optionsRef !== row.roleOptionsRef) {
+          fail('case_planning_selection_changed');
+        }
+        if (row.kind === 'role') await preflightAuthoring(selection, selected, row, 'role');
       }
       return selected;
     }
@@ -286,7 +299,36 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     return current;
   }
 
+  async function roleSdk(selection, selected, mode, extra = {}) {
+    const {binding} = selected;
+    const {witness} = await preparation(selected);
+    return sdk(selection, {...selected, witness}, {mode, endpoint: binding.endpoint,
+      serviceStore: matchesStore(selection.scope, binding.activationId), subject: binding.subject,
+      caseId: selection.caseId, preparation: binding.preparation, ...extra});
+  }
+
+  async function preflightAuthoring(selection, selected, value, kind) {
+    const recovery = await resolveAuthoring(selection, 'recover', kind);
+    if (!recovery || recovery.bindingDigest !== selected.bindingDigest
+      || Buffer.byteLength(planningRecoveryJson(value.commandJson, randomUUID())) > nativePlanningLimit) fail();
+    const original = await recoverOriginal(selection, recovery, value);
+    if (original.status === 'fenced' && original.commandDigest === value.commandDigest) {
+      fail(original.fence === 'retained_directory_identity' ? 'case_planning_directory_id_used' : 'case_planning_selection_changed');
+    }
+    if (original.status !== 'absent') fail('case_planning_result_unavailable');
+    if (kind === 'role' && (original.roleResponseSchema !== 'active' || original.commandDigest !== value.commandDigest)) {
+      fail('case_planning_role_schema_not_active');
+    }
+  }
+
   return {
+    async inspectRole(selection, caseVersion) {
+      try {
+        const selected = await resolveAuthoring(selection, 'issue', 'role');
+        if (!selected || (await directoryCase(selection, selected)).case.version !== caseVersion) return null;
+        return await roleSdk(selection, selected, 'role-options');
+      } catch { return null; }
+    },
     async inspectDirectory(selection, caseVersion) {
       try {
         const selected = await resolveDirectory(selection, 'issue');
@@ -365,6 +407,15 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
       return { rows: result.rows, nextCursor: result.next_cursor };
     },
     async prepare(selection, action) {
+      if (action.kind === 'role') {
+        const selected = await resolveAuthoring(selection, 'issue', 'role');
+        if (!selected) fail();
+        const {binding} = selected;
+        const value = await roleSdk(selection, selected, 'prepare-role', {requestId: action.requestId, draft: action.draft});
+        await preflightAuthoring(selection, selected, value, 'role');
+        return {...value, activationId: binding.activationId, subject: binding.subject,
+          expiresAt: binding.expiresAt, bindingDigest: selected.bindingDigest, canRetire: false};
+      }
       if (action.kind === 'directory') {
         const selected = await resolveDirectory(selection, 'issue');
         if (!selected) fail('case_planning_directory_not_admitted');
@@ -375,14 +426,7 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
             request_version: current.source_request_ref.canonical_version, policy_ref: current.policy_ref, previous_ref: null,
             content: action.content}};
         const value = await sdk(selection, selected, {mode: 'prepare-directory', command});
-        const recovery = await resolveDirectory(selection, 'recover');
-        if (!recovery || recovery.bindingDigest !== selected.bindingDigest
-          || Buffer.byteLength(planningRecoveryJson(value.commandJson, randomUUID())) > nativePlanningLimit) fail();
-        const original = await recoverOriginal(selection, recovery, value);
-        if (original.status === 'fenced' && original.commandDigest === value.commandDigest) {
-          fail(original.fence === 'retained_directory_identity' ? 'case_planning_directory_id_used' : 'case_planning_selection_changed');
-        }
-        if (original.status !== 'absent') fail('case_planning_result_unavailable');
+        await preflightAuthoring(selection, selected, value, 'directory');
         return {...value, activationId: binding.activationId, subject: binding.subject,
           expiresAt: binding.expiresAt, bindingDigest: selected.bindingDigest, canRetire: false};
       }

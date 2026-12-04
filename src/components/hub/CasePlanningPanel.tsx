@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type ComponentProps} from "react";
 import {CaseProcedurePlanning, type PlanningProcedure, type PlanningReview} from "@/vendor/zenith-ui/Cases/CaseProcedurePlanning";
 import type {CasesScope} from "@/vendor/zenith-ui/Cases/CasesTypes";
 import {caseViewScope} from "@/lib/cases/view-cache.mjs";
 import type {RetainedServiceRef} from "@/lib/cases/handling-graph.mjs";
 import {CasePlanningEvidencePanel, type SelectedCaseEvidence} from "./CasePlanningEvidencePanel";
 import {CaseRecipientDirectoryReview, type RecipientDirectoryDraft} from "@/vendor/zenith-ui/Cases/CaseRecipientDirectoryReview";
+import {CaseRoleEvidenceReview, type CaseRoleEvidenceOptions} from "@/vendor/zenith-ui/Cases/CaseRoleEvidenceReview";
 
 type Readiness = {state: "unavailable"; reason: string} | {
   state: "available"; procedure: PlanningProcedure; canVerify: boolean; canPrepareProposal: boolean; canListManifests: boolean;
@@ -22,10 +23,13 @@ type Manifest = {manifestRef: RetainedServiceRef; sourceRevision: number; review
 type ManifestPage = {rows: Manifest[]; nextCursor: string | null};
 type Status = {readiness: Readiness | null; review: ProcedureReview | null};
 type DirectoryStatus = {directoryAvailable: boolean; review: DirectoryReview | null};
+type RoleReview = NonNullable<ComponentProps<typeof CaseRoleEvidenceReview>["review"]>;
+type RoleStatus = {roleOptions: CaseRoleEvidenceOptions | null; review: RoleReview | null};
 type ReviewAction = "apply" | "decline" | "recover" | "retry" | "retire-absent" | "retire-current" | "retry-retirement";
 type DirectoryAction = "apply" | "decline" | "recover" | "retry";
 type Operation = "inspect" | "inspect-recovery" | "list-manifests" | "list-evidence" | "prepare-manifest" | "prepare-proposal"
-  | "prepare-directory" | "inspect-directory" | "inspect-directory-recovery" | `${DirectoryAction}-directory` | ReviewAction;
+  | "prepare-directory" | "inspect-directory" | "inspect-directory-recovery" | `${DirectoryAction}-directory` | ReviewAction
+  | "prepare-role" | "inspect-role" | "inspect-role-recovery" | `${DirectoryAction}-role`;
 const noEvidence: SelectedCaseEvidence = {directoryRef: null, roleRef: null};
 
 class PlanningFailure extends Error {
@@ -51,6 +55,7 @@ const errorMessage = (code: string) => ({
   case_planning_directory_not_admitted: "Recording a directory requires the owner’s Case directory write and result grants.",
   case_planning_invalid_directory: "Check the directory ID, recipient identities, and role membership.",
   case_planning_directory_id_used: "This Case already has a directory with that ID. Enter a different ID to create a directory.",
+  case_planning_role_schema_not_active: "Service has not activated this exact response schema. Choose an active definition or check the Service setup.",
   case_planning_original_absent: "The owner confirmed no result for the original command.",
   case_planning_original_still_admissible: "The owner could not confirm a newer Case version. Keep the original review available.",
   case_planning_retirement_oversized: "This review is too large to retire and recover through the selected Wallet profile.",
@@ -62,6 +67,7 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   const source = scope.sourceKey, scopeKey = caseViewScope(scope);
   const inspection = recoveryOnly ? "inspect-recovery" : "inspect";
   const directoryInspection = recoveryOnly ? "inspect-directory-recovery" : "inspect-directory";
+  const roleInspection = recoveryOnly ? "inspect-role-recovery" : "inspect-role";
   const active = useRef<AbortController | null>(null);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [review, setReview] = useState<ProcedureReview | null>(null);
@@ -74,6 +80,8 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [directoryAvailable, setDirectoryAvailable] = useState(false);
   const [directoryReview, setDirectoryReview] = useState<DirectoryReview | null>(null);
+  const [roleOptions, setRoleOptions] = useState<CaseRoleEvidenceOptions | null>(null);
+  const [roleReview, setRoleReview] = useState<RoleReview | null>(null);
   const [evidenceRevision, setEvidenceRevision] = useState(0);
 
   async function request<T>(operation: Operation, fields: object, signal: AbortSignal): Promise<T> {
@@ -98,6 +106,7 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
       setSelectedEvidence(noEvidence); setEvidenceBusy(false);
       setDirectoryAvailable(false);
       setDirectoryReview(null);
+      setRoleOptions(null); setRoleReview(null);
     }
     setError(failure instanceof Error ? failure.message : errorMessage(""));
   }
@@ -117,9 +126,11 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     active.current = life;
     void (async () => {
       try {
-        const [planning, directory] = await Promise.allSettled([
-          request<Status>(inspection, {}, life.signal), request<DirectoryStatus>(directoryInspection, {}, life.signal),
-        ]);
+        void request<RoleStatus>(roleInspection, {}, life.signal).then(value => {
+          if (!life.signal.aborted) {setRoleOptions(value.roleOptions); setRoleReview(value.review);}
+        }, () => {});
+        const [planning, directory] = await Promise.allSettled([request<Status>(inspection, {}, life.signal),
+          request<DirectoryStatus>(directoryInspection, {}, life.signal)]);
         if (life.signal.aborted) return;
         if (planning.status === "rejected") reportFailure(planning.reason);
         if (directory.status === "fulfilled") {
@@ -206,12 +217,30 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
     });
   }
 
+  function actRole(operation: DirectoryAction, reviewId: string) {
+    perform(async signal => {
+      try {
+        const value = await request<RoleReview>(`${operation}-role`, {reviewId}, signal);
+        if (!signal.aborted) {
+          setRoleReview(value);
+          if (value.state === "complete") setEvidenceRevision(value => value + 1);
+        }
+      } catch (failure) {
+        if (!signal.aborted && (operation === "apply" || operation === "retry") && !invalidatesSelection(failure)) {
+          const status = await request<RoleStatus>(roleInspection, {}, signal);
+          if (!signal.aborted) setRoleReview(status.review);
+        }
+        throw failure;
+      }
+    });
+  }
+
   const available = readiness?.state === "available" ? readiness : null;
   const canRetire = !recoveryOnly && (review?.kind === "manifest" ? available?.canRetireManifest : available?.canRetireProposal);
   const view = review ? {...review, ...(review.runtimeGraph ? {executableSteps: review.runtimeGraph.nodes.map(step => ({id: step.step_id, dependsOn: step.depends_on}))} : {}),
     ...(review.manifestRef ? {manifestLabel: `${review.manifestRef.canonical_id} · revision ${review.manifestRef.object_revision}`} : {}),
     ...(review.kind === "proposal" && review.artifactRef ? {resultHref: proposalHref(review.artifactRef)} : {})} : null;
-  if (recoveryOnly && !view && !directoryReview) return null;
+  if (recoveryOnly && !view && !directoryReview && !roleReview) return null;
   return <>{!recoveryOnly || view ? <CaseProcedurePlanning procedure={available?.procedure || null} busy={busy || evidenceBusy} error={error}
     message={readiness?.state === "unavailable" ? errorMessage(readiness.reason) : readiness ? "" : busy ? "Checking Case planning access…" : ""}
     manifests={manifests.map(row => ({key: id(row.manifestRef), label: `Recorded SOP revision ${row.sourceRevision} · ${row.manifestRef.canonical_id} · evidence revision ${row.manifestRef.object_revision}`}))}
@@ -227,6 +256,11 @@ export function CasePlanningPanel({scope, caseId, caseVersion, recoveryOnly, onR
         const next = await request<DirectoryReview>("prepare-directory", {content}, signal);
         if (!signal.aborted) setDirectoryReview(next);
       })} onReview={actDirectory}/>
+    <CaseRoleEvidenceReview options={recoveryOnly ? null : roleOptions} review={roleReview} canApply={!recoveryOnly && Boolean(roleOptions)}
+      disabled={busy || evidenceBusy} caseVersion={caseVersion} onPrepare={draft => perform(async signal => {
+        const next = await request<RoleReview>("prepare-role", {draft}, signal);
+        if (!signal.aborted) setRoleReview(next);
+      })} onReview={actRole}/>
     {!recoveryOnly && available ? <CasePlanningEvidencePanel key={JSON.stringify([scopeKey, caseId, caseVersion, evidenceRevision])}
       admitted={Boolean(available.canListEvidence)} disabled={busy} selected={selectedEvidence} onSelect={setSelectedEvidence}
       onDenial={(kind, failure) => {

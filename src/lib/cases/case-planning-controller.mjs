@@ -8,7 +8,9 @@ export const reviewedPlanning = Object.freeze({
   proposal: 'case.plan.generated-proposal.publish-reviewed',
 });
 export const reviewedDirectory = 'case.recipient-directory.publish-reviewed';
-const reviewedWrites = {...reviewedPlanning, directory: reviewedDirectory};
+export const reviewedRole = 'case.plan.role-evidence.publish-reviewed';
+const authoring = {directory: reviewedDirectory, role: reviewedRole};
+const reviewedWrites = {...reviewedPlanning, ...authoring};
 export const nativePlanningLimit = 65_536;
 export const planningRetire = 'case.plan.review.retire';
 export const planningDisposition = 'case.plan.review.disposition.get';
@@ -77,7 +79,7 @@ function commandAt(row, selection) {
     || !equal(command.expected_store, logicalStore(selection.scope))
     || !equal(command.resource, { kind: 'Case', id: selection.caseId })
     || !Number.isSafeInteger(command.expected_version) || command.expected_version < 1
-    || row.state === 'retired' && (row.kind === 'directory' ? !['retained_directory_identity', 'advanced_case_version'].includes(row.directoryFence)
+    || row.state === 'retired' && (Object.hasOwn(authoring, row.kind) ? !authoringFence(row.kind, row.authoringFence ?? row.directoryFence)
       : !Number.isSafeInteger(row.retiredAtCaseVersion) || row.retiredAtCaseVersion < command.expected_version
         || row.retiredAtCaseVersion === command.expected_version && !row.retirement)
     || command.payload?.expected_activation_id !== row.activationId
@@ -86,7 +88,7 @@ function commandAt(row, selection) {
   }
   if (retiring(row.state) && !row.retirement) fail('case_planning_review_changed');
   if (row.retirement) {
-    if (row.kind === 'directory') fail('case_planning_review_changed');
+    if (Object.hasOwn(authoring, row.kind)) fail('case_planning_review_changed');
     const { requestId, commandDigest, attempt } = row.retirement;
     if (!uuid(requestId) || requestId === command.request_id || !Number.isSafeInteger(attempt) || attempt < 1
       || !retirementFits(row.commandJson, requestId)
@@ -95,6 +97,10 @@ function commandAt(row, selection) {
     }
   }
   return command;
+}
+
+function authoringFence(kind, reason) {
+  return reason === 'advanced_case_version' || kind === 'directory' && reason === 'retained_directory_identity';
 }
 
 function references(command, kind) {
@@ -136,7 +142,7 @@ function qualifyReceipt(result, row, command) {
     || result.case?.service_request_id !== requestRef?.canonical_id || result.source_request?.id !== requestRef?.canonical_id
     || result.source_request?.version !== command.payload.request_version || !equal(result.case_ref, caseRef)
     || !equal(result.source_request_ref, requestRef) || !digest(artifact?.sha256)
-    || artifact.schema_id !== ({manifest: manifestSchema, proposal: handlingSchema,
+    || artifact.schema_id !== ({manifest: manifestSchema, proposal: handlingSchema, role: manifestSchema,
       directory: 'urn:service-management:recipient-directory:v1'})[row.kind]
     || artifact.store_id !== command.expected_store.store_id || artifact.dataset_epoch !== command.expected_store.dataset_epoch
     || ['release', 'replacement_intent', 'plan_ref', 'review_ref', 'decision_ref', 'supersession_ref']
@@ -151,7 +157,14 @@ function project(row, selection) {
   const command = commandAt(row, selection), { reviewId, kind, state, expiresAt } = row;
   if (kind === 'directory') return { reviewId, kind, state, expiresAt, content: command.payload.content,
     caseVersion: command.expected_version, ...(state === 'complete' ? { artifactRef: row.receipt.artifactRef } : {}),
-    ...(state === 'retired' ? { directoryFence: row.directoryFence } : {}) };
+    ...(state === 'retired' ? { directoryFence: row.authoringFence ?? row.directoryFence } : {}) };
+  if (kind === 'role') {
+    const {role, step_id, adapter_id, outputs, response_schema} = command.payload.body;
+    const origin = command.payload.procedure_origin;
+    return {reviewId, kind, state, expiresAt, role: {role, step_id, adapter_id}, outputs, responseSchema: response_schema,
+      procedureId: origin.procedure_id, sourceRevision: Number(origin.source_ref.revisionId.split(':v').at(-1)),
+      caseVersion: command.expected_version, ...(state === 'complete' ? {artifactRef: row.receipt.artifactRef} : {})};
+  }
   const { procedure_id, source_ref, pin } = command.payload.procedure_origin;
   const result = { reviewId, kind, state, expiresAt, original: { requestId: command.request_id, commandDigest: row.commandDigest,
     caseVersion: command.expected_version }, procedure: { procedureId: procedure_id, sourceRef: source_ref, pin }, ...references(command, kind) };
@@ -169,8 +182,8 @@ function project(row, selection) {
 }
 
 export function createCasePlanningController({ repo, readScope, port, clock = Date.now, nextId = randomUUID }) {
-  function keyFor(selection, directory = false) {
-    return (directory ? 'cases:recipient-directory:' : 'cases:planning:')
+  function keyFor(selection, lane) {
+    return ({directory: 'cases:recipient-directory:', role: 'cases:procedure-role:'}[lane] ?? 'cases:planning:')
       + hash(stableJSON([caseViewScope(selection.scope), selection.caseId]));
   }
 
@@ -224,20 +237,20 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
     });
   }
 
-  async function recordDirectoryFence(key, saved, response) {
-    if (saved.kind !== 'directory' || response.commandDigest !== saved.commandDigest
-      || !['retained_directory_identity', 'advanced_case_version'].includes(response.fence)) fail('case_planning_result_unavailable');
+  async function recordAuthoringFence(key, saved, response) {
+    if (!Object.hasOwn(authoring, saved.kind) || response.commandDigest !== saved.commandDigest
+      || !authoringFence(saved.kind, response.fence)) fail('case_planning_result_unavailable');
     return repo.update((read, journal) => {
       const row = getRow(read, key, saved.selection, saved.reviewId);
       if (!originalPending(row.state) || row.commandDigest !== saved.commandDigest) return project(row, saved.selection);
-      const next = {...row, state: 'retired', directoryFence: response.fence};
+      const next = {...row, state: 'retired', authoringFence: response.fence};
       journal.document(key + ':' + row.reviewId, 'application', next);
       return project(next, saved.selection);
     });
   }
 
   async function prepare(selection, action, key) {
-    const kind = {'prepare-manifest': 'manifest', 'prepare-proposal': 'proposal', 'prepare-directory': 'directory'}[action.operation];
+    const kind = {'prepare-manifest': 'manifest', 'prepare-proposal': 'proposal', 'prepare-directory': 'directory', 'prepare-role': 'role'}[action.operation];
     const manifestRef = action.manifestRef ?? null;
     if (kind === 'proposal' && (!manifestRef || typeof manifestRef !== 'object' || Array.isArray(manifestRef))) {
       fail('invalid_case_planning', 400);
@@ -250,21 +263,30 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       const command = commandAt(previous, selection);
       if (command.expected_version !== action.caseVersion) fail('case_planning_selection_changed');
       if (kind === 'directory' && !equal(command.payload.content, action.content)) fail('case_planning_review_pending');
+      if (kind === 'role') {
+        const {role, step_id, adapter_id, response_schema, outputs} = command.payload.body;
+        const [output] = Object.entries(outputs);
+        if (!digest(previous.roleOptionsRef) || Object.keys(outputs).length !== 1
+          || !equal(action.draft, {optionsRef: previous.roleOptionsRef, selection: {role, step_id, adapter_id},
+          schema: response_schema, outputName: output[0], bindingName: output[1]})) fail('case_planning_review_pending');
+      }
       compareAuthoredEvidence(command, action.evidenceSelection);
       await port.admit(selection, previous, 'prepare');
       return project(previous, selection);
     }
     const requestId = nextId();
     const sealed = await port.prepare(selection, { kind, requestId, manifestRef,
-      ...(kind === 'directory' ? { content: action.content } : {}) });
+      ...(kind === 'directory' ? {content: action.content} : {}), ...(kind === 'role' ? {draft: action.draft} : {}) });
     const row = { schema, selection, kind, manifestRef, reviewId: nextId(), state: 'prepared', attempt: 0,
       commandJson: sealed.commandJson, commandDigest: sealed.commandDigest, activationId: sealed.activationId,
       subject: sealed.subject, bindingDigest: sealed.bindingDigest, expiresAt: Math.min(sealed.expiresAt, clock() + 300_000),
+      ...(kind === 'role' ? {roleOptionsRef: sealed.optionsRef} : {}),
       runtimeGraph: runtimeGraph(sealed.runtimeGraph) };
     const command = commandAt(row, selection);
     if (command.expected_version !== action.caseVersion) fail('case_planning_selection_changed');
     compareAuthoredEvidence(command, action.evidenceSelection);
     if (command.request_id !== requestId || !Number.isSafeInteger(row.expiresAt) || row.expiresAt <= clock()
+      || kind === 'role' && (!digest(row.roleOptionsRef) || row.roleOptionsRef !== action.draft?.optionsRef)
       || kind === 'proposal' && !equal(command.payload.content?.runtime?.manifest_ref, manifestRef)) {
       fail('case_planning_review_changed');
     }
@@ -339,7 +361,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
   async function write(selection, action, key) {
     const saved = getRow(await repo.read(), key, selection, action.reviewId);
     if (action.operation === 'retire-current' || action.operation === 'retry-retirement') {
-      if (saved.kind === 'directory') fail('invalid_case_planning', 400);
+      if (Object.hasOwn(authoring, saved.kind)) fail('invalid_case_planning', 400);
       return retire(selection, action, key, saved);
     }
     if (action.operation === 'decline') {
@@ -386,7 +408,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       if (retiring(saved.state)) return resolveRetirement(key, saved, await port.recoverRetirement(selection, saved));
       const response = await port.recover(selection, saved);
       if (response.status === 'absent') return markUncertain(key, saved, 'absent');
-      if (response.status === 'fenced') return recordDirectoryFence(key, saved, response);
+      if (response.status === 'fenced') return recordAuthoringFence(key, saved, response);
       if (response.status !== 'committed' || response.commandDigest !== saved.commandDigest) fail('case_planning_result_unavailable');
       return record(key, saved, response.result);
     }
@@ -420,24 +442,27 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       'prepare-manifest': [], 'prepare-proposal': ['manifestRef'], 'prepare-directory': ['content'],
       'inspect-directory': [], 'inspect-directory-recovery': [], 'apply-directory': ['reviewId'], 'decline-directory': ['reviewId'],
       'recover-directory': ['reviewId'], 'retry-directory': ['reviewId'],
+      'inspect-role': [], 'inspect-role-recovery': [], 'prepare-role': ['draft'], 'apply-role': ['reviewId'],
+      'decline-role': ['reviewId'], 'recover-role': ['reviewId'], 'retry-role': ['reviewId'],
       apply: ['reviewId'], decline: ['reviewId'], recover: ['reviewId'], retry: ['reviewId'], 'retire-absent': ['reviewId'],
       'retire-current': ['reviewId'], 'retry-retirement': ['reviewId'] };
     const optional = op === 'prepare-proposal' && Object.hasOwn(action, 'evidenceSelection') ? ['evidenceSelection'] : [];
     if (!Object.hasOwn(fields, op) || !closed(action, ['operation', 'source', 'scope', 'caseId', 'caseVersion', ...fields[op], ...optional])
       || fields[op].includes('reviewId') && !uuid(action.reviewId)) fail('invalid_case_planning', 400);
-    const directory = ['inspect-directory', 'inspect-directory-recovery', 'prepare-directory', 'apply-directory', 'decline-directory',
-      'recover-directory', 'retry-directory'].includes(op);
-    const selection = await select(action), key = keyFor(selection, directory);
-    if (op === 'inspect-directory' || op === 'inspect-directory-recovery') {
+    const lane = /-(role|directory)(?:-recovery)?$/.exec(op)?.[1];
+    const selection = await select(action), key = keyFor(selection, lane);
+    if (lane && op.startsWith('inspect-')) {
       const read = await repo.read(), current = document(read, key);
       const review = current ? getRow(read, key, selection, current.reviewId) : null;
-      const active = op === 'inspect-directory' && await port.inspectDirectory(selection, action.caseVersion);
-      if (review && (op === 'inspect-directory' || originalPending(review.state) || review.state === 'complete')) {
+      const recoveryOnly = op.endsWith('-recovery');
+      const capabilities = lane === 'directory' ? {directoryAvailable: !recoveryOnly && await port.inspectDirectory(selection, action.caseVersion)}
+        : {roleOptions: recoveryOnly ? null : await port.inspectRole(selection, action.caseVersion)};
+      if (review && (!recoveryOnly || originalPending(review.state) || ['complete', 'retired'].includes(review.state))) {
         try { await port.admit(selection, review, 'view'); }
-        catch { return {directoryAvailable: active, review: null}; }
-        return {directoryAvailable: active, review: project(review, selection)};
+        catch { return {...capabilities, review: null}; }
+        return {...capabilities, review: project(review, selection)};
       }
-      return {directoryAvailable: active, review: null};
+      return {...capabilities, review: null};
     }
     if (op === 'inspect' || op === 'inspect-recovery') {
       const recoveryOnly = op === 'inspect-recovery';
@@ -462,7 +487,7 @@ export function createCasePlanningController({ repo, readScope, port, clock = Da
       if (!['recipient-directory', 'role-binding'].includes(action.kind)) fail('invalid_case_planning', 400);
       return port.listEvidence(selection, action.kind, action.cursor, action.caseVersion);
     }
-    if (op === 'prepare-manifest' || op === 'prepare-proposal' || op === 'prepare-directory') return prepare(selection, action, key);
-    return write(selection, directory ? {...action, operation: op.slice(0, -'-directory'.length)} : action, key);
+    if (op.startsWith('prepare-')) return prepare(selection, action, key);
+    return write(selection, lane ? {...action, operation: op.slice(0, -(lane.length + 1))} : action, key);
   };
 }

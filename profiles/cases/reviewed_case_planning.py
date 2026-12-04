@@ -18,8 +18,9 @@ MANIFEST_LIST = "case.plan.manifest.list"
 EVIDENCE_LIST = "case.plan.evidence.list"
 RECOVER = "command.result.get"
 DIRECTORY = "case.recipient-directory.publish-reviewed"
+PUBLISH_ROLE = "case.plan.role-evidence.publish-reviewed"
 ABSENT_RESULT = "case_planning_original_absent"
-WRITES = {MANIFEST, PROPOSAL, DIRECTORY}
+WRITES = {MANIFEST, PROPOSAL, DIRECTORY, PUBLISH_ROLE}
 
 
 class PlanningPipeError(Exception):
@@ -103,12 +104,21 @@ def service_dispatch(value):
     except ServiceError as error:
         if error.code == ABSENT_RESULT:
             original = body["payload"]["command"]
-            if original["operation"] == DIRECTORY and error.details:
+            if original["operation"] in (DIRECTORY, PUBLISH_ROLE) and error.details:
                 from service_management.guarded_contracts import GuardedCommand
 
-                exact(error.details, "fence", "original_command_digest")
                 digest = GuardedCommand.parse(canonical(original).encode()).digest
-                require(error.details["fence"] in {"retained_directory_identity", "advanced_case_version"}
+                if original["operation"] == PUBLISH_ROLE and "role_response_schema" in error.details:
+                    exact(error.details, "role_response_schema", "original_command_digest")
+                    state = error.details["role_response_schema"]
+                    require(state in {"active", "unavailable"} and error.details["original_command_digest"] == digest,
+                            "case_planning_result_unavailable")
+                    return {"status": "absent", "roleResponseSchema": state, "commandDigest": digest}
+                exact(error.details, "fence", "original_command_digest")
+                fences = {"advanced_case_version"}
+                if original["operation"] == DIRECTORY:
+                    fences.add("retained_directory_identity")
+                require(error.details["fence"] in fences
                         and error.details["original_command_digest"] == digest, "case_planning_result_unavailable")
                 return {"status": "fenced", "fence": error.details["fence"], "commandDigest": digest}
             return {"status": "absent"}
@@ -134,6 +144,82 @@ def prepare_directory(value):
     except (TypeError, ValueError):
         raise PlanningPipeError("case_planning_invalid_directory") from None
     return {"commandJson": raw.decode(), "commandDigest": prepared.digest}
+
+
+def role_authoring(value):
+    from types import SimpleNamespace
+
+    from service_management import reviewed_planning
+    from service_management.contracts import canonical, load_json
+    from service_management.guarded_contracts import GuardedCommand, ref_shape
+    from service_management.owner_procedure_reader import load_procedure_origin_reader
+    from service_management.owner_reviewed_planning import ROLE_SOURCE_CANDIDATES_SCHEMA, load_reviewed_planning_reader
+    from service_management.procedure_origin import validate_origin
+    from service_management.response_schema_setup import load_selected_response_registry
+    from service_management.runtime_port import content_digest
+    from service_management.semantic_profile import SOURCE_SCHEMA, SemanticProfile
+
+    drafting = value["mode"] == "prepare-role"
+    fields = ("mode", "endpoint", "serviceStore", "subject", "caseId", "preparation")
+    exact(value, *fields, *(("requestId", "draft") if drafting else ()))
+    config = exact(load_json(pinned(value["preparation"]), maximum=262144), "schema", "case_ref", "procedure_origin",
+                   "runtime_endpoint", "service_reader", "publication_reader", "planning_reader", "proposal")
+    require(config["schema"] == "zenith.hub-reviewed-case-plan-preparation.v1")
+    case_ref, origin = ref_shape(config["case_ref"]), config["procedure_origin"]
+    validate_origin(origin)
+    store, subject, case_id = value["serviceStore"], value["subject"], value["caseId"]
+    expected = {key: store[key] for key in ("store_id", "dataset_epoch")}
+    require(case_ref["canonical_id"] == case_id and all(case_ref[key] == expected[key] for key in expected))
+    read, _, _ = service_case_read_port(value["endpoint"], store, subject, case_id, config["service_reader"])
+    current = read("case.handling.inspect", {})
+    require(current["case_ref"] == case_ref and current["case"]["state"] == "open"
+            and current["case"]["current_plan_revision_id"] is None and current["lane"] == "guarded_v2",
+            "case_planning_selection_changed")
+    p, r = (exact(config[key], "path", "sha256") for key in ("publication_reader", "planning_reader"))
+    publication = load_procedure_origin_reader(p["path"], p["sha256"])
+    planning = load_reviewed_planning_reader(r["path"], r["sha256"], expected_service=store,
+        expected_runtime=origin["runtime_store"], endpoint=config["runtime_endpoint"], publication_reader=publication)
+    candidates = planning.role_source_candidates(origin, subject=subject, case_ref=case_ref)
+    require(candidates["schema"] == ROLE_SOURCE_CANDIDATES_SCHEMA and candidates["service_store"] == store
+            and candidates["subject"] == subject and candidates["case_ref"] == case_ref
+            and candidates["procedure_origin"] == origin)
+    profile = SemanticProfile()
+    builtin = {"id": SOURCE_SCHEMA, "sha256": profile.schema_hashes[SOURCE_SCHEMA]}
+    output_kinds = profile.schemas[SOURCE_SCHEMA]["properties"]["kind"]["enum"]
+    schemas = [{**builtin, "label": "Service evidence"}]
+    registry_root = (config["proposal"] or {}).get("response_schema_registry_root")
+    if registry_root is not None:
+        registry = load_selected_response_registry(registry_root, SimpleNamespace(**store))
+        if registry is not None:
+            schemas.extend({**pin, "label": pin["id"] + " (verify on review)"} for pin in registry.active_pins())
+    options_ref = content_digest({"store": store, "case_ref": case_ref, "request_ref": current["source_request_ref"],
+        "policy_ref": current["policy_ref"], "origin": origin, "generation": candidates["runtime_selection_sha256"],
+        "candidates": candidates["candidates"], "complete": candidates["complete"], "schemas": schemas,
+        "output_kinds": output_kinds})
+    revision = int(origin["source_ref"]["revisionId"].rsplit(":v", 1)[1])
+    if not drafting:
+        return {"procedureId": origin["procedure_id"], "sourceRevision": revision, "optionsRef": options_ref,
+                "rows": candidates["candidates"], "complete": candidates["complete"], "schemas": schemas,
+                "outputKinds": output_kinds}
+    draft = exact(value["draft"], "optionsRef", "selection", "schema", "outputName", "bindingName")
+    selection = exact(draft["selection"], "role", "step_id", "adapter_id")
+    pin = exact(draft["schema"], "id", "sha256")
+    require(draft["optionsRef"] == options_ref and selection in candidates["candidates"] and draft["bindingName"] in output_kinds
+            and any(pin == {k: row[k] for k in pin} for row in schemas),
+            "case_planning_selection_changed")
+    body = {"schema": reviewed_planning.ROLE_BINDING, **selection,
+            **{key: origin[key] for key in reviewed_planning.ROLE_ORIGIN_FIELDS}, "inputs": {},
+            "outputs": {draft["outputName"]: draft["bindingName"]}, "response_schema": pin}
+    command = {"schema": "service.command.v2", "request_id": value["requestId"], "operation": PUBLISH_ROLE,
+               "expected_store": expected, "resource": {"kind": "Case", "id": case_id},
+               "expected_version": current["case"]["version"], "payload": {
+                   "expected_activation_id": store["activation_id"], "case_ref": case_ref,
+                   "request_ref": current["source_request_ref"], "request_version": current["source_request"]["version"],
+                   "policy_ref": current["policy_ref"], "procedure_origin": origin,
+                   "eligibility_generation_sha256": candidates["runtime_selection_sha256"], "body": body}}
+    raw = canonical(command).encode()
+    original = GuardedCommand.parse(raw)
+    return {"commandJson": raw.decode(), "commandDigest": original.digest, "optionsRef": options_ref}
 
 
 def pinned(descriptor, maximum=262144):
@@ -409,6 +495,8 @@ if __name__ == "__main__":
             result = prepare(value)
         elif mode == "prepare-directory":
             result = prepare_directory(value)
+        elif mode in ("role-options", "prepare-role"):
+            result = role_authoring(value)
         elif mode == "current-case":
             result = current_case(value)
         else:

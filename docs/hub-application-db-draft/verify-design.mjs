@@ -181,6 +181,10 @@ async function publicationPins(name,before){
  assert.equal(caseDirectory.schema,'zenith.hub-case-recipient-directory-input-updates.v1');
  assert.equal(caseDirectory.previousLedgerSha256,digest(await fs.readFile(path.join(root,'case-planning-evidence-inputs.json'))));
  await applyUpdates(caseDirectory.shared);
+ const caseRole=await read('case-reviewed-role-inputs.json');
+ assert.equal(caseRole.schema,'zenith.hub-case-reviewed-role-input-updates.v1');
+ assert.equal(caseRole.previousLedgerSha256,digest(await fs.readFile(path.join(root,'case-recipient-directory-inputs.json'))));
+ await applyUpdates(caseRole.shared);
  for(const [file,sha] of qualified)assert.equal(digest(await fs.readFile(file)),sha,file);
  return qualified;
 
