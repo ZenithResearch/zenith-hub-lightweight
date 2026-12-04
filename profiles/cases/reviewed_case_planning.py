@@ -194,6 +194,8 @@ def current_case(value):
 
 def _proposal_bits(config, origin, *, read, service_client, service_evidence, planning, eligibility, version,
                    store, subject, case_ref, request_ref, policy_ref, request_id, manifest_ref):
+    from types import SimpleNamespace
+
     from process_runtime.procedure_composition import _reviewed_case_publication
     from process_runtime_client.procedure import ProcedureClient
     from service_management.contracts import load_json
@@ -201,7 +203,19 @@ def _proposal_bits(config, origin, *, read, service_client, service_evidence, pl
     from service_management.semantic_profile import SOURCE_SCHEMA
 
     require(config is not None, "case_planning_authored_source_required")
-    exact(config, "authored_template_ref", "runtime_reader", "runtime_publication", "manifest_bytes", "frank_assembler_files")
+    fields = ("authored_template_ref", "runtime_reader", "runtime_publication", "manifest_bytes", "frank_assembler_files")
+    registry_options = {}
+    if "response_schema_registry_root" in config:
+        exact(config, *fields, "response_schema_registry_root")
+        from service_management.response_schema_setup import load_selected_response_registry
+
+        def registry():
+            return load_selected_response_registry(config["response_schema_registry_root"], SimpleNamespace(**store))
+
+        response_registry = registry()
+        registry_options["matrix_responses"] = response_registry
+    else:
+        exact(config, *fields)
     ref = ref_shape(config["authored_template_ref"])
     template = read("case.object.read", {"ref": ref})
     require(template["object_ref"] == ref and template["document"]["recordSchema"] == SOURCE_SCHEMA
@@ -245,6 +259,15 @@ def _proposal_bits(config, origin, *, read, service_client, service_evidence, pl
     qualified = selected.frank.qualify_procedure_files(source, origin["source_ref"], read_file)
     verifier = selected.frank.ProcedureManifestVerifier(reviewed_manifest_sha256=selected.manifest_sha256,
                                                       source_files=qualified, adapters=selected.adapters)
+    roles = []
+    select_roles = getattr(planning, "role_selections", None)
+    if callable(select_roles):
+        role_scope = {"subject": subject, "case_ref": case_ref}
+        admitted = select_roles(origin, **role_scope)
+        if admitted:
+            nodes = {node["id"]: node for node in handling["handling_graph"]["nodes"]}
+            roles = [row for row in admitted if row["node_id"] in nodes
+                     and row["binding_ref"] in nodes[row["node_id"]]["content_refs"]]
     intent = assembler.assemble_reviewed_case_proposal(
         request_id=request_id, policy_ref=policy_ref,
         eligibility_generation_sha256=eligibility["eligibility_generation_sha256"],
@@ -255,7 +278,22 @@ def _proposal_bits(config, origin, *, read, service_client, service_evidence, pl
         publication_ref=origin["publication_ref"], pin=origin["pin"], service_store=store,
         case_ref=case_ref, request_ref=request_ref, service_manifest_ref=manifest_ref,
         handling=handling, runtime_inputs=body["runtime_inputs"], runtime_support=body["runtime_support"],
+        reviewed_role_bindings=roles, **registry_options,
     )
+    if registry_options:
+        require(getattr(registry(), "generation_sha256", None) == getattr(response_registry, "generation_sha256", None),
+                "case_planning_selection_changed")
+    if roles:
+        supported = {(item["node_id"], item["step_id"]) for item in body["runtime_support"]}
+        for row, value in zip(roles, intent.origin()["role_observations"], strict=True):
+            responsibility = nodes[row["node_id"]]["responsibility"]
+            observation = value["admission"]
+            role, step = observation["role"], observation["step_id"]
+            adapter = selected.adapters.get(observation["adapter_id"])
+            require(adapter is not None and role in adapter.roles and (row["node_id"], step) in supported
+                    and type(responsibility) is dict and responsibility.get("role_id") == role
+                    and any(instruction["role"] == role and step in instruction["step_ids"]
+                            for instruction in source["instruction_refs"]))
     return intent.command_bytes, intent.command_digest
 
 

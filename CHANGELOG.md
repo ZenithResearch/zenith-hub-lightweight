@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Review and select Service response schemas from Settings — operators can rotate an instance definition without manually preparing registry pins.
+- Use exact admitted Case role evidence and the owner-selected response registry in proposal review — preserve authored role and schema pins before saving an inert proposal.
+
 ### Fixed
 - Resolve uncertain Case planning retirement after the Case advances — the exact owner can confirm both stale commands are absent or return the disposition it already recorded.
 

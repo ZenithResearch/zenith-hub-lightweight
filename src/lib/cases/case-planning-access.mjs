@@ -129,7 +129,8 @@ export function createCasePlanningAccess({ root, resolveSdk, checkScope, readHan
     await checkWitness(witness);
     try {
       const result = await run(sdk.python, ['-I', bridge], {
-        cwd: directory, env: {}, input: JSON.stringify(body), timeout: 25000,
+        cwd: directory, env: {}, input: JSON.stringify(body),
+        timeout: body.mode === 'prepare' && body.kind === 'proposal' ? 45000 : 25000,
         maxInput: 6_000_000, maxBuffer: 2_100_000,
       });
       const value = JSON.parse(result.stdout);
