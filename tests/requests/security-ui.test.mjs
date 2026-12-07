@@ -91,7 +91,9 @@ test('all JSON keys and nested values render as submitted content without a rece
 
 const {HubUserManual}=await import('../../src/vendor/zenith-ui/Help/HubUserManual.tsx');
 test('manual is available from the sidebar and explains installation, saved state and real execution limits',()=>{
- const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/help',onNavigate(){},children:'Page'}));assert.match(nav,/aria-label="User manual"/);assert.match(nav,/href="\/help"/);
+ const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/help',onNavigate(){},children:'Page'}));
+ const help=[...nav.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(match=>match[0]).find(link=>/href="\/help"/.test(link));
+ assert.ok(help,'the manual must remain reachable from the sidebar');assert.match(help,/aria-current="page"/);assert.match(help,/<span>Help<\/span>/);assert.doesNotMatch(help,/aria-hidden="true"[^>]*>Help|aria-label="(?!Help")/);
  const html=renderToStaticMarkup(React.createElement(HubUserManual));for(const text of ['Search the manual','Installed software','Saved instances','Frank','not a complete production','separate example data','Regenerate sign-in'])assert.ok(html.includes(text),text);assert.doesNotMatch(html,/type="password"/);
 });
 
@@ -103,7 +105,10 @@ test('configuration inspector preserves exact identities and exposes a display t
  for(const text of ['Apps &amp; services','Use this Hub to','Execute work','Instance or software copy','Team Runtime','Another Runtime','runtime-one','runtime-two','Not ready','No specific admission reason'])assert.ok(html.includes(text),text);
  assert.equal(calls,0);assert.doesNotMatch(html,/Request receipt is ready|admission closed|>Register worker<|>Enable execution</);
  const frank=renderToStaticMarkup(React.createElement(ConfigurationOverview,{apps,selectedKey:'copy:f',onSelect(){},onRefresh(){}}));assert.match(frank,/does not imply a configured instance/);assert.doesNotMatch(frank,/>Review worker binding<|>Check worker<|>Set up Frank</);
- const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/settings',onNavigate(){},children:'page'}));assert.doesNotMatch(nav,/href="\/hub"|>Work</);assert.match(nav,/Configuration &amp; settings/);assert.match(nav,/Monitoring history/);
+ const nav=renderToStaticMarkup(React.createElement(HubSidebar,{path:'/settings',onNavigate(){},children:'page'}));
+ const links=[...nav.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(match=>match[0]);
+ for(const [href,label] of [['/hub','Dashboard'],['/settings','Settings'],['/settings','Apps &amp; services'],['/settings/history','Monitoring history']])assert.ok(links.some(link=>link.includes('href="'+href+'"')&&link.includes('<span>'+label+'</span>')),label+' must link to '+href);
+ assert.equal((nav.match(/aria-current="page"/g)||[]).length,1);assert.match(links.find(link=>link.includes('<span>Apps &amp; services</span>')),/aria-current="page"/);assert.doesNotMatch(nav,/>Work</);
 });
 
 test('the actual configuration page exposes the exact Matrix configuration entry point without dispatching during render',async()=>{

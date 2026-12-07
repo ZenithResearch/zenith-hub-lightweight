@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Check the staged Dashboard, Settings and Help destinations in Requests UI regressions — retain accessible manual navigation and execution-safety coverage without enforcing retired sidebar labels.
+
 ### Changed
 - Consolidate the outstanding Hub branch histories on a staging branch — retain the newer reviewed source, historical proposals and optional Queue credential fix while preserving deployment authority and data.
 
