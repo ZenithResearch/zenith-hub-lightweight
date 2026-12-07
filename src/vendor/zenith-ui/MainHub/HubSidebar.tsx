@@ -28,7 +28,7 @@ function Icon({kind}:{kind:string}){
  project:<><path d="M3 5h18v15H3zM8 5v15M13 9h5M13 13h5M13 17h3"/></>,
  knowledge:<><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></>,
  people:<><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 14a4 4 0 0 1 5 4v3"/></>,
- settings:<><circle cx="12" cy="12" r="4"/><path d="m10 2-1 3-3 1-3 3 2 3-1 3 3 3 3-1 3 2 3-2 3-1 1-4-2-2V9l-3-3-3-1-1-3z"/></>,
+ settings:<><path d="M19.65 9.66L21.82 10.09L21.82 13.91L19.65 14.34L19.06 15.76L20.29 17.59L17.59 20.29L15.76 19.06L14.34 19.65L13.91 21.82L10.09 21.82L9.66 19.65L8.24 19.06L6.41 20.29L3.71 17.59L4.94 15.76L4.35 14.34L2.18 13.91L2.18 10.09L4.35 9.66L4.94 8.24L3.71 6.41L6.41 3.71L8.24 4.94L9.66 4.35L10.09 2.18L13.91 2.18L14.34 4.35L15.76 4.94L17.59 3.71L20.29 6.41L19.06 8.24Z"/><circle cx="12" cy="12" r="3"/></>,
  help:<><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3v1"/></>
  };
  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[kind]}</svg>;
@@ -50,7 +50,7 @@ export function HubSidebar({path,children,onNavigate}:{path:string;children:Reac
    else if(!event.shiftKey&&document.activeElement===items.at(-1)){event.preventDefault();items[0]?.focus();}
   }
  }
- const entry=(d:{href:string;label:string;icon?:string})=><HubNavigationLink key={d.href} href={d.href} onNavigate={navigate} aria-current={hubRouteActive(path,d.href)?'page':undefined}>{d.icon&&<Icon kind={d.icon}/>}<span>{d.label}</span></HubNavigationLink>;
+ const entry=(d:{href:string;label:string;icon?:string;current?:boolean})=><HubNavigationLink key={d.href} href={d.href} onNavigate={navigate} aria-current={d.current!==false&&hubRouteActive(path,d.href)?'page':undefined}>{d.icon&&<Icon kind={d.icon}/>}<span>{d.label}</span></HubNavigationLink>;
  return <div className={'zn-hub-shell'+(mobileOpen?' is-menu-open':'')}>
   <a className="zn-hub-shell__skip" href="#hub-page-content">Skip navigation</a>
   <div className="zn-hub-mobile-bar"><HubNavigationLink href="/hub" onNavigate={navigate} aria-label="Zenith Dashboard">Zenith</HubNavigationLink><button ref={menu} type="button" aria-expanded={mobileOpen} aria-controls={sidebarId} onClick={()=>mobileOpen?close():setMobileOpen(true)}>Menu <span aria-hidden="true">☰</span></button></div>
@@ -62,7 +62,7 @@ export function HubSidebar({path,children,onNavigate}:{path:string;children:Reac
     <div className="zn-hub-sidebar__operations"><button className="zn-hub-sidebar__toggle" aria-expanded={operationsOpen} aria-controls={operationId} data-active={hubOperations.some(d=>hubRouteActive(path,d.href))||undefined} onClick={()=>setOperationsOpen(v=>!v)}><Icon kind="case"/><span>Operations</span><span className="zn-hub-sidebar__chevron" aria-hidden="true">{operationsOpen?'⌄':'›'}</span></button><div id={operationId} className="zn-hub-sidebar__sections" hidden={!operationsOpen}>{hubOperations.map(entry)}</div></div>
     {hubDestinations.slice(1).map(entry)}
    </nav>
-   <nav aria-label="Hub settings" className="zn-hub-sidebar__bottom"><div data-active={path.startsWith('/settings')||undefined}>{entry({href:'/settings',label:'Settings',icon:'settings'})}{path.startsWith('/settings')&&<div className="zn-hub-sidebar__sections">{sections.map(entry)}</div>}</div>{entry({href:'/help',label:'Help',icon:'help'})}<HubNavigationLink className="zn-hub-sidebar__welcome" href="/" onNavigate={navigate}>Welcome</HubNavigationLink></nav>
+   <nav aria-label="Hub settings" className="zn-hub-sidebar__bottom"><div data-active={path.startsWith('/settings')||undefined}>{entry({href:'/settings',label:'Settings',icon:'settings',current:false})}{path.startsWith('/settings')&&<div className="zn-hub-sidebar__sections">{sections.map(entry)}</div>}</div>{entry({href:'/help',label:'Help',icon:'help'})}<HubNavigationLink className="zn-hub-sidebar__welcome" href="/" onNavigate={navigate}>Welcome</HubNavigationLink></nav>
   </aside>
   <div id="hub-page-content" tabIndex={-1} className="zn-hub-shell__content" inert={mobileOpen||undefined}>{children}</div>
  </div>;

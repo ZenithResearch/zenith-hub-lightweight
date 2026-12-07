@@ -44,7 +44,7 @@ export function ConfigurationOverview({
   <div className="zn-configuration__frame">
    <div className="zn-configuration__breadcrumb">Settings / Apps &amp; services
     <button type="button" aria-label="Refresh apps and services" title="Refresh apps and services"
-     disabled={refreshing||Boolean(flowContent)} aria-busy={refreshing} onClick={onRefresh}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg></button>
+     disabled={refreshing||Boolean(flowContent)} aria-busy={refreshing} onClick={onRefresh}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg></button>
    </div>
    <header className="zn-configuration__head">
     <div><h1>Apps &amp; services</h1><p>One app list. Separate checks. Clear next actions.</p></div>

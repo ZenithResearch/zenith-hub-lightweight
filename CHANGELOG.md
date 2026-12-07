@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Use centered Settings/refresh icons and stack narrow configuration panels beside the sidebar — keep app setup readable at medium widths without changing saved setup or actions.
+
 ### Added
 - Open a Dashboard with recent Requests and an admitted page of open Cases — separate unavailable reads from empty work without changing service authority.
 - Use one shared sidebar with Operations, company destinations and bottom Settings — preserve mobile navigation, direct Case/SOP links and the persistent messaging widgets.

@@ -641,18 +641,7 @@
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
     "commit": "7c54fc2118d3e4c2405d743815178e1bbd4937cf",
-    "files": [
-      {
-        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx",
-        "upstream_path": "src/YourHub/ConfigurationOverview.tsx",
-        "sha256": "471b64a1c0a27320371e0d4c7daa29fe0da88ce60709fbf0abc74dd47e49b823"
-      },
-      {
-        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.css",
-        "upstream_path": "src/YourHub/ConfigurationOverview.css",
-        "sha256": "1c7bce85fd42666a1920d961c871c5a901439972ee86322dd8989cc2c6af62dd"
-      }
-    ]
+    "files": []
   },
   {
     "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
@@ -938,11 +927,6 @@
     "commit": "b4deff84d9523cc9cb268d55e78b90a33f9909c9",
     "files": [
       {
-        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
-        "upstream_path": "src/MainHub/HubSidebar.tsx",
-        "sha256": "860fb06f3f647cd8d53f099c4183dd6820a72818547b936f0b5c247ee3a189dd"
-      },
-      {
         "path": "src/vendor/zenith-ui/MainHub/HubSidebar.css",
         "upstream_path": "src/MainHub/HubSidebar.css",
         "sha256": "cad9cee3b4f4abf4c056ec9d7a8cd922eff5f9712e2f7bc7953211318bb1390f"
@@ -966,6 +950,27 @@
         "path": "src/vendor/zenith-ui/HubSetup/HubSetup.css",
         "upstream_path": "src/HubSetup/HubSetup.css",
         "sha256": "774b9e47e2ed88bc80fe7b172a2d749057bc0babbda3b0c4664f3e29c0541ac8"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/ZenithResearch/zenith-ui-deployment",
+    "commit": "f063fc24b3ac9fb7791839266d6116debc42c102",
+    "files": [
+      {
+        "path": "src/vendor/zenith-ui/MainHub/HubSidebar.tsx",
+        "upstream_path": "src/MainHub/HubSidebar.tsx",
+        "sha256": "561db9163c5faa3d81c8a790795574bffa08ae373381d639c8d2ee8559b76a58"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.tsx",
+        "upstream_path": "src/YourHub/ConfigurationOverview.tsx",
+        "sha256": "94e4a68020c157eefc524f420f7346e47c5c06d2f849948a31ebd235536f1bdb"
+      },
+      {
+        "path": "src/vendor/zenith-ui/YourHub/ConfigurationOverview.css",
+        "upstream_path": "src/YourHub/ConfigurationOverview.css",
+        "sha256": "3b9565f7e14981afd83336784ba37a54a0e27492136a7f354b55ae09bd4c7a10"
       }
     ]
   }
