@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Retain the earlier substrate and provider-delivery proposals on staging — preserve their review history without treating them as installed configuration or the current implementation plan.
+
+### Added
 - Document component ownership and request-to-result dispatch with diagrams — distinguish Frank's dispatcher role from Hermes profile workers and Runtime's canonical execution state, and expose misleading UI labels and remaining provisioning gaps.
 
 ### Fixed
