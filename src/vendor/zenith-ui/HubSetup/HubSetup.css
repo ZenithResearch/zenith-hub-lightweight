@@ -723,3 +723,6 @@ body:has(:is(.zn-hermes-landing, .zn-your-hub)) > [data-zenith-hermes-portal] .z
 .zn-hermes-hud .zn-hermes-dial__choice:focus-visible{outline:1.5px solid #dff4ff;outline-offset:-2px}
 .zn-hermes-dial__inbox svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linejoin:round;stroke-linecap:round}
 @media(prefers-reduced-motion:reduce){.zn-hermes-dial__menu,.zn-hermes-dial__receiver>span,.zn-hermes-dial__inbox-segment{transition:none;transform:none}}
+
+/* Work entry remains available while optional Hermes setup is checked. */
+.zn-hermes-landing.has-hub-entry .zn-hermes-landing__setup{font-size:13px;min-height:34px;padding:7px 13px;margin-top:10px;border-width:1px;box-shadow:none;background:#ffffff18;color:#fff}

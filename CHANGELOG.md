@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Open a Dashboard with recent Requests and an admitted page of open Cases — separate unavailable reads from empty work without changing service authority.
+- Use one shared sidebar with Operations, company destinations and bottom Settings — preserve mobile navigation, direct Case/SOP links and the persistent messaging widgets.
+- Reach Dashboard independently from the cloud welcome — optional Hermes setup no longer gates work entry.
 - Find exact retained Case role and recipient evidence — review the owner’s available records by revision without copying references.
 - Review and select Service response schemas from Settings — operators can rotate an instance definition without manually preparing registry pins.
 - Use exact admitted Case role evidence and the owner-selected response registry in proposal review — preserve authored role and schema pins before saving an inert proposal.

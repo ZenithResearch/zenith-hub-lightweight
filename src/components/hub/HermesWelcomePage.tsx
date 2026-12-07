@@ -447,7 +447,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
         await action("finish-welcome",{entryOnly:true,expectedRevision:latest.current.revision,...(selected?{instanceId:selected}:{}),...(prepared.inspectionHandle?{inspectionHandle:prepared.inspectionHandle}:{})});
         await refresh();
       },
-      navigate:()=>{entryConsumed();router.push("/hub/requests");},
+      navigate:()=>{entryConsumed();router.push("/hub");},
       publish:(next:any)=>setEntry({...next,key}),
       visible:()=>!document.hidden,
     });
@@ -815,6 +815,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   </ResourceFlow></main></ResourceCanvas>;
   return (
     <HermesSetupLanding
+      onOpenHub={()=>router.push("/hub")}
       state={connectionError ? "unavailable" : landing.state}
       primaryLabel={landing.state!=="configure"||state.phase==="choose-instance"?landing.label:entryPhase==="registration-required"?"Register verified installation":entryPhase==="registering"?"Registering installation…":["ready","entering"].includes(entryPhase)?"Continue":entryPhase==="error"?"Retry preparation":entryPhase==="warming"?"Preparing Requests…":"Checking installation…"}
       continueDisabled={landing.state==="configure"&&state.phase!=="choose-instance"?(!mayPrepare||!["ready","registration-required","error"].includes(entryPhase)||stale):(busy||stale||snapshot?.busy===true)}

@@ -26,6 +26,7 @@ const hermesEntryLabels: Record<HermesEntryState, string> = {
 };
 
 export function HermesSetupLanding({
+  onOpenHub,
   state,
   onContinue,
   onConfigure,
@@ -43,6 +44,7 @@ export function HermesSetupLanding({
   onGuideHost,
 }: {
   state: HermesEntryState;
+  onOpenHub?: () => void;
   onContinue: () => void;
   onConfigure?: () => void;
   configuration?: ReactNode;
@@ -97,25 +99,27 @@ export function HermesSetupLanding({
     [],
   );
   return (
-    <main className="zn-hermes-landing">
+    <main className={"zn-hermes-landing"+(onOpenHub?" has-hub-entry":"")}>
       <ZenithCloudScene paused={configurationOpen} />
       <h1>Zenith Hub · Hermes</h1>
       <div className="zn-hermes-landing__action" aria-live="polite">
+        {onOpenHub&&<button type="button" className="zn-hermes-landing__open-hub" onClick={onOpenHub}>Open Hub</button>}
         <button
           ref={primaryButton}
+          className={onOpenHub?"zn-hermes-landing__setup":undefined}
           type="button"
           disabled={pending || continueDisabled}
           onClick={(event) => {
             returnFocus.current = event.currentTarget;
-            onContinue();
+            if(onOpenHub&&state==="configure"&&onConfigure)onConfigure();else onContinue();
           }}
         >
-          {primaryLabel ||
+          {onOpenHub&&state==="configure"?"Hermes settings":primaryLabel ||
             (state === "configure" && continueLabel
               ? continueLabel
               : hermesEntryLabels[state])}
         </button>
-        {(state === "configure" || configurationOpen) && onConfigure && (
+        {!onOpenHub && (state === "configure" || configurationOpen) && onConfigure && (
           <button
             type="button"
             className="zn-hermes-landing__configure"
