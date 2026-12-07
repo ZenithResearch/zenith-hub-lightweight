@@ -15,11 +15,11 @@ export type ConfigurationEntry={
 };
 export type ConfigurationApp={id:string;label:string;description:string;entries:ConfigurationEntry[]};
 export function ConfigurationOverview({
- apps,selectedKey,onSelect,onChoose,onRefresh,refreshing,busy,onNavigate,notices,flowContent,children,
+ apps,selectedKey,onSelect,onChoose,onRefresh,refreshing,busy,selectionLocked=false,onNavigate,notices,flowContent,children,
  task='receive-requests',onTaskChange,taskSummary,onCheckAction,
 }:{
  apps:ConfigurationApp[];selectedKey?:string;onSelect:(key:string)=>void;onChoose?:(id:string)=>void;
- onRefresh:()=>void;refreshing?:boolean;busy?:boolean;onNavigate?:HubNavigate;notices?:ReactNode;
+ onRefresh:()=>void;refreshing?:boolean;busy?:boolean;selectionLocked?:boolean;onNavigate?:HubNavigate;notices?:ReactNode;
  flowContent?:ReactNode;children?:ReactNode;task?:ConfigurationTask;onTaskChange?:(task:ConfigurationTask)=>void;
  taskSummary?:ConfigurationTaskSummary;onCheckAction?:(entryKey:string,checkId:string)=>void;
 }){
@@ -33,7 +33,7 @@ export function ConfigurationOverview({
   ||checks.find(c=>c.tone==='warn')||checks[0];
  const summary=taskSummary||{state:'unknown',message:task==='receive-requests'
   ?'Receiving is reviewed per room inbox.':'Execution needs qualified services and worker admission.'};
- const selectingDisabled=Boolean(flowContent)||refreshing;
+ const selectingDisabled=Boolean(flowContent)||selectionLocked;
  return <main id="hub-main" className="zn-configuration">
   <nav className="zn-configuration__sections" aria-label="Configuration pages">
    <HubNavigationLink href="/settings" onNavigate={onNavigate} aria-current="page">Apps &amp; services</HubNavigationLink>

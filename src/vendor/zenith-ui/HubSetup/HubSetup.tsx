@@ -108,13 +108,13 @@ export function HermesSetupLanding({
           ref={primaryButton}
           className={onOpenHub?"zn-hermes-landing__setup":undefined}
           type="button"
-          disabled={pending || continueDisabled}
+          disabled={onOpenHub && state === "configure" && onConfigure ? configurationBusy : pending || continueDisabled}
           onClick={(event) => {
             returnFocus.current = event.currentTarget;
             if(onOpenHub&&state==="configure"&&onConfigure)onConfigure();else onContinue();
           }}
         >
-          {onOpenHub&&state==="configure"?"Hermes settings":primaryLabel ||
+          {onOpenHub&&state==="configure"?"Configure Hermes":primaryLabel ||
             (state === "configure" && continueLabel
               ? continueLabel
               : hermesEntryLabels[state])}

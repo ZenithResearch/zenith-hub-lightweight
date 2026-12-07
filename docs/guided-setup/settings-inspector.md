@@ -55,3 +55,23 @@ disabled state remain unchanged. No setup, connection or data migration is neede
 The follow-up was checked live at 901px and 660px widths. The refresh SVG center
 matched its button center on both axes, and the symbol remained visible in the
 compact rail. The temporary viewport override was reset after inspection.
+
+## Background refresh and stopped Hermes
+
+Settings retains its last in-memory snapshot while status refreshes. App, identity,
+task and check selection remain usable during reads; an explicit setup action or
+active review locks selection. Status refresh uses the read path and does not
+invalidate every messaging/setup snapshot. Visible-page polling is thirty seconds
+and waits for its actual read promise before scheduling another cycle.
+
+The Hermes configuration page can render a retained setup snapshot immediately,
+while current observations are checked independently. Configure Hermes on the
+cloud opening is independent of Requests preparation. A saved model is not the
+same as a running connection: stopped managed Hermes exposes Start Hermes. Start
+first obtains current setup state, verifies the selected existing installation,
+and opens the established review. Only explicit Apply starts it. External
+connections instead expose Check connection. There is no implicit install,
+credential refresh, profile creation, service start or authority expansion.
+
+The shared presentation props are additive and optional. Existing summaries and
+Settings consumers remain compatible; no saved object or wire schema changes.

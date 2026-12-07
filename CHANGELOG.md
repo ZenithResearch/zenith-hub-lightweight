@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+- Document component ownership and request-to-result dispatch with diagrams — distinguish Frank's dispatcher role from Hermes profile workers and Runtime's canonical execution state, and expose misleading UI labels and remaining provisioning gaps.
+
+### Fixed
+- Offer reviewed Start from saved Hermes configuration and keep Settings usable during background refresh — preserve cached page continuity without turning status checks into global setup locks or skipping current Start admission.
+
 ### Fixed
 - Use centered Settings/refresh icons and stack narrow configuration panels beside the sidebar — keep app setup readable at medium widths without changing saved setup or actions.
 

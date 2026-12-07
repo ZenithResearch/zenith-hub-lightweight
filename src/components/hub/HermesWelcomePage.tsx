@@ -33,7 +33,7 @@ import {
 
 export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{configurationOnly?:boolean;initialInstanceId?:string}={}) {
   const router = useRouter();
-  const [snapshot, setSnapshot] = useState<any>(null),
+  const [snapshot, setSnapshot] = useState<any>(()=>hubStatusReader.peek('/api/setup')||hubStatusReader.peek('/api/setup?view=welcome')),
     [error, setError] = useState(""),
     [connectionError, setConnectionError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   const [freshAt, setFreshAt] = useState(0),
     [now, setNow] = useState(Date.now());
   const mounted = useRef(false),
-    latest = useRef<any>(null),
+    latest = useRef<any>(snapshot),
     currentRead = useRef<AbortController | null>(null),
     expandedRef = useRef(configurationOnly),
     applied = useRef<{ id: string; action: string } | null>(null);
@@ -97,6 +97,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
       if (currentRead.current === abort) {
         receive(next);
         setConnectionError("");
+        return next;
       }
     } catch (e) {
       if (mounted.current && currentRead.current === abort)
@@ -309,6 +310,12 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   ]);
   async function review(actionName: string) {
     await run(async () => {
+      if(actionName==='start'){
+        const current=await hubStatusReader.read('/api/setup',{force:true});
+        if(!mounted.current)return;
+        receive(current);setConnectionError('');
+        if(!current.instances.some((i:any)=>i.instanceId===instance?.instanceId&&i.componentId==='hermes'&&i.mode==='install'))throw Error('Select the existing Hermes installation again before reviewing Start.');
+      }
       const fields: Record<string, unknown> = {
         action: actionName,
         welcome: true,
@@ -671,7 +678,8 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
         provider={options?.providers.find(p=>p.id===instance.config?.providerId)?.name||instance.config?.providerId}
         model={instance.config?.modelName}
         connection={stale?"Needs a fresh connection check":instance.running===false&&instance.mode!=="connect"?"Stopped":instance.observation?.reachable&&instance.observation?.chatAvailable?"Connected":"Needs a fresh connection check"}
-        disabled={disabled}
+        disabled={busy}
+        connectionAction={{label:instance.running===false&&instance.mode==='install'?'Start Hermes':'Check connection',disabled:busy||snapshot?.busy===true,onClick:()=>{if(instance.running===false&&instance.mode==='install')void review('start');else void refresh();}}}
         onChange={instance.mode!=="connect"?()=>setEditing(true):undefined}
         onDone={closeExpanded}
       />}
@@ -816,6 +824,7 @@ export function HermesWelcomePage({configurationOnly=false,initialInstanceId}:{c
   return (
     <HermesSetupLanding
       onOpenHub={()=>router.push("/hub")}
+      configurationBusy={busy||snapshot?.busy===true}
       state={connectionError ? "unavailable" : landing.state}
       primaryLabel={landing.state!=="configure"||state.phase==="choose-instance"?landing.label:entryPhase==="registration-required"?"Register verified installation":entryPhase==="registering"?"Registering installation…":["ready","entering"].includes(entryPhase)?"Continue":entryPhase==="error"?"Retry preparation":entryPhase==="warming"?"Preparing Requests…":"Checking installation…"}
       continueDisabled={landing.state==="configure"&&state.phase!=="choose-instance"?(!mayPrepare||!["ready","registration-required","error"].includes(entryPhase)||stale):(busy||stale||snapshot?.busy===true)}

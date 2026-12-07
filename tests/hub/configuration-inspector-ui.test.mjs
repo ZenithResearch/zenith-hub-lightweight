@@ -37,3 +37,10 @@ test('an active review locks task, app and check selection while retaining evide
  assert.match(html,/<select[^>]*disabled=""/);assert.match(html,/Exact retained review/);
  assert.match(html,/Evidence &amp; dependencies/);assert.match(html,/Runtime readiness/);
 });
+test('a background refresh keeps retained app, task and evidence selection usable',()=>{
+ const html=render('runtime:one',{refreshing:true,busy:true});
+ assert.doesNotMatch(html,/<select[^>]*disabled/);
+ const checks=html.match(/aria-label="Setup checks">([\s\S]*?)<\/div>/)?.[1];assert.ok(checks);assert.doesNotMatch(checks,/disabled/);
+ assert.match(html,/<button[^>]*aria-label="Refresh apps and services"[^>]*disabled/);
+ const locked=render('runtime:one',{selectionLocked:true});assert.match(locked,/<select[^>]*disabled/);
+});
