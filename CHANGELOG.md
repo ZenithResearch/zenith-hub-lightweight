@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Carry the reviewed ephemeral Vercel Queue credential path into staging — only the selected Queue pull can forward that bounded credential, without enabling production forwarding or inheriting unrelated secrets.
+
+### Added
 - Retain the earlier substrate and provider-delivery proposals on staging — preserve their review history without treating them as installed configuration or the current implementation plan.
 
 ### Added
