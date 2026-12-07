@@ -192,7 +192,7 @@ async function publicationPins(name,before){
  const providerStaging=await read('staging-provider-inputs.json');
  assert.equal(providerStaging.schema,'zenith.hub-staging-provider-input-updates.v1');
  assert.equal(providerStaging.previousLedgerSha256,digest(await fs.readFile(path.join(root,'staging-usability-inputs.json'))));
- await applyUpdates(providerStaging.shared);
+ await applyUpdates([...providerStaging.shared,...(providerStaging.baselines[name]||[])]);
  for(const [file,sha] of qualified)assert.equal(digest(await fs.readFile(file)),sha,file);
  return qualified;
 

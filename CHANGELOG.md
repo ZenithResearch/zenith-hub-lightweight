@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+- Consolidate the outstanding Hub branch histories on a staging branch — retain the newer reviewed source, historical proposals and optional Queue credential fix while preserving deployment authority and data.
+
+### Fixed
+- Record baseline-specific provider regression fingerprints and exact historical secret-scan false positives — keep source verification strict without excluding future findings or rewriting historical evidence.
+
 ### Added
 - Carry the reviewed ephemeral Vercel Queue credential path into staging — only the selected Queue pull can forward that bounded credential, without enabling production forwarding or inheriting unrelated secrets.
 

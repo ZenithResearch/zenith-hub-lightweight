@@ -21,16 +21,21 @@
         "docs/provider-workspace-activation.md",
         "tests/test_provider_activation.py"
       ]
-    },
-    {
-      "path": "tests/test_provider_activation.py",
-      "previousSha256": "2e1adfbb8912a95de43dcf07fc7eb67a9c10dbbe8407ab9d9681756d30e3d0fa",
-      "sha256": "cb4210ed50f173b0e898becb0f418cc64ba2d2d91148bf12837e6f61a7a962ec",
-      "reason": "Retain the older provider credential PR and its regression coverage in the staging consolidation; production forwarding and all existing identities stay unchanged.",
-      "evidence": [
-        "docs/provider-workspace-activation.md",
-        "tests/test_provider_activation.py"
-      ]
     }
-  ]
+  ],
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "tests/test_provider_activation.py",
+        "previousSha256": "2e1adfbb8912a95de43dcf07fc7eb67a9c10dbbe8407ab9d9681756d30e3d0fa",
+        "sha256": "cb4210ed50f173b0e898becb0f418cc64ba2d2d91148bf12837e6f61a7a962ec",
+        "reason": "Retain the older provider credential PR and its regression coverage in the staging consolidation; production forwarding and all existing identities stay unchanged.",
+        "evidence": [
+          "docs/provider-workspace-activation.md",
+          "tests/test_provider_activation.py"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": []
+  }
 }
