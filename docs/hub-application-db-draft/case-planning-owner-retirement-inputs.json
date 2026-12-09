@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-planning-owner-retirement-input-updates.v1",
+  "previousLedgerSha256": "bdbfefceaa1e526c547dfa7d5a86b11b2c03fb40c6ac16fcd69d493580214196",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "09be5261c7e4ac5766a59dc8f37af33704c8bc5910a0f205aac40644cacac66e",
+      "sha256": "aa5c85bb9b3a8f19ada1daa459ec9279ef6fb518a05a10424b7819b5a9531457",
+      "reason": "Use the shared component for owner-confirmed retirement and exact retirement recovery.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/case-planning.test.mjs"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-planning-scope-input-updates.v1",
+  "previousLedgerSha256": "cdaa1ebf48aa3be3fbe95ae2aa458ec1f0fc0a27e17ff38d4a7d1f5a0a462f59",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "71d10f45a477ce408b87295273add86ca4364a3e5c46492e3007520a9b681277",
+      "sha256": "05da31b454a6931a9fc025aeedc2fe33b534985cb860d9ed5981709b4dca76ac",
+      "reason": "Show the original Case proposal source and executable pins after recovery.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/case-planning.test.mjs"
+      ]
+    }
+  ]
+}

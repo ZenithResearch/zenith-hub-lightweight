@@ -1,4 +1,5 @@
 /** Validate generic Requests documents against the SAME proposed/captured object state. */
+import {validateCaseDocuments} from './case-conversion.mjs';
 import {validateEncryptedPending} from './encrypted-pending.mjs';
 import {validateIntakeRejections} from './rejections.mjs';
 import {validateInboxOperations} from './operations.mjs';
@@ -10,6 +11,7 @@ export const inboxViewKey=id=>'requests:inbox-view:'+sha256(id);
 const key=r=>r.objectId+'|'+r.objectRevision;
 const same=(a,b)=>stableJSON(a)===stableJSON(b);
 export function validateRequestsDocuments(state,validation,definitions){
+ validateCaseDocuments(state,validation);
  validateInboxOperations(state,validation,definitions);
  validateIntakeRejections(state,validation,definitions);
  validateEncryptedPending(state,validation,definitions);

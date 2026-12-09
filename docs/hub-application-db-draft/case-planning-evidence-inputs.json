@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-planning-evidence-input-updates.v1",
+  "previousLedgerSha256": "4003f35719b7ff74fbca517ccd8439e5cf273f677e3851c713c2e9d8c57338a0",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "79d8be10f10dff913d1da38feb12cfb83c2a4452cb818f5db21d5ed4e470cf30",
+      "sha256": "df2320645a9fb4ea01e37f14a8ceabd7e0ebe850a111f59c411da633ce3ee7e1",
+      "reason": "Use exact upstream Case evidence controls and Service discovery contracts.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "src/components/hub/CasePlanningEvidencePanel.tsx"
+      ]
+    }
+  ]
+}

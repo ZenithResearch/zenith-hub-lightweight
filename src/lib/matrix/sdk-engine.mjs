@@ -7,6 +7,8 @@ import {check} from '../setup/catalog.mjs';
 import {loadNativeBinding} from './candidate-native.mjs';
 import {toDeviceJournal} from './to-device-journal.mjs';
 import {createDeviceSharing} from './sharing.mjs';
+import {readAuthenticatedCaseEvent} from './case-matrix-evidence.mjs';
+import {checkedCaseEncryptionSelection,checkManagedCaseAccount,checkedCaseCiphertext} from './case-dispatch-encryption.mjs';
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const enc=v=>encodeURIComponent(v).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
 export function sdkRoute(route,query){
@@ -17,7 +19,7 @@ export function sdkRoute(route,query){
 }
 export function allowedSdkRequest(method,route){
  const plain=route.split('?')[0];
- const read=/^\/_matrix\/client\/(?:v3|r0|v1)\/(?:account\/whoami|sync|rooms\/[^/]+\/(?:state(?:\/.*)?|members|joined_members|messages))$/.test(plain);
+ const read=/^\/_matrix\/client\/(?:v3|r0|v1)\/(?:account\/whoami|sync|rooms\/[^/]+\/(?:state(?:\/.*)?|members|joined_members|messages|event\/[^/]+))$/.test(plain);
  const keys=/^\/_matrix\/client\/(?:v3|r0)\/(?:keys\/(?:query|upload|claim|signatures\/upload)|sendToDevice\/[^/]+\/[^/]+)$/.test(plain);
  return method==='GET'&&read||['POST','PUT'].includes(method)&&keys;
 }
@@ -70,6 +72,16 @@ export async function createSdkEngine({directory,endpoint,session,request}){
  }});
  const decryptedRequests=[];client.on('to_device.decrypted',value=>{try{const e=typeof value==='string'?JSON.parse(value):value;if(e?.type==='m.room_key_request')decryptedRequests.push(e);}catch{}});
  async function authorizeRoom(roomId){const members=await client.getAllRoomMembers(roomId);check(members,members.some(m=>m.membershipFor===session.userId&&m.effectiveMembership==='join'),'matrix_chat_key_room_denied');const config=await client.getRoomStateEventContent(roomId,'m.room.encryption','');check(config,config.algorithm==='m.megolm.v1.aes-sha2','matrix_chat_key_room_denied');}
+ async function encryptRoomMessage(roomId,content,recipient){
+  const config=await client.getRoomStateEventContent(roomId,'m.room.encryption','');check(config,config.algorithm==='m.megolm.v1.aes-sha2','matrix_chat_encryption_unsupported');
+  let historyVisibility='joined';try{historyVisibility=(await client.getRoomStateEventContent(roomId,'m.room.history_visibility','')).history_visibility||'joined';}catch(e){if(e.errcode!=='M_NOT_FOUND')throw e;}
+  const members=await client.getAllRoomMembers(roomId);
+  check(members,members.some(m=>m.membershipFor===session.userId&&m.effectiveMembership==='join'),'matrix_chat_not_joined');
+  if(recipient!==undefined)check(members,members.some(m=>m.membershipFor===recipient&&m.effectiveMembership==='join'),'matrix_chat_case_encryption_unreviewed');
+  await cryptoStore.storeRoom(roomId,{...config,historyVisibility});
+  encryptionMembers={roomId,members};
+  try{return await client.crypto.encryptRoomEvent(roomId,'m.room.message',content);}finally{encryptionMembers=null;}
+ }
  return {
   async devices(){return sharing.view();},
   // Internal counterpart for a compatible requester. The browser controller does
@@ -97,13 +109,17 @@ export async function createSdkEngine({directory,endpoint,session,request}){
    return {rooms:{invite:data.rooms?.invite||{}},observedAt:new Date().toISOString()};
   },
   async decrypt(event,roomId){return (await client.crypto.decryptRoomEvent(new sdk.EncryptedRoomEvent(event),roomId)).raw;},
-  async encrypt(roomId,body){
-   const config=await client.getRoomStateEventContent(roomId,'m.room.encryption','');check(config,config.algorithm==='m.megolm.v1.aes-sha2','matrix_chat_encryption_unsupported');
-   let historyVisibility='joined';try{historyVisibility=(await client.getRoomStateEventContent(roomId,'m.room.history_visibility','')).history_visibility||'joined';}catch(e){if(e.errcode!=='M_NOT_FOUND')throw e;}
-   await cryptoStore.storeRoom(roomId,{...config,historyVisibility});
-   const members=await client.getAllRoomMembers(roomId);check(members,members.some(m=>m.membershipFor===session.userId&&m.effectiveMembership==='join'),'matrix_chat_not_joined');
-   encryptionMembers={roomId,members};
-   try{return await client.crypto.encryptRoomEvent(roomId,'m.room.message',{msgtype:'m.text',body});}finally{encryptionMembers=null;}
+  async readCaseEvent(sourceEvent){return readAuthenticatedCaseEvent({client,machine:rust.machine,native,endpoint,session,sourceEvent});},
+  async encrypt(roomId,body){return encryptRoomMessage(roomId,{msgtype:'m.text',body});},
+  async encryptCase(value){
+   const {account,route,content}=checkedCaseEncryptionSelection(value);
+   checkManagedCaseAccount(account,endpoint,session);
+   const who=await client.doRequest('GET','/_matrix/client/v3/account/whoami');
+   check(who,who?.user_id===session.userId&&who.device_id===session.deviceId,'matrix_chat_account_changed');
+   const ciphertext=await encryptRoomMessage(route.room_id,content,route.matrix_user_id);
+   const recipient=await client.getRoomStateEventContent(route.room_id,'m.room.member',route.matrix_user_id);
+   check(recipient,recipient?.membership==='join','matrix_chat_case_encryption_unreviewed');
+   return checkedCaseCiphertext(ciphertext,session.deviceId);
   }
  };
 }

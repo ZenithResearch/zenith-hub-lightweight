@@ -1,0 +1,17 @@
+{
+  "schema": "zenith.hub-procedure-prospective-access-input-updates.v1",
+  "previousLedgerSha256": "a8560626a56e5517de329ffc55a1b156c89918a96b34246043c0110b391444a7",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "05da31b454a6931a9fc025aeedc2fe33b534985cb860d9ed5981709b4dca76ac",
+      "sha256": "7f3c2a120222cfb227c09163595224dd4bd622f93248e3a43097e3f6faf97980",
+      "reason": "Pin the shared exact-ID Wallet profile status in the SOP editor.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/deployer/procedure-workspace.test.mjs",
+        "tests/deployer/procedure-workspace-client.test.mjs"
+      ]
+    }
+  ]
+}

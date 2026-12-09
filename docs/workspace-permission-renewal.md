@@ -62,3 +62,36 @@ When the UI explicitly offers **Resume retained permission renewal**, or the own
 Resume does not choose a fresh window or replace the identity. A fully reaped Native exit4 may release only its generic child-ownership marker while retaining this renewal hold and native recovery state. Unreaped/unknown child ownership, a Frank cleanup marker, substituted metadata or another pending native transition stays blocked. Native recovery prepared before the Wallet mutation cannot replay configuration through a lost guard; it remains `recovery_required` for explicit owner reconciliation. Never edit or remove native recovery files, reset identity, clear pending command history, or manufacture a replacement request to bypass these conditions.
 
 Source tests use fake transports and tiny isolated filesystem fixtures. Offline installed-bundle verification, real native renewal, journal preservation and browser presentation checks must be qualified separately before delivery is accepted.
+
+## Review Runtime owner observation
+
+The observation actions require a matching controller, Native Wallet and Frank release. The selected predecessor must already pin the same verifier bytes as the installed release. Reconcile a mismatched verifier through the software release before preparing observation authority.
+
+Stop the workspace and close run admission before preparing the review. Send the explicit target as a private JSON file through standard input. A new review names `action` as `enable` or `rollback`, with the exact same target shape in both cases.
+
+```json
+{
+  "action": "enable",
+  "target": {
+    "expected_store": {"store_id": "123e4567-e89b-42d3-a456-426614174000", "dataset_epoch": "d2483146-3f67-4d03-ac20-b6615be6dc8c"},
+    "pin": {"process_id": "example-process", "process_version": "example-version", "compilation_hash": "9595959595959595959595959595959595959595959595959595959595959595"},
+    "run_id": "example-run"
+  }
+}
+```
+
+Use the exact Store, epoch, version and Run from the retained owner records. Preparation prints the finite window, predecessor receipt hash, verified executable hashes, and the three operation names. It writes the pending review only. If replacing a previous proposal, pass its exact SHA-256 with `--selection-sha256` to the prepare action.
+
+```sh
+"$WORKSPACE_PYTHON" -I -S -B "$WORKSPACE_ROOT/control.py" workspace-runtime-observation-prepare \
+  --root "$WORKSPACE_ROOT" --request-stdin < "$OBSERVATION_REVIEW_INPUT"
+
+"$WORKSPACE_PYTHON" -I -S -B "$WORKSPACE_ROOT/control.py" workspace-runtime-observation-apply \
+  --root "$WORKSPACE_ROOT" --selection-sha256 "$REVIEWED_PLAN_SHA256"
+```
+
+An approved `enable` review adds `runtime.store.describe.v1`, `runtime.version.graph.v1` and `runtime.run.observation.v1` for the exact resources. A same-target enable may renew that window. The stopped-workspace controller requires a settled Frank journal, validates the Native successor and matching Runtime policy, and rechecks Frank after binding the journal. It then selects the successor, leaving Runtime run admission closed. Starting the workspace remains a separate action.
+
+To withdraw observation authority, prepare `rollback` with the currently selected exact target, then apply that review's digest. Rollback publishes a new generation through the same owner and settled-journal path. It removes the three observation permissions and retains the previous generations, holder and legacy rules. A different target requires its own enable review after rollback.
+
+If an application is interrupted, use `workspace-runtime-observation-resume` with its original `--selection-sha256`. It checks the retained operation and handles selector publication that finished before the final acknowledgment. Preparation of a new plan stays blocked while that operation is unresolved.

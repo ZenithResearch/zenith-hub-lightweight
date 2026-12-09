@@ -152,10 +152,17 @@ def host(profile):
     require(os.getuid() != 0, 'Run as your normal Mac account, without sudo')
 
 
-def environment(root):
-    return {'PATH': os.defpath, 'HOME': str(root/'home'), 'LANG': 'C.UTF-8',
-            'PYTHONNOUSERSITE': '1', 'PYTHONDONTWRITEBYTECODE': '1',
-            'PIP_CONFIG_FILE': os.devnull, 'PIP_DISABLE_PIP_VERSION_CHECK': '1'}
+def environment(root, *, transport_oidc=False):
+    value = {'PATH': os.defpath, 'HOME': str(root/'home'), 'LANG': 'C.UTF-8',
+             'PYTHONNOUSERSITE': '1', 'PYTHONDONTWRITEBYTECODE': '1',
+             'PIP_CONFIG_FILE': os.devnull, 'PIP_DISABLE_PIP_VERSION_CHECK': '1'}
+    if transport_oidc:
+        token = os.environ.get('VERCEL_OIDC_TOKEN')
+        require(type(token) is str and 0 < len(token) <= 16384
+                and '\x00' not in token and token.count('.') == 2,
+                'A bounded Vercel Queue transport credential is required')
+        value['VERCEL_OIDC_TOKEN'] = token
+    return value
 
 
 def run(argv, root, timeout=30, *, check=True):
@@ -776,6 +783,8 @@ def pilot_action(root, action, expected):
 # Generic authoring has no SOP, run, executor or provider activation.
 WORKSPACE_ACTIONS = {'workspace-status', 'workspace-prepare', 'workspace-setup', 'workspace-start',
                      'workspace-stop', 'workspace-command', 'workspace-renew-prepare', 'workspace-renew', 'workspace-renew-resume',
+                     'workspace-runtime-observation-prepare', 'workspace-runtime-observation-apply',
+                     'workspace-runtime-observation-resume',
                      'workspace-provider-authority-prepare', 'workspace-provider-authority',
                      'workspace-provider-authority-resume', 'workspace-provider-service-prepare',
                      'workspace-provider-service-setup', 'workspace-provider-admit-once',
@@ -846,10 +855,19 @@ def workspace_prepare_plan(root, expected=None):
 WORKSPACE_SELECTION = 'config/workspace-native-selection.json'
 WORKSPACE_RENEW_PLAN = 'config/workspace-renewal-plan.json'
 WORKSPACE_RENEW_HOLD = 'logs/workspace-renewal.json'
+WORKSPACE_RENEWAL_FIELDS = {'schema','workspace_root','previous_complete','not_before','not_after','wallet_command_sha256','verifier_sha256'}
+WORKSPACE_OBSERVATION_REVIEW = 'castalia.wallet-workspace-runtime-owner-observation.v1'
+WORKSPACE_OBSERVATION_COMMAND = 'castalia.wallet-service-command.runtime-owner-observation.v1'
+WORKSPACE_OBSERVATION_DESCRIPTORS = {
+    'runtime.store.describe.v1': ('process-runtime.v1:store.describe', 'c9d58184aeb39d8e4114961b56e8d7022560add463a4ce332be56f312ba64559'),
+    'runtime.version.graph.v1': ('process-runtime.v1:version.graph', 'adb729fdd5dec49394cba9d7b5c4039e6448fe632f6a746411b72d45f1188604'),
+    'runtime.run.observation.v1': ('process-runtime.v1:run.observation', 'a6cd76972a80cf45522e83e1db077d70b7cae386f2f127dc78f43030d866b70b'),
+}
 WORKSPACE_UPGRADE_HOLD = 'logs/workspace-software-upgrade.json'
 WORKSPACE_PROVIDER_SERVICE_PLAN = 'config/provider-service-plan.json'
 WORKSPACE_PROVIDER_SERVICE_SELECTION = 'config/provider-service-selection.json'
 WORKSPACE_PROVIDER_ADMISSION_PLAN = 'config/provider-admission-plan.json'
+WORKSPACE_AUTHORING_SCOPE = 'five authoring/catalog operations in one isolated Runtime store; events are store scoped'
 WORKSPACE_PROVIDER_SCOPE = 'finite Frank Hermes pilot for one exact handoff, derived Run and Actor; authoring/catalog retained'
 PROVIDER_PROCESS_ID = 'zenith.anima.brand-package'
 PROVIDER_PROCESS_VERSION = 'zenith.anima.brand-package-v1'
@@ -905,6 +923,7 @@ def workspace_receipt(root, path, expected=None):
             and receipt.get('activation') is False and type(receipt.get('configuration_hashes')) is dict
             and set(receipt['configuration_hashes']) == WORKSPACE_CONFIGS,
             'Workspace native receipt differs from selected owner composition')
+    observation_plan = None
     if path == root/'authority/COMPLETE.json':
         require(receipt.get('schema') == 'castalia.wallet-workspace-setup-complete.v1'
                 and receipt.get('plan_sha256') == hashlib.sha256(bounded_private(root/'config/workspace-setup-plan.json',16384)).hexdigest(),
@@ -919,12 +938,25 @@ def workspace_receipt(root, path, expected=None):
         plan_raw = bounded_private(root/'config'/('workspace-renewal-plan-history-'+receipt['plan_sha256']+'.json'),16384)
         require(hashlib.sha256(plan_raw).hexdigest() == receipt['plan_sha256'], 'Renewal plan history changed')
         plan = closed_json(plan_raw)
-        require(receipt.get('previous_complete') == plan.get('previous_complete'), 'Renewal predecessor changed')
-    for name, digest in receipt['configuration_hashes'].items():
-        require(type(digest) is str and re.fullmatch('[a-f0-9]{64}', digest)
-                and hashlib.sha256(bounded_private(path.parent/'config'/name)).hexdigest() == digest,
-                'Workspace native configuration changed')
+        require(type(plan) is dict and receipt.get('previous_complete') == plan.get('previous_complete'), 'Renewal predecessor changed')
+        if plan.get('schema') == WORKSPACE_OBSERVATION_REVIEW:
+            observation_plan = plan
+    files = workspace_receipt_files(path,receipt)
+    if observation_plan is not None:
+        workspace_observation_receipt_selection(root,path,receipt,observation_plan,files)
+    else:
+        require('runtime_observation' not in receipt, 'Runtime observation scope lacks its reviewed plan')
     return receipt
+
+
+def workspace_receipt_files(path, receipt):
+    files = {}
+    for name, digest in receipt['configuration_hashes'].items():
+        require(type(digest) is str and re.fullmatch('[a-f0-9]{64}',digest), 'Workspace native configuration changed')
+        raw = bounded_private(path.parent/'config'/name)
+        require(hashlib.sha256(raw).hexdigest() == digest, 'Workspace native configuration changed')
+        files[name] = raw
+    return files
 
 
 def workspace_config_directory(root, receipt):
@@ -961,16 +993,214 @@ def workspace_stopped(root):
     check_ports(config(root))
 
 
-def workspace_renewal_plan(root, selection):
+def workspace_observation_target(target):
+    require(type(target) is dict and set(target) == {'expected_store','pin','run_id'},
+            'Invalid Runtime observation target')
+    store,pin = target['expected_store'],target['pin']
+    require(type(store) is dict and set(store) == {'store_id','dataset_epoch'}
+            and all(type(value) is str and re.fullmatch('[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}',value)
+                    for value in store.values()), 'Invalid Runtime observation Store or epoch')
+    require(type(pin) is dict and set(pin) == {'process_id','process_version','compilation_hash'}
+            and type(pin['compilation_hash']) is str and re.fullmatch('[a-f0-9]{64}',pin['compilation_hash'])
+            and all(type(value) is str and re.fullmatch('[A-Za-z0-9][A-Za-z0-9._:-]{0,127}',value)
+                    for value in (pin['process_id'],pin['process_version'],target['run_id'])),
+            'Invalid Runtime observation process pin or Run')
+
+
+def workspace_observation_successor(previous, observation):
+    require(type(observation) is dict and set(observation) == {'action','target'}
+            and observation['action'] in ('enable','rollback'), 'Invalid Runtime observation review')
+    target = observation['target']
+    workspace_observation_target(target)
+    old = previous.get('runtime_observation')
+    if 'runtime_observation' in previous:
+        workspace_observation_target(old)
+    if observation['action'] == 'rollback':
+        require(old == target, 'Runtime observation rollback must select the current target')
+        return None
+    require(old is None or old == target, 'Runtime observation target must be rolled back before replacement')
+    return target
+
+
+def workspace_observation_receipt(previous, successor, observation):
+    target = workspace_observation_successor(previous,observation)
+    require(all((key in previous) == (key in successor) and previous.get(key) == successor.get(key)
+                for key in ('scope','actor_id','run_id','handoff_id')),
+            'Runtime observation successor changed legacy authority scope')
+    require(('runtime_observation' not in successor if target is None else successor.get('runtime_observation') == target),
+            'Runtime observation successor differs from the reviewed target')
+
+
+def workspace_observation_receipt_shape(receipt, generation):
+    flags = {'activation','service_started','runtime_store_initialized','process_created','run_created'}
+    fields = {'schema','plan_sha256','root','holder','native_generation','native_sha256','command_issuer',
+              'configuration_hashes','not_before','not_after','identity_not_after','journal_capacity','scope'}|flags
+    schema = 'castalia.wallet-workspace-setup-complete.v1'
+    if generation > 1:
+        schema = 'castalia.wallet-workspace-renewal-complete.v1'
+        fields.add('previous_complete')
+        if receipt.get('scope') == WORKSPACE_PROVIDER_SCOPE:
+            fields.update(('actor_id','run_id','handoff_id'))
+        if 'runtime_observation' in receipt:
+            fields.add('runtime_observation')
+    require(set(receipt) == fields and receipt['schema'] == schema and all(receipt[key] is False for key in flags)
+            and receipt['scope'] in (WORKSPACE_AUTHORING_SCOPE,WORKSPACE_PROVIDER_SCOPE) and receipt['native_generation'] == generation
+            and receipt['journal_capacity'] == 'local_review_pilot_512'
+            and type(receipt['holder']) is dict and type(receipt['command_issuer']) is dict
+            and set(receipt['command_issuer']) == {'node_id','key_id','public_key_hex'},
+            'Closed inactive Runtime observation owner receipt required')
+
+
+def workspace_observation_config(root, path, receipt, files, verifier_sha256):
+    directory = path.parent/'config'
+    wallet = closed_json(files['wallet-command.json'])
+    authority = closed_json(files['command-authority.json'])
+    receiver = closed_json(files['runtime-receiver.json'])
+    policy = closed_json(files['runtime-policy.json'])
+    target = receipt.get('runtime_observation')
+    holder,issuer = receipt['holder'],receipt['command_issuer']
+    wallet_fields = {'schema','native_configuration','native_configuration_sha256','wallet_root','application','store_binding','expected_state'}
+    wallet_schema = 'castalia.wallet-service-command.v1'
+    if target is not None:
+        workspace_observation_target(target)
+        wallet_fields.add('runtime_observation')
+        wallet_schema = WORKSPACE_OBSERVATION_COMMAND
+    require(type(wallet) is dict and set(wallet) == wallet_fields and wallet.get('runtime_observation') == target
+            and wallet['schema'] == wallet_schema and wallet['application'] == 'runtime'
+            and wallet['native_configuration'] == str(directory/'command-authority.json')
+            and wallet['native_configuration_sha256'] == receipt['configuration_hashes']['command-authority.json']
+            and wallet['wallet_root'] == str(root/'authority/wallet')
+            and wallet['store_binding'] == {'store_id':holder['store_id'],'subject_id':holder['subject_id'],
+                'application':'runtime','purpose':holder['purpose'],'minimum_revision':holder['state_revision']},
+            'Runtime observation Wallet configuration differs from the selected receipt')
+    state = wallet['expected_state']
+    state_pin = hashlib.sha256(json.dumps(holder,sort_keys=True,separators=(',', ':'),ensure_ascii=False,allow_nan=False).encode()).hexdigest()
+    require(type(state) is dict and set(state) == {'state_revision','state_sha256'}
+            and state['state_revision'] == holder['state_revision'] and state['state_sha256'] == state_pin,
+            'Runtime observation Wallet state pin differs')
+    authority_fields = {'schema':'secs.service-authority-configuration.v1','wallet_root':str(root/'authority/wallet'),
+        'native_root':str(root/'authority/native'),'issuer_root':str(root/'authority/command-issuer'),
+        'journal_root':str(root/'authority/command-journal'),'native_generation':receipt['native_generation'],
+        'native_sha256':receipt['native_sha256'],'issuer_key_id':issuer['key_id'],'issuer_node_id':issuer['node_id'],
+        'issuer_public_key_hex':issuer['public_key_hex'],'maximum_ttl':30,'journal_capacity':receipt['journal_capacity']}
+    require(type(authority) is dict and set(authority) == set(authority_fields)|{'wallet_observation_pin'}
+            and all(authority[key] == value for key,value in authority_fields.items()),
+            'Runtime observation Native configuration differs from the selected receipt')
+    startup = authority['wallet_observation_pin']
+    require(type(startup) is dict and set(startup) == {'schema','store_id','minimum_state_revision',
+                'minimum_key_generation','expected_wallet_reference_sha256'}
+            and startup['schema'] == 'secs.wallet-current-startup-pin.v2' and startup['store_id'] == holder['store_id']
+            and startup['minimum_state_revision'] == holder['state_revision']
+            and startup['minimum_key_generation'] == holder['key_generation']
+            and type(startup['expected_wallet_reference_sha256']) is str
+            and re.fullmatch('[a-f0-9]{64}',startup['expected_wallet_reference_sha256']),
+            'Runtime observation Native Wallet reference differs from the selected holder')
+    require(receiver == {'schema':'runtime.receiver-configuration.v1','audience':'runtime://receiver-local',
+                'native_verifier':{'executable':str(root/'native/process-runtime-secs-check'),'sha256':verifier_sha256},
+                'policy_file':str(directory/'runtime-policy.json')},
+            'Runtime observation receiver differs from the reviewed verifier or policy')
+    start,end = receipt['not_before'],receipt['not_after']
+    require(type(policy) is dict and set(policy) == {'schema','audience','keys','descriptors','permissions','revoked_subject_keys'}
+            and policy['schema'] == 'runtime.receiver-policy.v1' and policy['audience'] == receiver['audience']
+            and policy['keys'] == [{'key_id':issuer['key_id'],'public_key_hex':issuer['public_key_hex'],
+                'not_before':start,'not_after':end,'production_authority':True,'revoked_at':None,'status':'active'}]
+            and policy['revoked_subject_keys'] == [] and type(policy['descriptors']) is list
+            and type(policy['permissions']) is list and len(policy['descriptors']) == len(policy['permissions']),
+            'Runtime observation policy differs from the selected issuer or validity window')
+    descriptors,permissions = {},{}
+    for descriptor,permission in zip(policy['descriptors'],policy['permissions']):
+        require(type(descriptor) is dict and set(descriptor) == {'operation','handler_id','fingerprint'}
+                and type(descriptor['operation']) is str and descriptor['operation'] not in descriptors
+                and type(descriptor['fingerprint']) is str and re.fullmatch('[a-f0-9]{64}',descriptor['fingerprint'])
+                and type(permission) is dict and set(permission) == {'operation','subject_id','key_id','effect',
+                    'resource','resource_match','active','not_before_ms','not_after_ms'}
+                and permission['operation'] == descriptor['operation'] and permission['subject_id'] == holder['subject_id']
+                and permission['key_id'] == holder['key_id'] and permission['effect'] == 'allow' and permission['active'] is True
+                and permission['not_before_ms'] == start*1000 and permission['not_after_ms'] == end*1000,
+                'Invalid Runtime observation policy descriptor or permission')
+        op = descriptor['operation']
+        descriptors[op] = (descriptor['handler_id'],descriptor['fingerprint'])
+        permissions[op] = (permission['resource_match'],permission['resource'])
+    expected = {} if target is None else dict(zip(WORKSPACE_OBSERVATION_DESCRIPTORS,('store',
+        'versions/'+target['pin']['process_version']+'/graph','runs/'+target['run_id']+'/observation')))
+    require({name:descriptors[name] for name in WORKSPACE_OBSERVATION_DESCRIPTORS if name in descriptors}
+                == {name:WORKSPACE_OBSERVATION_DESCRIPTORS[name] for name in expected}
+            and {name:permissions[name] for name in WORKSPACE_OBSERVATION_DESCRIPTORS if name in permissions}
+                == {name:('exact',resource) for name,resource in expected.items()},
+            'Runtime observation policy differs from the exact reviewed operations')
+    scope = [(op,descriptors[op],permissions[op]) for op in descriptors if op not in WORKSPACE_OBSERVATION_DESCRIPTORS]
+    return scope,state['state_sha256']
+
+
+def workspace_observation_receipt_selection(root, path, receipt, plan, files):
+    generation = receipt['native_generation'] - 1
+    previous = root/'authority/COMPLETE.json' if generation == 1 else root/'authority/renewals'/str(generation)/'COMPLETE.json'
+    binding = plan.get('previous_complete')
+    require(set(plan) == WORKSPACE_RENEWAL_FIELDS|{'observation'}
+            and type(binding) is dict and set(binding) == {'path','sha256'} and binding['path'] == str(previous)
+            and type(binding['sha256']) is str and re.fullmatch('[a-f0-9]{64}',binding['sha256'])
+            and all(type(plan[key]) is str and re.fullmatch('[a-f0-9]{64}',plan[key])
+                    for key in ('wallet_command_sha256','verifier_sha256'))
+            and plan['not_before'] == str(receipt.get('not_before')) and plan['not_after'] == str(receipt.get('not_after'))
+            and plan.get('workspace_root') == str(root), 'Invalid Runtime observation predecessor binding')
+    raw = bounded_private(previous)
+    old = closed_json(raw)
+    require(hashlib.sha256(raw).hexdigest() == binding['sha256'] and type(old) is dict
+            and old.get('root') == str(root) and old.get('native_generation') == generation
+            and old.get('activation') is False and type(old.get('configuration_hashes')) is dict
+            and set(old['configuration_hashes']) == WORKSPACE_CONFIGS,
+            'Runtime observation predecessor receipt changed')
+    workspace_observation_receipt_shape(old,generation)
+    workspace_observation_receipt_shape(receipt,generation+1)
+    workspace_renewal_identity(old,receipt,plan)
+    old_scope,old_state = workspace_observation_config(root,previous,old,workspace_receipt_files(previous,old),plan['verifier_sha256'])
+    scope,_ = workspace_observation_config(root,path,receipt,files,plan['verifier_sha256'])
+    require(scope == old_scope and receipt['holder'].get('previous_state_sha256') == old_state,
+            'Runtime observation successor changed legacy rules or the Wallet predecessor')
+
+
+def workspace_observation_preflight(root, plan, rows, retained=None):
+    predecessor = plan['previous_complete']
+    if retained is None:
+        previous,pin = workspace_selected(root)
+        require(predecessor['path'] == str(previous) and (pin is None or pin == predecessor['sha256']),
+                'Runtime observation review selects another predecessor')
+    else:
+        require(predecessor == retained, 'Retained Runtime observation predecessor changed')
+        previous = Path(retained['path'])
+    receipt = workspace_receipt(root,previous,predecessor['sha256'])
+    workspace_observation_successor(receipt,plan['observation'])
+    old_start,old_end,identity_end = (receipt.get(key) for key in ('not_before','not_after','identity_not_after'))
+    require(all(type(value) is int for value in (old_start,old_end,identity_end))
+            and old_start <= int(plan['not_before']) and old_end < int(plan['not_after']) <= identity_end,
+            'Runtime observation window does not extend the current receipt within the same identity')
+    for role,pin_field in (('wallet-command','wallet_command_sha256'),('context-verifier','verifier_sha256')):
+        row = rows[role]
+        require(row['sha256'] == plan[pin_field], 'Runtime observation executable pins changed')
+        check_native_payload(private(root/'native'/row['filename']),row)
+    directory = workspace_config_directory(root,receipt)
+    receiver = closed_json(bounded_private(directory/'runtime-receiver.json'))
+    require(type(receiver) is dict and receiver.get('native_verifier') == {
+        'executable':str(root/'native'/rows['context-verifier']['filename']),
+        'sha256':plan['verifier_sha256'],
+    }, 'Runtime observation predecessor verifier differs from the installed pin')
+    workspace_observation_receipt_shape(receipt,receipt['native_generation'])
+    workspace_observation_config(root,previous,receipt,workspace_receipt_files(previous,receipt),plan['verifier_sha256'])
+
+
+def workspace_renewal_plan(root, selection, *, observation_review=False, retained=None):
+    """Read exact renewal bytes. Observation review is separate from existing apply callers."""
     raw = bounded_private(root/WORKSPACE_RENEW_PLAN,16384)
     require(type(selection) is str and re.fullmatch('[a-f0-9]{64}',selection)
             and hashlib.sha256(raw).hexdigest() == selection, 'Workspace renewal plan changed after review')
     value = closed_json(raw)
-    ordinary = {'schema','workspace_root','previous_complete','not_before','not_after','wallet_command_sha256','verifier_sha256'}
+    ordinary = WORKSPACE_RENEWAL_FIELDS
     live = ordinary | {'actor_id','run_id','handoff_id'}
-    require(type(value) is dict and set(value) == (live if value.get('schema') == 'castalia.wallet-workspace-live-provider-authority.v1' else ordinary)
-            and value['schema'] in {'castalia.wallet-workspace-renewal.v1','castalia.wallet-workspace-live-provider-authority.v1'}
-            and value['workspace_root'] == str(root),
+    schemas = {'castalia.wallet-workspace-renewal.v1':ordinary, 'castalia.wallet-workspace-live-provider-authority.v1':live}
+    if observation_review:
+        schemas = {WORKSPACE_OBSERVATION_REVIEW:ordinary | {'observation'}}
+    require(type(value) is dict and type(value.get('schema')) is str and value['schema'] in schemas
+            and set(value) == schemas[value['schema']] and value['workspace_root'] == str(root),
             'Invalid workspace renewal proposal')
     if value['schema'] == 'castalia.wallet-workspace-live-provider-authority.v1':
         require(type(value['actor_id']) is str and re.fullmatch('[a-zA-Z0-9._:-]{1,128}',value['actor_id'])
@@ -989,28 +1219,34 @@ def workspace_renewal_plan(root, selection):
     rows = {row['role']:row for row in native_rows(workspace_profile(root))}
     require(value['wallet_command_sha256'] == rows['wallet-command']['sha256']
             and value['verifier_sha256'] == rows['context-verifier']['sha256'], 'Renewal executable pins changed')
+    if value['schema'] == WORKSPACE_OBSERVATION_REVIEW:
+        workspace_observation_preflight(root,value,rows,retained)
     return raw,value
 
 
-def workspace_prepare_renewal(root, expected=None, *, actor_id=None, run_id=None, handoff_id=None):
+def workspace_prepare_renewal(root, expected=None, *, actor_id=None, run_id=None, handoff_id=None, observation=None):
     require(not workspace_holds(root), 'Workspace renewal or cleanup must be reconciled')
     workspace_stopped(root)
     require(not workspace_admission(root)[0]['enabled'],
             'Close Runtime run admission before changing authority')
     receipt = workspace_ready(root)
+    observed = observation is not None
+    if observed:
+        workspace_observation_successor(receipt,observation)
+    else:
+        require('runtime_observation' not in receipt, 'Review the active Runtime observation scope explicitly')
     previous,pin = workspace_selected(root)
     previous_raw = bounded_private(previous)
     require(pin is None or hashlib.sha256(previous_raw).hexdigest() == pin, 'Selected workspace receipt changed')
     plan = root/WORKSPACE_RENEW_PLAN
     old = bounded_private(plan,16384) if plan.exists() or plan.is_symlink() else None
     require((hashlib.sha256(old).hexdigest() if old is not None else None) == expected, 'Workspace renewal proposal changed after review')
-    if old is not None:
-        workspace_store(root/'config'/('workspace-renewal-proposal-history-'+expected+'.json'),old)
     at = int(time.time());start=at-5;end=at+3590
     identity_end = receipt.get('identity_not_after',receipt.get('holder',{}).get('not_after'))
     require(type(identity_end) is int and end <= identity_end, 'Machine identity cannot cover the proposed permission window; identity is retained')
     rows={row['role']:row for row in native_rows(workspace_profile(root))}
     provider = actor_id is not None or run_id is not None or handoff_id is not None
+    require(not (provider and observed), 'Runtime observation review retains the existing provider scope')
     require(not provider or (type(actor_id) is str and re.fullmatch('[a-zA-Z0-9._:-]{1,128}',actor_id)
             and type(handoff_id) is str and re.fullmatch('[a-f0-9]{64}',handoff_id)
             and run_id == 'handoff-'+handoff_id[:48]),
@@ -1020,11 +1256,19 @@ def workspace_prepare_renewal(root, expected=None, *, actor_id=None, run_id=None
            'not_before':str(start),'not_after':str(end),
            'wallet_command_sha256':rows['wallet-command']['sha256'],'verifier_sha256':rows['context-verifier']['sha256']}
     if provider:value.update(actor_id=actor_id,run_id=run_id,handoff_id=handoff_id)
+    if observed:
+        value.update(schema=WORKSPACE_OBSERVATION_REVIEW,observation=observation)
+        workspace_observation_preflight(root,value,rows)
+    if old is not None:
+        workspace_store(root/'config'/('workspace-renewal-proposal-history-'+expected+'.json'),old)
     raw=workspace_bytes(value);workspace_store(plan,raw,replace=old is not None)
     return {'schema':'hub.workspace-renewal-proposal.v1','plan_sha256':hashlib.sha256(raw).hexdigest(),
             'not_before':value['not_before'],'not_after':value['not_after'],'identity_not_after':str(identity_end),
-            'same_identity':True,'authority_changed':provider,
-            **({'actor_id':actor_id,'run_id':run_id,'handoff_id':handoff_id,'permission_count':23} if provider else {})}
+            'same_identity':True,'authority_changed':provider or observed,
+            **({'actor_id':actor_id,'run_id':run_id,'handoff_id':handoff_id,'permission_count':23} if provider else {}),
+            **({'observation':observation,'operations':list(WORKSPACE_OBSERVATION_DESCRIPTORS),
+                'previous_complete':value['previous_complete'],'wallet_command_sha256':value['wallet_command_sha256'],
+                'verifier_sha256':value['verifier_sha256']} if observed else {})}
 
 
 def workspace_renewal_identity(old,new,plan):
@@ -1036,7 +1280,9 @@ def workspace_renewal_identity(old,new,plan):
             and new.get('command_issuer') == old.get('command_issuer')
             and new.get('identity_not_after',b.get('not_after')) == old.get('identity_not_after',a.get('not_after'))
             and new.get('journal_capacity') == old.get('journal_capacity'), 'Renewal changed identity, issuer or capacity')
-    if plan['schema'] == 'castalia.wallet-workspace-live-provider-authority.v1':
+    if plan['schema'] == WORKSPACE_OBSERVATION_REVIEW:
+        workspace_observation_receipt(old,new,plan['observation'])
+    elif plan['schema'] == 'castalia.wallet-workspace-live-provider-authority.v1':
         require(new.get('scope') == WORKSPACE_PROVIDER_SCOPE
                 and new.get('actor_id') == plan['actor_id'] and new.get('run_id') == plan['run_id']
                 and new.get('handoff_id') == plan['handoff_id'],
@@ -1052,22 +1298,91 @@ def workspace_frank(root, action, master, pin, input_path=None, input_pin=None):
     return workspace_run(argv,root)
 
 
-def workspace_renew(root, selection, *, resume=False):
+def workspace_observation_operation(root, selection):
+    operation = closed_json(bounded_private(root/WORKSPACE_RENEW_HOLD))
+    fields = {'schema','plan_sha256','previous_complete','previous_configuration_sha256',
+              'previous_admission_sha256','previous_selection_sha256','successor_generation'}
+    require(type(operation) is dict and set(operation) == fields
+            and operation['schema'] == 'hub.workspace-renewal-operation.v1' and operation['plan_sha256'] == selection
+            and type(operation['previous_complete']) is dict
+            and type(operation['successor_generation']) is int and 1 < operation['successor_generation'] <= 9007199254740991
+            and all(type(operation[key]) is str and re.fullmatch('[a-f0-9]{64}',operation[key])
+                    for key in ('previous_configuration_sha256','previous_admission_sha256'))
+            and (operation['previous_selection_sha256'] is None or type(operation['previous_selection_sha256']) is str
+                 and re.fullmatch('[a-f0-9]{64}',operation['previous_selection_sha256'])),
+            'Resume requires the exact retained Runtime observation renewal')
+    return operation
+
+
+def workspace_observation_resume_selection(root, selection, operation):
+    path = root/WORKSPACE_SELECTION
+    raw = bounded_private(path,4096) if path.exists() or path.is_symlink() else None
+    if (hashlib.sha256(raw).hexdigest() if raw is not None else None) == operation['previous_selection_sha256']:
+        return
+    selected,pin = workspace_selected(root)
+    current = workspace_receipt(root,selected,pin)
+    require(current.get('native_generation') == operation['successor_generation']
+            and current.get('plan_sha256') == selection and current.get('previous_complete') == operation['previous_complete'],
+            'Selected Runtime observation generation changed during renewal')
+
+
+def workspace_observation_completed(root, selection):
+    operation_dir = root/'logs'/('workspace-renewal-'+selection)
+    result = closed_json(bounded_private(operation_dir/'COMPLETE.json'))
+    path,pin = workspace_selected(root)
+    receipt = workspace_ready(root)
+    observation_plan = bounded_private(root/'config'/('workspace-renewal-plan-history-'+selection+'.json'),16384)
+    require(type(result) is dict and set(result) == {'schema','plan_sha256','previous_complete','complete',
+                'configuration_sha256','migration_sha256','journal','commands_preserved','identity_preserved','execution_enabled'}
+            and result.get('schema') == 'hub.workspace-renewal-complete.v1'
+            and result.get('plan_sha256') == selection and result.get('complete') == {'path':str(path),'sha256':pin}
+            and receipt['plan_sha256'] == selection and receipt.get('previous_complete') == result.get('previous_complete')
+            and hashlib.sha256(observation_plan).hexdigest() == selection
+            and closed_json(observation_plan).get('schema') == WORKSPACE_OBSERVATION_REVIEW
+            and result.get('configuration_sha256') == sha(root/'config/frank-workspace.json')
+            and result.get('execution_enabled') is False and result.get('commands_preserved') is True
+            and result.get('identity_preserved') is True, 'Runtime observation renewal is no longer selected')
+    return result
+
+
+def workspace_renewal_readiness(readiness, expected):
+    require(type(readiness) is dict and readiness.get('schema') == 'frank.workspace-renewal-readiness.v1'
+            and readiness.get('configuration_sha256') == expected and readiness.get('journal') in {'absent','bound'}
+            and readiness.get('ready') is True and readiness.get('pending_commands') == 0
+            and readiness.get('cleanup_retained') is False, 'Frank renewal readiness is unresolved')
+
+
+def workspace_renew(root, selection, *, resume=False, observation_review=False):
     workspace_stopped(root)
-    raw,plan=workspace_renewal_plan(root,selection)
+    retained = None
+    if observation_review:
+        require(type(selection) is str and re.fullmatch('[a-f0-9]{64}',selection), 'Supply the reviewed Runtime observation plan')
+        if resume:
+            marker = root/WORKSPACE_RENEW_HOLD
+            if not marker.exists() and not marker.is_symlink():
+                return workspace_observation_completed(root,selection)
+            retained = workspace_observation_operation(root,selection)
+    raw,plan=workspace_renewal_plan(root,selection,observation_review=observation_review,
+                                    retained=None if retained is None else retained['previous_complete'])
     history=root/'config'/('workspace-renewal-plan-history-'+selection+'.json')
     operation_dir=root/'logs'/('workspace-renewal-'+selection)
     marker=root/WORKSPACE_RENEW_HOLD
     if resume:
-        operation=closed_json(bounded_private(marker))
+        operation=retained if retained is not None else closed_json(bounded_private(marker))
         require(type(operation) is dict and operation.get('schema') == 'hub.workspace-renewal-operation.v1'
                 and operation.get('plan_sha256') == selection, 'Resume requires the exact retained renewal')
         require(bounded_private(history,16384) == raw, 'Retained renewal plan changed')
+        if observation_review:
+            workspace_observation_resume_selection(root,selection,operation)
     else:
         require(not workspace_holds(root), 'Workspace renewal or cleanup must be reconciled')
         old=workspace_ready(root);previous,pin=workspace_selected(root);previous_raw=bounded_private(previous)
         require(plan['previous_complete'] == {'path':str(previous),'sha256':hashlib.sha256(previous_raw).hexdigest()}, 'Renewal selects another predecessor')
         require(type(old.get('native_generation')) is int and 1 <= old['native_generation'] < 9007199254740991, 'Invalid native generation')
+        if observation_review:
+            require(workspace_admission(root)[0]['enabled'] is False, 'Close Runtime run admission before Runtime observation renewal')
+        else:
+            require('runtime_observation' not in old, 'Review the active Runtime observation scope explicitly')
         master=bounded_private(root/'config/frank-workspace.json');admission=bounded_private(root/'config/workspace-admission.json')
         selected=bounded_private(root/WORKSPACE_SELECTION,4096) if (root/WORKSPACE_SELECTION).exists() else None
         if not operation_dir.exists():
@@ -1109,15 +1424,12 @@ def workspace_renew(root, selection, *, resume=False):
             require(bounded_private(root/'config/frank-workspace.json') == next_bytes, 'Retained successor client composition changed')
             expected_readiness=hashlib.sha256(next_bytes).hexdigest()
             readiness=workspace_frank(root,'check-renewal',root/'config/frank-workspace.json',expected_readiness)
-        require(type(readiness) is dict and readiness.get('schema') == 'frank.workspace-renewal-readiness.v1'
-                and readiness.get('configuration_sha256') == expected_readiness
-                and readiness.get('journal') in {'absent','bound'}
-                and readiness.get('ready') is True and readiness.get('pending_commands') == 0
-                and readiness.get('cleanup_retained') is False, 'Frank renewal readiness is unresolved')
+        workspace_renewal_readiness(readiness,expected_readiness)
         workspace_store(operation_dir/('readiness-'+expected_readiness+'.json'),workspace_bytes(readiness))
         workspace_store(native_started,workspace_bytes({'plan_sha256':selection}))
         output=workspace_run([root/'native/castalia-wallet-workspace-setup','resume-renewal' if resume else 'renew','--plan',history,'--plan-sha256',selection],root,native_renewal=True)
         require(type(output) is dict and output.get('schema') == 'castalia.wallet-workspace-renewal-output.v1'
+                and (not observation_review or set(output) == {'schema','status','complete'})
                 and output.get('status') == 'configured_not_activated'
                 and type(output.get('complete')) is dict and set(output['complete']) == {'path','sha256'}
                 and output['complete']['path'] == str(new_path), 'Native renewal output differs from retained plan')
@@ -1149,6 +1461,9 @@ def workspace_renew(root, selection, *, resume=False):
             migration={'schema':'frank.workspace-migration.v1',
                        'previous_configuration':{'path':str(old_master),'sha256':operation['previous_configuration_sha256']},
                        'previous_complete':plan['previous_complete'],'renewed_complete':output['complete']}
+            if observation_review and plan['observation']['action'] == 'rollback':
+                migration.update(schema='frank.workspace-observation-rollback.v1',
+                                 runtime_observation=plan['observation']['target'])
             migration_raw=workspace_bytes(migration);migration_path=operation_dir/'migration.json';workspace_store(migration_path,migration_raw)
             migration_sha=hashlib.sha256(migration_raw).hexdigest()
             workspace_store(root/'config/frank-workspace.json',next_master,replace=True)
@@ -1161,6 +1476,21 @@ def workspace_renew(root, selection, *, resume=False):
                     and result.get('renewed_complete_sha256') == new_pin and result.get('commands_preserved') is True,
                     'Frank migration result differs from retained composition')
         workspace_store(operation_dir/'migration-result.json',workspace_bytes({k:v for k,v in result.items() if k != 'duplicate'}))
+        if observation_review:
+            next_pin = hashlib.sha256(next_master).hexdigest()
+            rebound = workspace_frank(root,'check-renewal',root/'config/frank-workspace.json',next_pin)
+            workspace_renewal_readiness(rebound,next_pin)
+            require(rebound['journal'] == readiness['journal'], 'Frank journal changed during Runtime observation renewal')
+            workspace_stopped(root)
+            require(not workspace_holds(root,own_renewal=True), 'Runtime observation approval or cleanup changed before selection')
+            rows = {row['role']:row for row in native_rows(workspace_profile(root))}
+            workspace_observation_preflight(root,plan,rows,operation['previous_complete'])
+            require(workspace_receipt(root,new_path,new_pin) == new, 'Runtime observation successor changed before selection')
+            require(closed_json(bounded_private(marker)) == operation and bounded_private(history,16384) == raw
+                    and bounded_private(root/WORKSPACE_RENEW_PLAN,16384) == raw
+                    and bounded_private(root/'config/frank-workspace.json') == next_master,
+                    'Runtime observation review or Frank composition changed before selection')
+            workspace_observation_resume_selection(root,selection,operation)
         current_admission=bounded_private(root/'config/workspace-admission.json')
         require(current_admission in (bounded_private(operation_dir/'previous-admission.json'),next_admission), 'Run admission changed during renewal')
         workspace_store(root/'config/workspace-admission.json',next_admission,replace=True)
@@ -1225,7 +1555,7 @@ def workspace_ready(root, *, own_renewal=False, own_upgrade=False):
     return receipt
 
 
-def workspace_run(argv, root, *, native_renewal=False):
+def workspace_run(argv, root, *, native_renewal=False, transport_oidc=False):
     if native_renewal:
         operation = closed_json(bounded_private(root/WORKSPACE_RENEW_HOLD))
         require(len(argv) == 6 and argv[0] == root/'native/castalia-wallet-workspace-setup'
@@ -1249,7 +1579,8 @@ def workspace_run(argv, root, *, native_renewal=False):
     resolved = False
     with tempfile.TemporaryFile(dir=root/'logs') as out, tempfile.TemporaryFile(dir=root/'logs') as err:
         try:
-            child = subprocess.Popen([str(x) for x in argv], cwd=root, env=environment(root),
+            child = subprocess.Popen([str(x) for x in argv], cwd=root,
+                                     env=environment(root, transport_oidc=transport_oidc),
                                      stdin=subprocess.DEVNULL, stdout=out, stderr=err)
             deadline = time.monotonic()+90
             reason = None
@@ -1758,14 +2089,21 @@ def workspace_provider_worker(root, action, requester_policy_sha256=None, provid
                 and type(value['lease_seconds']) is int and 30 <= value['lease_seconds'] <= 3600,
                 'Invalid provider pull configuration')
         token=root/'config/provider-vercel-oidc-token'
-        require(token.exists() and not token.is_symlink() and 0 < token.stat().st_size <= 16385,
-                'Owner-private provider transport credential is required')
-        private(token)
+        token_file = token.exists() or token.is_symlink()
+        if token_file:
+            require(not token.is_symlink() and 0 < token.stat().st_size <= 16385,
+                    'Owner-private provider transport credential is required')
+            private(token)
+        else:
+            require(type(os.environ.get('VERCEL_OIDC_TOKEN')) is str,
+                    'Owner-private provider transport credential is required')
         argv += ['--region',value['region'],'--topic',value['topic'],
                  '--consumer-group',value['consumer_group'],'--limit','1',
                  '--lease-seconds',str(value['lease_seconds']),
                  '--intake-opener',root/'native'/row['filename'],
-                 '--intake-opener-sha256',row['sha256'],'--oidc-token-file',token]
+                 '--intake-opener-sha256',row['sha256']]
+        if token_file:
+            argv += ['--oidc-token-file',token]
     elif action in admission_actions | lifecycle_actions:
         service_status=workspace_provider_service_status(root)
         require(service_status['state'] == 'configured_native_unqualified'
@@ -1813,7 +2151,8 @@ def workspace_provider_worker(root, action, requester_policy_sha256=None, provid
                 and hashlib.sha256(bounded_private(policy,262144)).hexdigest() == requester_policy_sha256,
                 'Exact reviewed requester policy is required')
         argv += ['--requester-policy',policy]
-    result=workspace_run(argv,root)
+    result=workspace_run(argv,root,
+                         transport_oidc=action in pull_actions and not token_file)
     require(type(result) is dict and set(result) in (
                 {'schema','command','processed','results'},
                 {'schema','command','processed','results','error','recovery'})
@@ -2064,7 +2403,13 @@ def workspace_report(root):
         try:
             operation = closed_json(bounded_private(marker))
             pin = operation.get('plan_sha256')
-            raw,plan = workspace_renewal_plan(root,pin)
+            current_plan = closed_json(bounded_private(root/WORKSPACE_RENEW_PLAN,16384))
+            observation_review = type(current_plan) is dict and current_plan.get('schema') == WORKSPACE_OBSERVATION_REVIEW
+            if observation_review:
+                operation = workspace_observation_operation(root,pin)
+                workspace_observation_resume_selection(root,pin,operation)
+            raw,plan = workspace_renewal_plan(root,pin,observation_review=observation_review,
+                                            retained=operation['previous_complete'] if observation_review else None)
             require(operation.get('schema') == 'hub.workspace-renewal-operation.v1'
                     and operation.get('previous_complete') == plan['previous_complete']
                     and bounded_private(root/'config'/('workspace-renewal-plan-history-'+pin+'.json'),16384) == raw,
@@ -2094,6 +2439,15 @@ def workspace_action(root, action, raw=None, expected=None, selection=None, *, a
         return workspace_prepare_renewal(root,selection)
     if action in {'workspace-renew','workspace-renew-resume'}:
         return workspace_renew(root,selection,resume=action=='workspace-renew-resume')
+    if action == 'workspace-runtime-observation-prepare':
+        require(type(raw) is str and 0 < len(raw.encode()) <= 16384 and expected is None,
+                'Supply the closed Runtime observation review via standard input')
+        observation = closed_json(raw)
+        require(type(observation) is dict, 'Invalid Runtime observation review')
+        return workspace_prepare_renewal(root,selection,observation=observation)
+    if action in {'workspace-runtime-observation-apply','workspace-runtime-observation-resume'}:
+        require(raw is None and expected is None, 'Runtime observation apply and resume accept only the reviewed plan pin')
+        return workspace_renew(root,selection,resume=action.endswith('-resume'),observation_review=True)
     if action == 'workspace-provider-authority-prepare':
         return workspace_prepare_renewal(root,selection,actor_id=actor_id,run_id=run_id,handoff_id=handoff_id)
     if action in {'workspace-provider-authority','workspace-provider-authority-resume'}:
@@ -2501,9 +2855,11 @@ def main():
     try:
         request_raw = None
         if args.request_stdin:
-            require(args.action == 'workspace-command', 'Standard input is only accepted for workspace commands')
-            request_bytes = sys.stdin.buffer.read(65537)
-            require(0 < len(request_bytes) <= 65536, 'Workspace input exceeds its bound')
+            require(args.action in {'workspace-command','workspace-runtime-observation-prepare'},
+                    'Standard input is only accepted for workspace commands and Runtime observation review preparation')
+            bound = 16384 if args.action == 'workspace-runtime-observation-prepare' else 65536
+            request_bytes = sys.stdin.buffer.read(bound+1)
+            require(0 < len(request_bytes) <= bound, 'Workspace input exceeds its bound')
             request_raw = request_bytes.decode('utf-8')
         if args.action == 'bundle':
             require(args.wheelhouse and args.output, 'Supply wheelhouse and output')

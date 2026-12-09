@@ -8,8 +8,10 @@ import {matrixClient} from '../setup/matrix-client.mjs';
 import {requestJSON,endpoint} from '../setup/network.mjs';
 import {check,digest} from '../setup/catalog.mjs';
 import {operatorCsrf} from '../operator-session.mjs';
+import {checkedCaseEncryptionSelection,checkManagedCaseAccount} from './case-dispatch-encryption.mjs';
 const roomValid=v=>typeof v==='string'&&/^![^\s:]+:[^\s]+$/.test(v)&&v.length<=512;
 const closed=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k))&&keys.every(k=>Object.hasOwn(v,k));
+const matchesSource=(source,c)=>c.binding===source.binding&&c.session.userId===source.userId&&c.session.deviceId===source.deviceId&&digest({endpoint:c.base,userId:c.session.userId})===source.accountKey;
 const registryKey=Symbol.for('zenith.hub.matrix.conversation-engines.v1'),engines=globalThis[registryKey] ||= new Map(),serial=new Map();
 async function lock(key,action){const before=serial.get(key)||Promise.resolve();let release;const after=new Promise(r=>release=r);serial.set(key,after);await before.catch(()=>{});try{return await action();}finally{release();if(serial.get(key)===after)serial.delete(key);}}
 function publicError(e){
@@ -147,6 +149,37 @@ export function createConversationController({env=process.env,root=env.ZENITH_HU
    const latest=await context(source.instanceId,source.roomId);check(latest,matches(latest),'intake_account_changed');
    if(failed)throw Object.assign(Error('intake_waiting_for_room_key'),{code:'intake_waiting_for_room_key',status:409});
    return result;
+  });
+ },async readCaseEvent(source,sourceEvent){
+  return lock(root+'/'+source.instanceId,async()=>{
+   check(sourceEvent,sourceEvent?.homeserver_id===source.homeserverId&&sourceEvent?.room_id===source.roomId,'matrix_chat_case_event_invalid');
+   const current=await context(source.instanceId,source.roomId);
+   check(current,matchesSource(source,current),'matrix_chat_account_changed');
+   const crypto=await engine(current);
+   check(crypto,typeof crypto.readCaseEvent==='function','matrix_chat_case_event_unavailable');
+   const value=await crypto.readCaseEvent(sourceEvent);
+   const latest=await context(source.instanceId,source.roomId);
+   check(latest,matchesSource(source,latest),'matrix_chat_account_changed');
+   return value;
+  });
+ },async encryptCase(source,selection,authorizeCase){
+  check(authorizeCase,typeof authorizeCase==='function','matrix_chat_case_encryption_unreviewed');
+  const original=checkedCaseEncryptionSelection(selection),{account,route}=original;
+  check(source,source?.roomId===route.room_id&&source.homeserverId===route.homeserver_id,'matrix_chat_case_encryption_unreviewed');
+  return lock(root+'/'+source.instanceId,async()=>{
+   function requireContext(current){
+    check(current,matchesSource(source,current),'matrix_chat_account_changed');
+    checkManagedCaseAccount(account,current.base,current.session);
+    check(current,current.room.encrypted&&current.room.permissions.canSend,'matrix_chat_case_encryption_unreviewed');
+   }
+   await authorizeCase();
+   const current=await context(source.instanceId,source.roomId);requireContext(current);
+   const crypto=await engine(current);
+   check(crypto,typeof crypto.encryptCase==='function','matrix_chat_case_encryption_unavailable');
+   const ciphertext=await crypto.encryptCase(original,authorizeCase);
+   requireContext(await context(source.instanceId,source.roomId));
+   await authorizeCase();
+   return ciphertext;
   });
  },async devicePost(r,body){
   admit(r);const reading=body?.operation==='state',base=['schema','operation','instanceId'],fields=reading?base:[...base,'binding','actionId','device','flowId','requestId'];

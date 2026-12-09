@@ -1,0 +1,31 @@
+# Exact historical false positives reviewed 2026-12-07.
+# Storage-key constant, source expressions, pinned source commit, SHA256 fingerprints,
+# and ontology key zn/vocabulary. No rule, path or future commit is excluded.
+a1f08ff081c8bc17e04087643bc1bf2cda90dfc5:src/components/hub/procedures/procedure-client.ts:generic-api-key:32
+37057283ee63fbd0032b9e9d657af30d363f1cf1:src/lib/matrix/admin-controller.mjs:generic-api-key:84
+56db343ed7923bd13812cf1a7ed19d6fe09c8b3f:src/lib/matrix/conversations.mjs:generic-api-key:63
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/guided-setup/resource-graph-review-2026-11-22.md:sourcegraph-access-token:11
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/diagrams/physical-model.json:generic-api-key:10
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/diagrams/model.json:generic-api-key:11
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/foundation-validation.json:generic-api-key:94
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/foundation-validation.json:generic-api-key:102
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/catalog/input-baseline.json:generic-api-key:5
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/catalog/input-baseline.json:generic-api-key:132
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/catalog/input-baseline.json:generic-api-key:152
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/foundation-inputs.json:generic-api-key:4
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-4/diagrams/physical-model.json:generic-api-key:10
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-4/diagrams/model.json:generic-api-key:11
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-5/diagrams/physical-model.json:generic-api-key:10
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-5/foundation-validation.json:generic-api-key:94
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-5/foundation-validation.json:generic-api-key:102
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-5/diagrams/model.json:generic-api-key:11
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-validation.json:generic-api-key:132
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-validation.json:generic-api-key:146
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/history/draft-5/foundation-inputs.json:generic-api-key:4
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-inputs.json:generic-api-key:4
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-inputs.json:generic-api-key:117
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-inputs.json:generic-api-key:136
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-inputs.json:generic-api-key:229
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-inputs.json:generic-api-key:230
+b6509b26b7a8408c8a992ca05ae9d5526ce87713:docs/hub-application-db-draft/integration-inputs.json:generic-api-key:232
+676a9145d62e47297faf83259c2865fcaca98484:profiles/object-store/ontology/zenith-0.1.0/domains.json:generic-api-key:37

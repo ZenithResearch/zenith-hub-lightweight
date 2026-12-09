@@ -1,0 +1,41 @@
+{
+  "schema": "zenith.hub-staging-provider-input-updates.v1",
+  "previousLedgerSha256": "f90890b2989d4446ecb1473e13a889aa837b8088d671e894772e2c086501cf12",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "920d2c0ad8cb821e285f9737607c33468c11a2ed9ab77cd35fcb7c84d3db5a62",
+      "sha256": "ad18e1f6544d781b1b787ff83e7d2b7900b49075f4c1a358b9b2435990571700",
+      "reason": "Consolidate the existing provider credential PR while preserving the file-custody path and current setup code. Only explicit Queue pulls may inherit the bounded Vercel credential; no forwarding is enabled.",
+      "evidence": [
+        "docs/provider-workspace-activation.md",
+        "tests/test_provider_activation.py"
+      ]
+    },
+    {
+      "path": "profiles/process-macos/process_mac.py",
+      "previousSha256": "0bf66a6886447511691c5eeb2936c5797e21b6c17e5f70bcff263fd8cecfdaf5",
+      "sha256": "07b9a5a3b36254c0f945dab5070aa02c47aebf9947ba9fff771c5a90945f7cb9",
+      "reason": "Consolidate the existing provider credential PR while preserving the file-custody path and current setup code. Only explicit Queue pulls may inherit the bounded Vercel credential; no forwarding is enabled.",
+      "evidence": [
+        "docs/provider-workspace-activation.md",
+        "tests/test_provider_activation.py"
+      ]
+    }
+  ],
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "tests/test_provider_activation.py",
+        "previousSha256": "2e1adfbb8912a95de43dcf07fc7eb67a9c10dbbe8407ab9d9681756d30e3d0fa",
+        "sha256": "cb4210ed50f173b0e898becb0f418cc64ba2d2d91148bf12837e6f61a7a962ec",
+        "reason": "Retain the older provider credential PR and its regression coverage in the staging consolidation; production forwarding and all existing identities stay unchanged.",
+        "evidence": [
+          "docs/provider-workspace-activation.md",
+          "tests/test_provider_activation.py"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": []
+  }
+}

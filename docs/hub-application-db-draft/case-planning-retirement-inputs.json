@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-planning-retirement-input-updates.v1",
+  "previousLedgerSha256": "fddbe2caf703a20cf8ac49c9ccc8988fbd5ecdce67adab1722879cb6ce1281e9",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "7f3c2a120222cfb227c09163595224dd4bd622f93248e3a43097e3f6faf97980",
+      "sha256": "09be5261c7e4ac5766a59dc8f37af33704c8bc5910a0f205aac40644cacac66e",
+      "reason": "Use shared explicit retirement controls for an absent stale Case planning command.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/case-planning.test.mjs"
+      ]
+    }
+  ]
+}

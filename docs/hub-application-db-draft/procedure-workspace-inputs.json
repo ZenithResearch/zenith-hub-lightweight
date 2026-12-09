@@ -1,0 +1,52 @@
+{
+  "schema": "zenith.hub-procedure-workspace-input-updates.v1",
+  "previousLedgerSha256": "68e2361b752d6c82b4e669d01784872f5c2b0cbc2779a9b0aeaa7434a6571758",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "ab4c1abee610c016ac99a2acd7df9a74caba19d604c9b631f72a36a5accff765",
+      "sha256": "841922ae960a2f321e3218d37d5492fa0d5670a4acf35c736b16e1ba7bcd2f9c",
+      "reason": "Pin the reviewed shared Procedures library and workspace navigation.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/deployer/procedure-workspace-client.test.mjs"
+      ]
+    }
+  ],
+  "baselines": {
+    "integration-inputs.json": [
+      {
+        "path": "src/lib/owned-process.mjs",
+        "previousSha256": "054e4d2494fb3ea63dba914a6c672c69774f6ee2ed799b4bdbdd3bc2e9dfc780",
+        "sha256": "3b4c272048ff6627693e4d8e8782fc390fffb4dc88b8e2ced6256ce587a2c162",
+        "reason": "Admit a fixed, larger Procedure upload limit while keeping the shared controller default unchanged.",
+        "evidence": [
+          "tests/deployer/procedure-workspace.test.mjs",
+          "tests/deployer/workspace.test.mjs"
+        ]
+      }
+    ],
+    "catalog/input-baseline.json": [
+      {
+        "path": "next.config.ts",
+        "previousSha256": "641a5300ce04d26b8b27ec65acccddbef9f97fbd891f7973d22298c3f8374d24",
+        "sha256": "efe841f0b32a031bf38cd1418939cc4f103adc1f761147c6ed25c7f7ffc5efbc",
+        "reason": "Trace the private Procedure owner adapter into the standalone Hub bundle.",
+        "evidence": [
+          "src/app/api/procedures/route.ts",
+          "tests/deployer/procedure-workspace.test.mjs"
+        ]
+      },
+      {
+        "path": "src/lib/owned-process.mjs",
+        "previousSha256": "054e4d2494fb3ea63dba914a6c672c69774f6ee2ed799b4bdbdd3bc2e9dfc780",
+        "sha256": "3b4c272048ff6627693e4d8e8782fc390fffb4dc88b8e2ced6256ce587a2c162",
+        "reason": "Admit a fixed, larger Procedure upload limit while keeping the shared controller default unchanged.",
+        "evidence": [
+          "tests/deployer/procedure-workspace.test.mjs",
+          "tests/deployer/workspace.test.mjs"
+        ]
+      }
+    ]
+  }
+}

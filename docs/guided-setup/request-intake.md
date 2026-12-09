@@ -136,3 +136,7 @@ The [2026-11-30 local walkthrough](requests-live-qualification-2026-11-30.md) ve
 For the optional website outbox and persistent encrypted bot transport, see
 [Website request intake](website-request-intake.md). This path stays disabled
 until its separate destination, credentials and live qualification are reviewed.
+
+## Explicit Case conversion
+
+Receiving stays receipt-only. Operators can separately [review and create a Case](request-to-case.md) from Work → Requests without an SOP, Runtime or Frank.

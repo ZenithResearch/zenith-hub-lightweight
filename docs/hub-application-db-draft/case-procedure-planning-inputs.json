@@ -1,0 +1,17 @@
+{
+  "schema": "zenith.hub-case-procedure-planning-input-updates.v1",
+  "previousLedgerSha256": "36db71cbb908677ee23f6e344276f9d1e5242f94b01415f593f7080d688bec93",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "757b37704719e697c06c3d83460ed82d9e43888bea5752129c4c80ef27af1883",
+      "sha256": "85caaabb583f2111a6870f4665744dced6130d0f006a6fb8ff66de25f2025712",
+      "reason": "Pin the owner-backed SOP evidence and reviewed Case planning presentation to their shared UI commits.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/case-planning.test.mjs",
+        "tests/deployer/procedure-workspace-client.test.mjs"
+      ]
+    }
+  ]
+}

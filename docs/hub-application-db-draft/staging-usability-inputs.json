@@ -1,0 +1,102 @@
+{
+  "schema": "zenith.hub-staging-usability-input-updates.v1",
+  "previousLedgerSha256": "adaf57c5afdad7754a1cecd1b539b1f6263feb09384194cf4f499f0e2c6b53e3",
+  "shared": [
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HubSetup.css",
+      "previousSha256": "6a9ee7358079454db7e0b9ab0c1dce200d43afd8ce76e15f11e3176b6a69673b",
+      "sha256": "774b9e47e2ed88bc80fe7b172a2d749057bc0babbda3b0c4664f3e29c0541ac8",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HermesWelcome.tsx",
+      "previousSha256": "1b920f5607128a80b39930ac4a6e98aa5e01129668d81eaab58458f4241239cd",
+      "sha256": "c05610f7bf64afc8bbddffdb1c7eff327954a057e341bb0f80748177965f2345",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/HubSetup/HubSetup.tsx",
+      "previousSha256": "1923de3a7119be18d8b42ec280878ae0d4da179c41c378f278510f205df751a5",
+      "sha256": "573453275d3f40e0d88f1a1d1543b67f553365cf5d14ab5a0a9629c44f273588",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/zenith-ui/YourHub/YourHub.tsx",
+      "previousSha256": "c6e646cd419fc705b1e9ab6fc545362285db709d6918db431835e274714a6546",
+      "sha256": "2ee10110c74b539c6cae2f18e7af36c896522debeae2e326718231f1e0883506",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "src/components/hub/YourHubPage.tsx",
+      "previousSha256": "f576b23d3c014774c3a4702baa9ca440f4ce1e97bd18d7f4f1a8c687fa251e4d",
+      "sha256": "d07e8df06b54f1b661879c20bd8626eccaf3c515859776fb1b2650baa5abf510",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "src/components/hub/HermesWelcomePage.tsx",
+      "previousSha256": "d9b69dc73ca1a877ee348eb5f3496e24fa207357be46849da53aebcf4b90c497",
+      "sha256": "75608a0248179b7842c40ff2672670e702a083f087f05268cc8c143b8c5df631",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "src/app/hub/page.tsx",
+      "previousSha256": "ecf6c0b1e1e80522e55ffaf4af6a4934368d117cf835300b826be661d8bcddb1",
+      "sha256": "8ab89347b2e17098177ecede5081b9df1c99a14bcdb0a3510ed75117f5b1ef42",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    },
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "d1327d1b1a13a48727cfa8157eacd9591ed4cb39daf673b48ac6be81afc2de28",
+      "sha256": "920d2c0ad8cb821e285f9737607c33468c11a2ed9ab77cd35fcb7c84d3db5a62",
+      "reason": "Consolidate the reviewed Dashboard/sidebar and Settings follow-ups, then keep configuration navigation usable during refresh with a reviewed Hermes Start action. Stored schema, permissions and identities are preserved.",
+      "evidence": [
+        "docs/dashboard-navigation.md",
+        "docs/guided-setup/settings-inspector.md",
+        "tests/hub/configuration-inspector-ui.test.mjs",
+        "tests/hub/status-reader.test.mjs"
+      ]
+    }
+  ]
+}

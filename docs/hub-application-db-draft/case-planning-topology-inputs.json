@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-planning-topology-input-updates.v1",
+  "previousLedgerSha256": "5abe6454f9358334221f9a73b49aaf1cc0f1fd3da884e511cf52b46d715ddb0e",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "85caaabb583f2111a6870f4665744dced6130d0f006a6fb8ff66de25f2025712",
+      "sha256": "71d10f45a477ce408b87295273add86ca4364a3e5c46492e3007520a9b681277",
+      "reason": "Use the shared complete Runtime executable topology in Case review.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "tests/cases/case-planning.test.mjs"
+      ]
+    }
+  ]
+}

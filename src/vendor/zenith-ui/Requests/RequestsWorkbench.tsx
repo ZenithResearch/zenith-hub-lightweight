@@ -5,7 +5,8 @@ import {RequestCard} from "./RequestCard.tsx";
 import type {ComponentProps} from "react";
 import {ResourceCanvas} from "../YourHub/YourHub.tsx";
 import {HubNavigationLink} from "../MainHub/HubNavigation.tsx";
-import {RequestsSetup} from "./RequestsSetup.tsx";
+import {RequestCaseAction} from "./RequestCaseAction.tsx";
+import {RequestsSetup,IntakeReviewPanel} from "./RequestsSetup.tsx";
 import {isRequestsModel} from "./RequestsTypes.ts";
 import type {RequestRow, RequestsModel} from "./RequestsTypes.ts";
 import "./RequestsWorkbench.css";
@@ -24,7 +25,7 @@ type Props = Omit<ComponentProps<typeof RequestsSetup>, "model"> & {
   onReload: () => void;
 };
 
-function RequestDetails({row, busy, onCheck}: {row: RequestRow; busy: boolean; onCheck: () => void}) {
+function RequestDetails({row, busy, onCheck,onAction}: {row: RequestRow; busy: boolean; onCheck: () => void;onAction:Props["onAction"]}) {
   const status = row.status;
   return <article className="zn-requests__panel" aria-label="Request details">
     {row.state === "received" && row.objectVersion ? <RequestCard request={{id:row.id,title:row.command.payload.summary,body:row.command.payload.details,inboxLabel:row.inboxLabel,receivedAt:row.receivedAt,objectVersion:row.objectVersion,sourceChanged:row.sourceChanged}}/> : <><h2>{requestHeadline(row.command.payload.summary,row.command.payload.details)}</h2><SubmittedMessage body={row.command.payload.details}/></>}
@@ -37,6 +38,7 @@ function RequestDetails({row, busy, onCheck}: {row: RequestRow; busy: boolean; o
         {status.case_id && <> · Case {status.case_id}</>}</p> : <p>Received. Current Service state has not been checked.</p>}
       <button type="button" disabled={busy} onClick={onCheck}>Check current state</button>
     </> : <p>Pending Service admission</p>}
+    {row.state === "received"&&<RequestCaseAction row={row} busy={busy} onAction={onAction}/>}
     <details><summary>Receipt details</summary><dl><dt>Request</dt><dd>{row.id}</dd><dt>Room</dt><dd>{row.source.roomId}</dd>
       <dt>Received</dt><dd><time dateTime={row.receivedAt}>{new Date(row.receivedAt).toLocaleString()}</time></dd>
       {row.objectVersion && <><dt>Stored revision</dt><dd>{row.objectVersion.objectRevision} · {row.objectVersion.objectId}</dd></>}
@@ -63,12 +65,13 @@ function ReceivedRequests(p: Props & {model: RequestsModel}) {
         <ul className="zn-requests__list">{rows.map(row => <li key={row.id}><button type="button"
           aria-pressed={selected?.id === row.id} onClick={() => p.onSelect(row.id)}>
           <strong>{requestHeadline(row.command.payload.summary,row.command.payload.details)}</strong><span title={row.source.sender}>{row.inboxLabel} · {row.source.sender.split(":")[0].replace(/^@/,"")}</span>
-          <span>{row.state === "received" ? row.status?.request_state || "Received" : "Admission pending"} · <time dateTime={row.receivedAt}>{new Date(row.receivedAt).toLocaleString()}</time></span>
+          <span>{row.state === "received" ? row.caseAction ? row.caseAction.state === "complete" ? "Case created" : "Conversion needs check" : row.status?.request_state || "Received" : "Admission pending"} · <time dateTime={row.receivedAt}>{new Date(row.receivedAt).toLocaleString()}</time></span>
         </button></li>)}</ul>}
       {model.hasMore && <p>The list covers the latest 500 requests across all inboxes. Earlier receipts are retained.</p>}
     </section>
+    {model.caseReview?.kind === "case" && (p.openReviewId === model.caseReview.id ? <IntakeReviewPanel review={model.caseReview} busy={p.busy} onAction={p.onAction}/> : <section className="zn-requests__panel"><button type="button" disabled={p.busy} onClick={()=>p.onOpenReview(model.caseReview!.id)}>Open saved Case review</button></section>)}
     {selected && <RequestDetails key={selected.id} row={selected} busy={p.busy}
-      onCheck={() => p.onAction({operation: "request-state", id: selected.id})}/>}
+      onAction={p.onAction} onCheck={() => p.onAction({operation: "request-state", id: selected.id})}/>}
   </div>;
 }
 

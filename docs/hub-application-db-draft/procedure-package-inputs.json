@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-procedure-package-input-updates.v1",
+  "previousLedgerSha256": "b073ab33a44bb44405e4038055c9f1ccebc9437acadee82bae7f09f7c8a25aa9",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "841922ae960a2f321e3218d37d5492fa0d5670a4acf35c736b16e1ba7bcd2f9c",
+      "sha256": "a05a0597025fecc808d5a3023044d94c78e0e658bfbd1fbdc9b14d9d527bf443",
+      "reason": "Pin the shared Procedure source with imports that resolve in the production Hub bundle.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "scripts/check-application-api.mjs"
+      ]
+    }
+  ]
+}

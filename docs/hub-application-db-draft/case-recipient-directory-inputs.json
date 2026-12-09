@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-recipient-directory-input-updates.v1",
+  "previousLedgerSha256": "3cb31a13527b8df6cbb2c53142e348cb910610a6272dfd22c6749794b1ecc526",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "df2320645a9fb4ea01e37f14a8ceabd7e0ebe850a111f59c411da633ce3ee7e1",
+      "sha256": "49e7bf101a1c91d04a6b89c270c6d69cc49837406fae394033ee3a403f69962e",
+      "reason": "Vendor the exact shared reviewed Case recipient directory controls.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "src/components/hub/CasePlanningPanel.tsx"
+      ]
+    }
+  ]
+}

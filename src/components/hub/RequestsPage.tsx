@@ -16,11 +16,12 @@ import {
 type Snapshot = RequestsModel & {
   schema: "zenith.hub-inboxes.v2";
   csrf: string;
-  result?: {kind: IntakeReview["kind"]; inboxId: string};
+  result?: {kind: IntakeReview["kind"]; inboxId: string; caseReadAccess?: {state: "separate-permission-required"; namespaceId: string}};
 };
 type View = {selectedId: string; filter: string; draft: InboxDraft};
 const endpoint = "/api/requests/inboxes";
 const viewKey = "zenith:requests:view:v2";
+const reviewFor = (model: RequestsModel | null | undefined, setup: boolean) => setup ? model?.review : model?.caseReview || model?.review;
 const defaultView = (): View => ({selectedId: "", filter: "", draft: {...newInboxDraft}});
 
 export function readRequestsView(storage: Pick<Storage, "getItem">,scope?:string): View {
@@ -63,7 +64,7 @@ export async function warmRequests(){
 type ResponseBody = Partial<Snapshot> & Partial<RoomOptions> & {status?: RequestRow["status"]; error?: string};
 type Action = InboxAction | {operation: "rooms"; instanceId: string};
 async function callInbox(signal: AbortSignal, write?: {csrf: string; action: Action}): Promise<ResponseBody> {
-  const timeout = write?.action.operation === "apply-review" ? 300000 : write ? 60000 : 12000;
+  const timeout = (write?.action.operation === "apply-review" || write?.action.operation === "apply-case-review") ? 300000 : write ? 60000 : 12000;
   const response = await fetch(endpoint, {
     cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     ...(write && {method: "POST", headers: {"content-type": "application/json", "x-zenith-csrf": write.csrf},
@@ -119,14 +120,15 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
       const value = await hubStatusReader.read(endpoint,{signal:AbortSignal.any([life.signal, read.signal])});
       if (read.signal.aborted || life.signal.aborted) return;
       if (!isSnapshot(value)) throw Error("intake_unavailable");
-      const prior = isSnapshot(latest.current) ? latest.current.review : null;
-      if (prior && prior.id !== value.review?.id) {
+      const prior = isSnapshot(latest.current) ? reviewFor(latest.current,setup) : null;
+      const nextReview=reviewFor(value,setup);
+      if (prior && prior.id !== nextReview?.id) {
         setOpenReviewId("");
-        setNotice(value.review ? "The saved review changed. Open it to inspect the current scope." : "The previous review ended. Review your choices again.");
+        setNotice(nextReview ? "The saved review changed. Open it to inspect the current scope." : "The previous review ended. Review your choices again.");
       }
       if (applyUnconfirmed.current) {
         // A lost response must be reconciled by GET before offering a fresh review.
-        if (value.review?.id === applyUnconfirmed.current) dismissedReview.current = value.review.id;
+        if (nextReview?.id === applyUnconfirmed.current) dismissedReview.current = nextReview.id;
         applyUnconfirmed.current = "";
         setReconciling(false);
       }
@@ -137,7 +139,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
     } finally {
       if (reading.current === read) reading.current = null;
     }
-  }, [publish]);
+  }, [publish,setup]);
 
   useEffect(() => {
     const timing=entryNavigationComplete();
@@ -166,19 +168,19 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   useEffect(()=>{
     if(restored&&requestedId&&requestedId.length<=1024)setView(old=>({...old,selectedId:requestedId,filter:""}));
   },[restored,requestedId]);
-  const review = snapshot?.review;
+  const review = reviewFor(snapshot,setup);
   useEffect(() => {
     if (!review) return;
     const timer = window.setTimeout(() => {
       const current = latest.current;
-      if (current?.review?.id !== review.id) return;
+      if (!current || reviewFor(current,setup)?.id !== review.id) return;
       dismissedReview.current = review.id;
-      publish({...current, review: null});
+      publish(review.kind === "case" ? {...current,caseReview:null} : {...current, review: null});
       setOpenReviewId("");
       setNotice("This review expired. Review your choices again.");
     }, Math.max(0, review.expiresAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [review?.id, review?.expiresAt, publish]); // The snapshot is polled, the review deadline is fixed.
+  }, [review?.id, review?.expiresAt, publish,setup]); // The snapshot is polled, the review deadline is fixed.
 
   const visibleReview = review && review.id !== dismissedReview.current ? review : null;
   const account = snapshot && operatingAccount(snapshot, view.draft);
@@ -206,8 +208,10 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
   async function act(action: InboxAction) {
     const current = isSnapshot(latest.current) ? latest.current : null, life = lifetime.current;
     if (!freshRef.current || writing.current || !current || !life || life.signal.aborted || applyUnconfirmed.current) return;
-    if (action.operation === "apply-review" && (current.review?.id !== action.reviewId || openReviewId !== action.reviewId
-      || dismissedReview.current === action.reviewId || current.review.expiresAt <= Date.now())) return;
+    const applying=action.operation === "apply-review" || action.operation === "apply-case-review";
+    const actionReview=action.operation === "apply-case-review" ? current.caseReview : current.review;
+    if (applying && (actionReview?.id !== action.reviewId || openReviewId !== action.reviewId
+      || dismissedReview.current === action.reviewId || actionReview.expiresAt <= Date.now())) return;
     reading.current?.abort();
     reading.current = null;
     writing.current = true;
@@ -222,38 +226,41 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
       if (action.operation === "request-state") {
         if (!value.status || typeof value.status.request_state !== "string") throw Error("intake_unavailable");
         publish({...current, records: current.records.map(row => row.id === action.id ? {...row, status: value.status} : row)});
-      } else if (action.operation === "review-room" || action.operation === "review-enable" || action.operation === "review-migration") {
-        if (!value.review?.id || value.review.expiresAt <= Date.now()) throw Error("intake_review_expired");
-        publish({...current, review: value.review});
-        setOpenReviewId(value.review.id);
+      } else if (action.operation === "review-room" || action.operation === "review-enable" || action.operation === "review-migration" || action.operation === "review-case" || action.operation === "review-case-retry") {
+        const proposed=action.operation === "review-case" || action.operation === "review-case-retry" ? value.caseReview : value.review;
+        if (!proposed?.id || proposed.expiresAt <= Date.now()) throw Error("intake_review_expired");
+        publish(proposed.kind === "case" ? {...current,caseReview:proposed} : {...current, review: proposed});
+        setOpenReviewId(proposed.id);
       } else {
         if (!isSnapshot(value)) throw Error("intake_unavailable");
         publish(value);
         setOpenReviewId("");
-        if (action.operation === "apply-review") {
+        if (applying) {
           const result = value.result;
-          const inboxId = result?.inboxId || current.review?.inboxId;
+          const inboxId = result?.inboxId || actionReview?.inboxId;
           const inbox = value.inboxes.find(item => item.id === inboxId);
-          if (inbox && !inbox.enabled) {
+          if (result?.kind === "case") {
+            setNotice("Case created. Its retained creation receipt is shown with the Request.");
+          } else if (inbox && !inbox.enabled) {
             setView(old => ({...old, draft: {...newInboxDraft, panel: "configure", inboxId: inbox.id, instanceId: inbox.instanceId}}));
             setNotice(inbox.label + " is ready. Review receiving when you want to enable it.");
           } else if (inbox) {
             setView(old => ({...old, draft: {...newInboxDraft}}));
-            setNotice("Receiving enabled for " + inbox.label + ".");
+            setNotice("Receiving enabled for " + inbox.label + "." + (result?.caseReadAccess ? " Review Case read access for this inbox to include its Cases." : ""));
           }
         }
       }
     } catch (e) {
       if (life.signal.aborted) return;
       setError(friendly(e));
-      if (action.operation === "apply-review") {
+      if (applying) {
         applyUnconfirmed.current = action.reviewId;
         setReconciling(true);
         setOpenReviewId("");
         setNotice("Checking the saved operation before another review.");
       }
       if (e instanceof Error && ["intake_review_expired", "intake_review_changed", "intake_review_implementation_changed", "intake_migration_source_changed"].includes(e.message)) {
-        dismissedReview.current = current.review?.id || "";
+        dismissedReview.current = actionReview?.id || "";
         setOpenReviewId("");
       }
       reload = true;
@@ -267,7 +274,7 @@ function RequestsContent({setup = false}: {setup?: boolean}) {
     }
   }
 
-  return <RequestsWorkbench setup={setup} model={snapshot && {...snapshot, review: visibleReview}}
+  return <RequestsWorkbench setup={setup} model={snapshot && {...snapshot, review: snapshot.review?.id === dismissedReview.current ? null : snapshot.review, caseReview: snapshot.caseReview?.id === dismissedReview.current ? null : snapshot.caseReview}}
     draft={view.draft} filter={view.filter} selectedId={view.selectedId} openReviewId={openReviewId}
     options={roomOptions?.binding === roomBinding ? roomOptions : null} busy={busy || reconciling || !fresh} notice={notice || (snapshot&&!fresh?"Showing saved Requests while checking current state…":"")} error={error}
     onNavigate={href => router.push(href)} onOpenReview={setOpenReviewId} onReload={() => void refresh()}

@@ -3,6 +3,11 @@
 Public baseline: [ZenithResearch/zenith-hub-lightweight](https://github.com/ZenithResearch/zenith-hub-lightweight).
 Deployment component: [zenith-ui-deployment](https://github.com/ZenithResearch/zenith-ui-deployment).
 
+For the component roles and full request-to-result flow, read
+[Hub, Service Management, Process Runtime, Frank and Hermes](docs/architecture/component-responsibilities.md).
+It distinguishes the dispatcher, agent workers and canonical execution state,
+with diagrams and explicit implementation/qualification gaps.
+
 A separate frontend and local operator bridge for setting up and monitoring an
 Apple silicon Mac. This repository does not change the official Hub configuration.
 Devgraph owns work tracking. The separate roadmap project is a read-only frontend

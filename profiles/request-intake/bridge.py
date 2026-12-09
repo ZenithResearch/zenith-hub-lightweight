@@ -75,6 +75,19 @@ def run(root, envelope):
     expected = hmac.new(key, raw, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, envelope["mac"]):
         raise ValueError("Invalid receiver proof")
+    owner=None;owner_module=None;owner_raw=None
+    if proof.get('schema')=='zenith.hub-receiver-proof.v2':
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('hub_receiver_owner_binding',Path(__file__).resolve().with_name('owner_binding.py'))
+        owner_module=importlib.util.module_from_spec(spec);spec.loader.exec_module(owner_module)
+        owner_module.need(owner_module.closed(proof,'schema action scope policySha256 expiresAt ownerBindingId ownerBindingSha256 softwareSelectionSha256'))
+        owner=owner_module.load(root,{'id':proof['ownerBindingId'],'sha256':proof['ownerBindingSha256']})
+        owner_module.need(owner_module.sha(owner_module.canonical(owner['softwareSelection']).encode())==proof['softwareSelectionSha256'])
+    else:
+        # An identified database never falls back to a legacy proof's unpinned
+        # writer, even if an old policy file is accidentally restored.
+        if any((root/name).exists() or (root/name).is_symlink() for name in ('service.sqlite.activation.json','service.sqlite.identity-journal.json')):
+            raise ServiceError('forbidden')
     action = base64.b64decode(proof["action"], validate=True)
     scope = proof["scope"]
     v2 = "policyId" in scope or "activationId" in scope
@@ -94,6 +107,10 @@ def run(root, envelope):
     else:
         policy_path = root / "receiver-policy.json"
 
+    case_operation = scope.get("caseOperationId")
+    if case_operation is not None and (not v2 or not isinstance(case_operation, str) or not re.fullmatch(r"[a-f0-9-]{36}", case_operation)):
+        raise ValueError("Invalid Case permission")
+
     class ReceiverVerifier:
         def verify(self, command, evidence, now):
             # Reload the receiver-local permission at every admission, including
@@ -102,7 +119,7 @@ def run(root, envelope):
             policy_raw = private_file(policy_path)
             policy = json.loads(policy_raw)
             if v2:
-                expected_admission = {
+                expected_admission = owner["admission"] if owner is not None else {
                     "namespace": scope["receiverId"],
                     "subject": "hub-matrix-" + scope["receiverId"],
                     "storeId": "urn:zenith:hub:service-store:" + hashlib.sha256(str(root / "service.sqlite").encode()).hexdigest(),
@@ -119,24 +136,55 @@ def run(root, envelope):
                         or not scope["activationId"] or len(scope["activationId"]) > 128
                         or policy.get("activationId") != scope["activationId"]):
                     raise ServiceError("forbidden")
+            if owner is not None:
+                current=owner_module.load(root,{'id':proof['ownerBindingId'],'sha256':proof['ownerBindingSha256']})
+                if current!=owner or current['receiverId']!=scope['receiverId'] or current['admission']['keyId']!=hashlib.sha256(private_file(root/'receiver.key',128)).hexdigest():raise ServiceError('forbidden')
+            if case_operation is not None:
+                parent = root / "case-policies"
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or parent.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                    raise ServiceError("forbidden")
+                permission = json.loads(private_file(parent / (case_operation + ".json")))
+                if (set(permission) != {"schema", "operationId", "receiverId", "resourceId", "receiverPolicySha256", "expiresAt", "commands"}
+                        or permission["schema"] != "zenith.hub-case-permission.v1"
+                        or permission["operationId"] != case_operation or permission["receiverId"] != scope["receiverId"]
+                        or permission["resourceId"] != scope["resourceId"]
+                        or permission["receiverPolicySha256"] != hashlib.sha256(policy_raw).hexdigest()
+                        or type(permission["expiresAt"]) not in {int, float}
+                        or not now < permission["expiresAt"] <= now + 305
+                        or not isinstance(permission["commands"], list) or not 1 <= len(permission["commands"]) <= 3
+                        or proof["action"] not in permission["commands"]):
+                    raise ServiceError("forbidden")
             if (hashlib.sha256(policy_raw).hexdigest() != proof["policySha256"]
                     or policy.get("schema") != ("zenith.hub-local-receiver-policy.v2" if v2 else "zenith.hub-local-receiver-policy.v1")
                     or policy.get("receiverId") != scope["receiverId"]
                     or not policy.get("binding")
-                    or not (policy.get("allowCreate") is True if command.operation == "request.create" else policy.get("allowRead") is True)):
+                    or not (case_operation is not None or (policy.get("allowCreate") is True if command.operation == "request.create" else policy.get("allowRead") is True))):
                 raise ServiceError("forbidden")
             if (proof["expiresAt"] <= now or proof["expiresAt"] > now + 65
-                    or scope["operation"] not in {"request.create", "request.execution"}
+                    or scope["operation"] not in ({"request.qualify", "request.accept", "request.convert"} if case_operation is not None else {"request.create", "request.execution"})
                     or command.operation != scope["operation"]
                     or command.resource.kind != "ServiceRequest"
                     or command.resource.id != scope["resourceId"]
                     or not command.resource.id.startswith("matrix-" + scope["receiverId"] + "-")):
                 raise ServiceError("forbidden")
-            return VerifiedCall("hub-matrix-" + scope["receiverId"], AUDIENCE, command.digest,
+            return VerifiedCall(("hub-case-" if case_operation is not None else "hub-matrix-") + scope["receiverId"], AUDIENCE, command.digest,
                                 proof["expiresAt"], "verified_call")
 
-    service = Service(SQLiteUnitOfWork(root / "service.sqlite"), verifier=ReceiverVerifier())
-    value = service.execute(action) if scope["operation"] == "request.create" else service.query(action)
+    if owner is None:
+        service = Service(SQLiteUnitOfWork(root / "service.sqlite"), verifier=ReceiverVerifier())
+    else:
+        import service_management
+        if not Path(service_management.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):raise ServiceError('forbidden')
+        from service_management.store_identity import StoreMetadata
+        metadata=StoreMetadata.parse(owner['metadata'])
+        repository=None
+        if owner['semanticRoot'] is not None:
+            from service_management.semantic_repository import SemanticRepository
+            repository=SemanticRepository(Path(owner['semanticRoot']),metadata)
+        storage=SQLiteUnitOfWork(root/'service.sqlite',identity_mode='required',expected_metadata=metadata)
+        service=Service(storage,verifier=ReceiverVerifier(),semantic_repository=repository)
+    value = service.query(action) if scope["operation"] == "request.execution" else service.execute(action)
     if scope["operation"] == "request.create":
         return {"result":value}
     return {"result":value}

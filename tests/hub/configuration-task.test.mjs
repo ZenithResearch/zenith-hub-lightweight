@@ -19,7 +19,7 @@ test('execution requires current consistent admission and leaves worker qualific
   const r=resource('process-runtime',change);assert.notEqual(entry(snapshot([r]),'process-runtime','execute-work').use,'Runtime ready');
  }
  assert.equal(entry(snapshot([resource('process-runtime')]),'process-runtime','execute-work').use,'Runtime ready');
- assert.equal(entry(snapshot([resource('frank')]),'frank','execute-work').use,'Worker not qualified');
+ assert.equal(entry(snapshot([resource('frank')]),'frank','execute-work').use,'Dispatch not qualified');
  assert.equal(configurationTaskSummary(snapshot([resource('process-runtime')]),'execute-work',now).state,'unknown');
 });
 test('the selected readiness check rejects contradictory retained success bits',()=>{
@@ -39,7 +39,7 @@ test('copies and instances keep their own keys, with no synthetic worker binding
  const s={...snapshot([resource('frank')]),installedSoftware:[{key:'copy:a',copyId:'a',componentId:'frank',label:'Frank',version:'1'}]};
  const app=configurationOverview(s,now,'execute-work').find(a=>a.id==='frank');
  assert.equal(app.entries.length,2);assert.deepEqual(app.entries.map(e=>e.key),['frank:one','copy:a']);
- for(const e of app.entries)assert.equal(e.use,'Worker not qualified');
+ for(const e of app.entries)assert.equal(e.use,'Dispatch not qualified');
 });
 test('a missing or stale Matrix account never produces ready intake',()=>{
  for(const s of [snapshot([]),snapshot([resource('matrix',{stale:true})]),snapshot([resource('matrix',{enabled:false})])]){
@@ -51,7 +51,7 @@ test('four core checks retain complete app-specific observations and stable acti
  const s=snapshot(ids.map(id=>resource(id)));
  for(const id of ids){
   const e=entry(s,id,'receive-requests');
-  assert.deepEqual(e.inspectorChecks.map(c=>c.label),['Software','Saved setup','Health / worker','Ready for this task']);
+  assert.deepEqual(e.inspectorChecks.map(c=>c.label),['Software','Saved setup','Health / dispatch','Ready for this task']);
   assert.equal(new Set(e.inspectorChecks.map(c=>c.id)).size,4);
   assert.ok(e.checks.length>=e.inspectorChecks.length);
  }

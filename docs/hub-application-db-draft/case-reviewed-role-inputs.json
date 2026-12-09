@@ -1,0 +1,16 @@
+{
+  "schema": "zenith.hub-case-reviewed-role-input-updates.v1",
+  "previousLedgerSha256": "53e0143602f88894e05a7d662a258120cb9bb750e95b7a80b7cb8f91d327731b",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "49e7bf101a1c91d04a6b89c270c6d69cc49837406fae394033ee3a403f69962e",
+      "sha256": "d1327d1b1a13a48727cfa8157eacd9591ed4cb39daf673b48ac6be81afc2de28",
+      "reason": "Vendor the exact shared Case Procedure role review controls.",
+      "evidence": [
+        "src/components/hub/CasePlanningPanel.tsx",
+        "scripts/check-source.mjs"
+      ]
+    }
+  ]
+}

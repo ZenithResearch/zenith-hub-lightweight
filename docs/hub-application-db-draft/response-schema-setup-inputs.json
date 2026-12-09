@@ -1,0 +1,26 @@
+{
+  "schema": "zenith.hub-response-schema-setup-input-updates.v1",
+  "previousLedgerSha256": "1cb2e80c604d1308a7768715e40a0f12d23be1dd0c4810efed5a07a5a07c3108",
+  "shared": [
+    {
+      "path": "profiles/source-provenance.json",
+      "previousSha256": "c7271a87fc06db651245156f3d9b66030be17ce9d08bbcf41aa4cf0bb43576bd",
+      "sha256": "79d8be10f10dff913d1da38feb12cfb83c2a4452cb818f5db21d5ed4e470cf30",
+      "reason": "Use the reviewed response schema controls from the shared UI.",
+      "evidence": [
+        "scripts/check-source.mjs",
+        "src/app/settings/response-schemas/page.tsx"
+      ]
+    },
+    {
+      "path": "src/components/hub/YourHubPage.tsx",
+      "previousSha256": "601b3cced064c312490294f89b88719d9bb74422c40d2fb5862fc5c7d8a577b6",
+      "sha256": "f576b23d3c014774c3a4702baa9ca440f4ce1e97bd18d7f4f1a8c687fa251e4d",
+      "reason": "Link the configured Service response schema setup from Configuration and settings.",
+      "evidence": [
+        "src/app/settings/response-schemas/page.tsx",
+        "src/app/api/settings/response-schemas/route.ts"
+      ]
+    }
+  ]
+}

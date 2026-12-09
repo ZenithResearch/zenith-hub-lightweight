@@ -31,7 +31,7 @@ function AccountField({accounts, account, locked, onAccount}: {
   </>;
 }
 
-function Review({review, busy, onAction}: {review: IntakeReview; busy: boolean; onAction: Props["onAction"]}) {
+export function IntakeReviewPanel({review, busy, onAction}: {review: IntakeReview; busy: boolean; onAction: Props["onAction"]}) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {heading.current?.focus();}, [review.id]);
   const software = review.software;
@@ -52,8 +52,8 @@ function Review({review, busy, onAction}: {review: IntakeReview; busy: boolean; 
     </dl><p>Runtime, Frank, and Hermes are optional.</p></>}
     <div className="zn-requests__actions"><button className="zn-requests__primary" type="button"
       disabled={busy || review.expiresAt <= Date.now() || (review.kind === "enable" && !software)}
-      onClick={() => onAction({operation: "apply-review", reviewId: review.id})}>{review.applyLabel}</button>
-      <button type="button" disabled={busy} onClick={() => onAction({operation: "cancel-review", reviewId: review.id})}>Cancel review</button></div>
+      onClick={() => onAction({operation: review.kind === "case" ? "apply-case-review" : "apply-review", reviewId: review.id})}>{review.applyLabel}</button>
+      <button type="button" disabled={busy} onClick={() => onAction({operation: review.kind === "case" ? "cancel-case-review" : "cancel-review", reviewId: review.id})}>Cancel review</button></div>
   </section>;
 }
 
@@ -158,7 +158,7 @@ export function RequestsSetup(p: Props) {
       <button type="button" disabled={p.busy || reviewActive} onClick={() => onAction({operation: legacy.enabled ? "pause-legacy" : "review-migration"})}>
         {legacy.enabled ? "Pause old receiver" : "Review migration"}</button>
     </section>}
-    {review && reviewActive && (p.openReviewId === review.id ? <Review review={review} busy={p.busy} onAction={onAction}/> :
+    {review && reviewActive && (p.openReviewId === review.id ? <IntakeReviewPanel review={review} busy={p.busy} onAction={onAction}/> :
       <section className="zn-requests__panel"><h2>Saved review</h2><p>{review.title} · {review.roomName} · {review.userId}</p>
         <button type="button" disabled={p.busy} onClick={() => p.onOpenReview(review.id)}>Open saved review</button></section>)}
     {!model.accounts.length && <section className="zn-requests__panel"><h2>Connect an operating account</h2>

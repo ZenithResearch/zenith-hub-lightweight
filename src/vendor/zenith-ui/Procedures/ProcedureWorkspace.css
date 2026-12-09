@@ -1,0 +1,109 @@
+.procedure-workspace {
+  --procedure-border: var(--color-base-border, #c8e8df);
+  --procedure-ink: var(--color-base-content, #0d1a16);
+  --procedure-muted: var(--color-base-muted, #2d6b52);
+  --procedure-accent: var(--color-base-content, #0d1a16);
+  --procedure-surface: var(--color-base, #fff);
+  --procedure-subtle: var(--color-base-subtle, #f2fcf9);
+  --procedure-raised: var(--color-base-raised, #e8f8f2);
+  --procedure-control: var(--color-base-muted, #2d6b52);
+  min-height: 100vh;
+  padding: clamp(var(--space-4, 16px), 3vw, var(--space-8, 32px));
+  background: var(--procedure-subtle);
+  color: var(--procedure-ink);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+.procedure-workspace > * { max-width: 1160px; margin-inline: auto; }
+.procedure-workspace h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); line-height: 1.12; letter-spacing: -.035em; }
+.procedure-workspace h2 { margin: 0 0 14px; font-size: 20px; line-height: 1.25; }
+.procedure-workspace p { margin: 8px 0 0; }
+.procedure-workspace a { color: var(--procedure-accent); font-weight: 650; text-underline-offset: 3px; }
+.procedure-title-row, .procedure-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.procedure-title-row { justify-content: space-between; align-items: flex-start; }
+.procedure-heading { margin-bottom: 20px; }
+.procedure-heading p { color: var(--procedure-muted); }
+.procedure-status { border-left: 3px solid var(--procedure-accent); background: var(--procedure-raised); padding: 10px 14px; }
+.procedure-workspace > .procedure-status { margin: 0 auto 12px; }
+.procedure-scope { margin: 0 auto 20px; overflow-wrap: anywhere; }
+.procedure-layout { display: grid; grid-template-columns: minmax(180px, .9fr) minmax(0, 2.5fr); align-items: start; gap: 18px; }
+.procedure-main { display: grid; min-width: 0; gap: 15px; }
+.procedure-panel { min-width: 0; padding: var(--space-4, 16px); background: var(--procedure-surface); border: 1px solid var(--procedure-border); border-radius: 11px; overflow-wrap: anywhere; }
+.procedure-panel > .procedure-actions, .procedure-panel form { margin-top: 12px; }
+.procedure-review { border: 2px solid var(--procedure-control); }
+.procedure-workspace button {
+  min-height: 40px;
+  border: 1px solid var(--procedure-control);
+  border-radius: 7px;
+  background: var(--procedure-surface);
+  color: var(--procedure-ink);
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.procedure-workspace button:hover:not(:disabled) { background: var(--procedure-subtle); border-color: var(--procedure-accent); }
+.procedure-workspace button[aria-pressed="true"] { background: var(--procedure-raised); border-color: var(--procedure-accent); }
+.procedure-workspace button:disabled { opacity: .52; cursor: default; }
+.procedure-workspace :is(button, input, select, textarea, a, summary):focus-visible { outline: 2px solid var(--color-brand-text, #185647); outline-offset: 2px; }
+.procedure-workspace [type="submit"], .procedure-review .procedure-actions button:first-child { background: var(--color-primary, #58efc9); color: var(--color-primary-content, #131a18); border-color: var(--color-primary-border, #185647); }
+.procedure-workspace [type="submit"]:hover:not(:disabled), .procedure-review .procedure-actions button:first-child:hover:not(:disabled) { background: var(--color-primary-hover, #1de7b4); color: var(--color-primary-content, #131a18); }
+.procedure-workspace label { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 650; }
+.procedure-workspace :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--procedure-control);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--procedure-surface);
+  color: var(--procedure-ink);
+  font: inherit;
+  font-weight: 400;
+}
+.procedure-workspace textarea { resize: vertical; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.procedure-workspace fieldset { min-width: 0; border: 1px solid var(--procedure-border); border-radius: 7px; padding: 12px; margin: 10px 0; }
+.procedure-workspace legend { padding: 0 5px; font-weight: 650; overflow-wrap: anywhere; }
+.procedure-workspace .procedure-form-frame { border: 0; padding: 0; margin: 0; }
+.procedure-workspace .procedure-check { display: flex; align-items: center; gap: 8px; }
+.procedure-workspace summary { font-weight: 650; cursor: pointer; }
+.procedure-panel > details, .procedure-panel details details { margin-top: 12px; }
+.procedure-workspace pre { padding: 10px; background: var(--procedure-subtle); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 5px; max-height: 350px; overflow: auto; font-size: 12px; }
+.procedure-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; }
+.procedure-meta dt { font-weight: 650; }
+.procedure-meta dd { margin: 0; overflow-wrap: anywhere; }
+.procedure-muted { color: var(--procedure-muted); font-size: 13px; font-weight: 400; }
+.procedure-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.procedure-asserted-origin { grid-column: 1 / -1; margin-bottom: 10px; }
+.procedure-uploads { margin: 12px 0; }
+.procedure-catalog, .procedure-attachments { list-style: none; margin: 12px 0; padding: 0; }
+.procedure-catalog li + li { margin-top: 6px; }
+.procedure-catalog button { width: 100%; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.procedure-catalog button[aria-current="true"] { background: var(--procedure-raised); border-color: var(--procedure-accent); }
+.procedure-catalog span, .procedure-attachments code { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.procedure-attachments li { border-bottom: 1px solid var(--procedure-border); padding: 6px 0; }
+.procedure-sop > .procedure-actions { margin-bottom: 12px; }
+.procedure-ordered ol, .procedure-history { margin: 8px 0 12px; padding-left: 24px; }
+.procedure-ordered li + li, .procedure-history li + li { margin-top: 12px; }
+.procedure-ordered li > .procedure-actions { margin-top: 5px; }
+.procedure-ordered button, .procedure-history button { min-height: 36px; }
+.procedure-history code { display: block; font-size: 12px; margin-top: 4px; }
+.procedure-history button[aria-current="true"] { background: var(--procedure-raised); border-color: var(--procedure-accent); }
+.procedure-panel legend + label, .procedure-panel legend + .procedure-fields { margin-top: 4px; }
+.procedure-panel fieldset > button, .procedure-panel fieldset > .procedure-actions { margin-top: 10px; }
+.procedure-workspace .procedure-field-error { color: var(--color-error, #be123c); font-size: 13px; }
+.procedure-workspace :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--color-error, #be123c); }
+.procedure-schema-properties { list-style: none; padding: 0; margin: 8px 0 12px; }
+.procedure-schema-properties > li { border-top: 1px solid var(--procedure-border); padding-block: 8px; }
+.procedure-schema-label { align-items: center; margin-bottom: 6px; }
+.procedure-schema-properties button { min-height: 32px; }
+.procedure-schema-add { display: flex; align-items: flex-end; gap: 8px; }
+.procedure-schema-add label { flex: 1; min-width: 0; margin: 0; }
+@media (max-width: 740px) {
+  .procedure-workspace { padding: 22px 14px; }
+  .procedure-layout, .procedure-fields { grid-template-columns: minmax(0, 1fr); }
+  .procedure-panel { padding: 15px; }
+}
+@media (max-width: 440px) {
+  .procedure-meta { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .procedure-meta dd { margin-bottom: 6px; }
+}
